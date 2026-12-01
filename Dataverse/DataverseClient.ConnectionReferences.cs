@@ -117,7 +117,21 @@ public sealed partial class DataverseClient
     /// The connection references a cloud flow's definition (its clientdata) names, by logical
     /// name. A flow that embeds its connections rather than referencing them names none.
     /// </summary>
-    public static IReadOnlyList<string> ConnectionReferenceNames(string? clientData)
+    public static IReadOnlyList<string> ConnectionReferenceNames(string? clientData) =>
+        FlowConnections(clientData, connection => JsonHelper.GetString(connection, "connectionReferenceLogicalName"));
+
+    /// <summary>
+    /// The connections a cloud flow's definition embeds by name - as a flow made outside a
+    /// solution does - rather than reaching through a connection reference.
+    /// </summary>
+    public static IReadOnlyList<string> EmbeddedConnectionNames(string? clientData) =>
+        FlowConnections(clientData, connection =>
+            JsonHelper.GetString(connection, "connectionReferenceLogicalName") is { Length: > 0 }
+                ? null
+                : JsonHelper.GetString(connection, "name"));
+
+    /// <summary>One value from each of a flow definition's connections, once each.</summary>
+    private static List<string> FlowConnections(string? clientData, Func<JsonElement, string?> read)
     {
         var names = new List<string>();
         if (string.IsNullOrWhiteSpace(clientData)) return names;
@@ -143,8 +157,7 @@ public sealed partial class DataverseClient
                     continue;
                 }
 
-                if (JsonHelper.GetString(connection, "connectionReferenceLogicalName") is { Length: > 0 } name &&
-                    !names.Contains(name, StringComparer.OrdinalIgnoreCase))
+                if (read(connection) is { Length: > 0 } name && !names.Contains(name, StringComparer.OrdinalIgnoreCase))
                 {
                     names.Add(name);
                 }
