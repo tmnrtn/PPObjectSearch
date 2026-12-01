@@ -34,6 +34,11 @@ public sealed class ConnectionInfo
     public string? StatusMessage { get; init; }
     public string? Owner { get; init; }
 
+    /// <summary>The Entra object id of whoever created the connection - its owner.</summary>
+    public string? OwnerObjectId { get; init; }
+
+    public string? OwnerEmail { get; init; }
+
     public bool IsConnected => string.Equals(Status, "Connected", StringComparison.OrdinalIgnoreCase);
 }
 

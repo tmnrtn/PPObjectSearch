@@ -347,7 +347,8 @@ public sealed class PowerAutomateClient : IDisposable
         return connections;
     }
 
-    private static ConnectionInfo? ReadConnection(JsonElement row)
+    /// <summary>One connection - as the Power Apps admin API lists them too.</summary>
+    internal static ConnectionInfo? ReadConnection(JsonElement row)
     {
         if (JsonHelper.GetString(row, "name") is not { Length: > 0 } name) return null;
 
@@ -369,7 +370,9 @@ public sealed class PowerAutomateClient : IDisposable
             StatusMessage = JsonHelper.GetString(error, MessageKey),
             Owner = JsonHelper.GetString(createdBy, "userPrincipalName")
                     ?? JsonHelper.GetString(createdBy, "email")
-                    ?? JsonHelper.GetString(createdBy, "displayName")
+                    ?? JsonHelper.GetString(createdBy, "displayName"),
+            OwnerObjectId = JsonHelper.GetString(createdBy, "id"),
+            OwnerEmail = JsonHelper.GetString(createdBy, "email")
         };
     }
 

@@ -112,6 +112,50 @@ public class OwnedRecordsViewModelTests
         Assert.Contains("prvReadEmail", lines[3]);
     }
 
+    /// <summary>
+    /// Alice's records, and one cloud flow she owns, which is off. Nothing else depends on her,
+    /// and the tab has no environment id, so her connections cannot be checked.
+    /// </summary>
+    private static FakeHttpHandler WithDependents() => Handler()
+        .OnJson(HttpMethod.Get, "workflows?", JsonSerializer.Serialize(new
+        {
+            value = new[] { new Dictionary<string, object?> { ["workflowid"] = Guid.NewGuid(), ["name"] = "Nightly sync", ["category"] = 5, ["statecode"] = 0 } }
+        }))
+        .OnJson(HttpMethod.Get, "connectionreferences?", """{"value":[]}""")
+        .OnJson(HttpMethod.Get, "canvasapps?", """{"value":[]}""")
+        .OnJson(HttpMethod.Get, "sdkmessageprocessingsteps?", """{"value":[]}""")
+        .OnJson(HttpMethod.Get, "teams?", """{"value":[]}""");
+
+    [Fact]
+    public async Task What_depends_on_them_is_listed_beside_their_records()
+    {
+        var vm = Window(WithDependents());
+
+        await vm.RunAsync();
+
+        Assert.Equal(["Nightly sync", "Could not check"], vm.Dependents.Select(d => d.Name));
+        Assert.Equal("Off", vm.Dependents[0].State);
+        Assert.Equal("Alice Smith owns 15 record(s) in 2 table(s).", vm.Summary);
+        Assert.Equal("1 thing(s) depend on Alice Smith - 1 already off, disabled or failing. " +
+                     "1 kind(s) could not be checked - they are listed last, with why.", vm.DependentsSummary);
+        Assert.True(vm.OpenDependentCommand.CanExecute(vm.Dependents[0]));
+        Assert.False(vm.OpenDependentCommand.CanExecute(vm.Dependents[1]));
+        Assert.True(vm.ExportDependentsCsvCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task The_dependents_export_has_a_line_for_each_with_how_it_depends_on_them()
+    {
+        var vm = Window(WithDependents());
+        await vm.RunAsync();
+
+        var lines = vm.DependentsCsvLines().ToList();
+
+        Assert.Equal("Kind,Name,How it depends on them,State,Could not check", lines[0]);
+        Assert.Equal("Cloud flow,Nightly sync,Owned by them,Off,", lines[1]);
+        Assert.StartsWith("Connections,,,,", lines[2]);
+    }
+
     [Fact]
     public async Task A_selected_user_or_team_can_have_their_records_counted()
     {

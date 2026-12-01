@@ -5,6 +5,7 @@ using System.Text.Json;
 using PPObjectSearch.Auth;
 using PPObjectSearch.Core;
 using PPObjectSearch.Dataverse;
+using PPObjectSearch.Models;
 
 namespace PPObjectSearch.PowerApps;
 
@@ -75,6 +76,31 @@ public sealed class PowerAppsClient : IDisposable
                     "Only the app's owners, co-owners and environment admins can see who it is shared with.", adminEx.StatusCode);
             }
         }
+    }
+
+    /// <summary>
+    /// Every connection in an environment, whoever made it - which only an environment admin is
+    /// shown. Anyone else is refused, and has only the connections Power Automate lists for them.
+    /// </summary>
+    public async Task<IReadOnlyList<ConnectionInfo>> GetAllConnectionsAsync(string environmentId, CancellationToken ct = default)
+    {
+        var connections = new List<ConnectionInfo>();
+        string? next = $"{BaseUrl}scopes/admin/environments/{Uri.EscapeDataString(environmentId)}/connections?{ApiVersion}";
+
+        for (var page = 0; next is not null && page < MaxPages; page++)
+        {
+            using var doc = await SendAsync(next, ct).ConfigureAwait(false);
+
+            if (doc.RootElement.TryGetProperty("value", out var value) && value.ValueKind == JsonValueKind.Array)
+            {
+                connections.AddRange(value.EnumerateArray().Select(PowerAutomate.PowerAutomateClient.ReadConnection).OfType<ConnectionInfo>());
+            }
+
+            next = Links.SameHostNext(JsonHelper.GetString(doc.RootElement, "nextLink"), next,
+                message => new PowerAppsException(message));
+        }
+
+        return connections;
     }
 
     private async Task<IReadOnlyList<AppPermission>> ReadPermissionsAsync(string url, CancellationToken ct)

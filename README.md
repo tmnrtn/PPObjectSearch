@@ -530,7 +530,15 @@ its filters leave it - as CSV.
   directly count - a user's share of what their teams own is not theirs - and only rows the
   signed-in account can read. A table that cannot be counted (no read privilege, say) is listed
   with why, so a short list is never taken for a complete one. Past 50,000 rows a table is
-  counted by pages, as Table data's row count does.
+  counted by pages, as Table data's row count does. Its **Flows & connections** tab lists what
+  depends on them and needs handing over before their account goes: the flows, workflows,
+  connection references and canvas apps they own; and, for a user, the connections they made
+  (with each one's status), the connection references bound to those connections and the cloud
+  flows that use them - through a reference or embedded - whoever owns them, the plug-in steps
+  that run as them and the teams they administer. Anything already off, disabled or failing is
+  shown in red, and each flow, reference, step or app opens in its details. Every connection is
+  checked through the admin route; without admin rights only the connections shared with the
+  signed-in account are, and the tab says so.
 - **Security roles** — each role once, at the business unit it is defined in. A role shows its
   privileges as the role editor lays them out (a row per table, Create to Share, each with its
   reach: User, BU, Parent, Org), its other privileges (Export to Excel, Bulk delete...), and the
