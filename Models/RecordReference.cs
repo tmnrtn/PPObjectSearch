@@ -59,6 +59,45 @@ public sealed partial record RecordReference(string Table, Guid Id, string? Host
         return true;
     }
 
+    /// <summary>
+    /// The row a table and an id name, given apart - or why they do not. The table is a logical
+    /// name; the id may come in braces, as a form copies it.
+    /// </summary>
+    public static bool TryCreate(string? table, string? id, out RecordReference? reference, out string problem)
+    {
+        reference = null;
+        var name = (table ?? string.Empty).Trim();
+        var row = (id ?? string.Empty).Trim().Trim('"', '\'').Trim();
+
+        if (name.Length == 0)
+        {
+            problem = "Which table is the row in? Choose it, or paste a link to the row instead.";
+            return false;
+        }
+
+        if (!TableName().IsMatch(name))
+        {
+            problem = $"'{name}' is not a table's logical name - choose one from the list.";
+            return false;
+        }
+
+        if (row.Length == 0)
+        {
+            problem = "Give the row's id - a GUID, as 0f6a1c2d-….";
+            return false;
+        }
+
+        if (!Guid.TryParse(row, out var guid))
+        {
+            problem = $"'{row}' is not a row id - it should be a GUID, as 0f6a1c2d-….";
+            return false;
+        }
+
+        reference = new RecordReference(name.ToLowerInvariant(), guid);
+        problem = string.Empty;
+        return true;
+    }
+
     private static bool TryParseLink(Uri uri, out RecordReference? reference, out string problem)
     {
         reference = null;

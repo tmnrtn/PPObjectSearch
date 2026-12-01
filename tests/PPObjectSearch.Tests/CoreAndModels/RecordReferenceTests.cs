@@ -81,4 +81,29 @@ public sealed class RecordReferenceTests
         Assert.Null(reference);
         Assert.Contains(problem, said);
     }
+
+    [Theory]
+    [InlineData("incident", Id)]
+    [InlineData(" Incident ", "{" + Id + "}")]
+    [InlineData("incident", "\"" + Id + "\"")]
+    public void A_table_and_id_given_apart_name_the_row(string table, string id)
+    {
+        Assert.True(RecordReference.TryCreate(table, id, out var reference, out var problem), problem);
+
+        Assert.Equal("incident", reference!.Table);
+        Assert.Equal(Guid.Parse(Id), reference.Id);
+        Assert.Null(reference.Host);
+    }
+
+    [Theory]
+    [InlineData("", Id, "Which table")]
+    [InlineData("Case (incident)", Id, "not a table's logical name")]
+    [InlineData("incident", "", "Give the row's id")]
+    [InlineData("incident", "CAS-97335", "not a row id")]
+    public void A_table_or_id_given_apart_says_what_is_wrong(string table, string id, string problem)
+    {
+        Assert.False(RecordReference.TryCreate(table, id, out var reference, out var said));
+        Assert.Null(reference);
+        Assert.Contains(problem, said);
+    }
 }

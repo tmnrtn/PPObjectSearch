@@ -1,0 +1,73 @@
+<Window x:Class="PPObjectSearch.Views.AuditRowPromptWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:PPObjectSearch.Core"
+        Title="Audit history of a row"
+        Style="{StaticResource DialogWindow}"
+        Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner">
+
+    <Border Style="{StaticResource WindowBody}">
+        <StackPanel>
+            <StackPanel Margin="18,16,18,16">
+                <!-- A link says everything: table, row and environment. -->
+                <TextBlock Style="{StaticResource Label}" Text="Link to the row" />
+                <TextBox x:Name="LinkBox" AutomationProperties.Name="Link to the row"
+                         core:Ui.Placeholder="from the browser's address bar, or the Web API"
+                         Text="{Binding Link, UpdateSourceTrigger=PropertyChanged}" />
+
+                <TextBlock Margin="0,14,0,10" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                           Text="Or the table and the row's id:" />
+
+                <!-- Set aside while there is a link. -->
+                <Grid IsEnabled="{Binding UsesLink, Converter={StaticResource NotBool}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Style="{StaticResource Label}" Text="Table" />
+                        <ComboBox x:Name="TableBox" IsEditable="True" AutomationProperties.Name="Table"
+                                  core:Ui.Placeholder="logical name, e.g. incident"
+                                  TextSearch.TextPath="LogicalName" ItemsSource="{Binding Tables}"
+                                  Text="{Binding TableName, UpdateSourceTrigger=PropertyChanged}">
+                            <ComboBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel />
+                                </ItemsPanelTemplate>
+                            </ComboBox.ItemsPanel>
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding DisplayName}" Margin="0,0,8,0"
+                                                   Visibility="{Binding DisplayName, Converter={StaticResource EmptyToCollapsed}}" />
+                                        <TextBlock Text="{Binding LogicalName}" Style="{StaticResource Mono}" FontSize="11"
+                                                   Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource Label}" Text="Row id" />
+                        <TextBox x:Name="RowIdBox" AutomationProperties.Name="Row id" FontFamily="{StaticResource MonoFont}"
+                                 core:Ui.Placeholder="0f6a1c2d-…"
+                                 Text="{Binding RowId, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Margin="0,12,0,0" Text="{Binding Problem}" Foreground="{DynamicResource Red}" TextWrapping="Wrap"
+                           Visibility="{Binding Problem, Converter={StaticResource EmptyToCollapsed}}" />
+            </StackPanel>
+
+            <Border Style="{StaticResource Footer}">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Height="30" IsCancel="True" />
+                    <Button Content="Show history" Height="30" Margin="8,0,0,0" IsDefault="True"
+                            Style="{StaticResource PrimaryButton}" Click="Show_Click" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Border>
+</Window>

@@ -150,6 +150,9 @@ public sealed class AppSettings
     /// </summary>
     public Ai.AiSettings? Ai { get; set; }
 
+    /// <summary>The table last chosen in Audit a row, offered again the next time it opens.</summary>
+    public string? LastAuditTable { get; set; }
+
     /// <summary>Whether the main window's object detail pane is showing.</summary>
     public bool IsDetailPaneOpen { get; set; } = true;
 
