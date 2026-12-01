@@ -2058,30 +2058,39 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
 
     private RelayCommand? _auditRowCommand;
     /// <summary>
-    /// A quick audit check: asks for a link to a row, or its table and id - starting from a link on
-    /// the clipboard - and shows the row's history in the tab of the environment the link is to.
+    /// A quick audit check: asks for a link to a row, or its table and id - starting from what is
+    /// on the clipboard, and the table chosen last time - and shows the row's history in the tab
+    /// of the environment the link is to.
     /// </summary>
     public RelayCommand AuditRowCommand => _auditRowCommand ??= new RelayCommand(_ => AskForRowToAudit(), _ => IsConnected);
 
     private void AskForRowToAudit()
     {
-        var clipboard = ClipboardText.TryRead();
-        var text = RecordReference.TryParse(clipboard, out _, out _) ? clipboard!.Trim() : string.Empty;
-        var prompt = "Paste a link to the row - from the browser, or the Web API - or type its table's logical name and its id: account 0f6a…";
+        if (_client is null) return;
 
-        while (true)
-        {
-            var answer = Views.NamePromptWindow.Ask(Application.Current?.MainWindow, "Audit history of a row", prompt, text, "Show history");
-            if (answer is null) return;
+        var prompt = new AuditRowPromptViewModel(_settings.LastAuditTable, ClipboardText.TryRead());
+        var window = new Views.AuditRowPromptWindow { DataContext = prompt, Owner = Application.Current?.MainWindow };
 
-            if (RecordReference.TryParse(answer, out var reference, out var problem))
-            {
-                AuditRecord(reference!);
-                return;
-            }
+        var closed = new CancellationTokenSource();
+        window.Closed += (_, _) => closed.Cancel();
+        _ = prompt.LoadTablesAsync(_client, closed.Token);
 
-            (text, prompt) = (answer, problem);
-        }
+        if (window.ShowDialog() != true || !prompt.TryGetReference(out var reference)) return;
+
+        RememberAuditTable(prompt);
+        AuditRecord(reference!);
+    }
+
+    /// <summary>The table chosen, to offer next time - not one a link named.</summary>
+    internal void RememberAuditTable(AuditRowPromptViewModel prompt)
+    {
+        if (prompt.UsesLink) return;
+
+        var table = prompt.TableName.Trim().ToLowerInvariant();
+        if (string.Equals(_settings.LastAuditTable, table, StringComparison.Ordinal)) return;
+
+        _settings.LastAuditTable = table;
+        _settings.Save();
     }
 
     /// <summary>The row's history, in the tab connected to the environment a link is to - or why it cannot be shown.</summary>

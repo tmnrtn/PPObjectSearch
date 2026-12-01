@@ -784,13 +784,20 @@ changes as CSV or Markdown, one line per column changed. Any table row's history
 
 A quick audit check of one row - who changed it, when, and each column's old and new value -
 without finding it in Table data first. **Audit a row…** (sidebar, under Investigate, or *Audit
-history of a row…* in the command palette) asks for the row, starting from a link on the clipboard:
+history of a row…* in the command palette) asks for the row in one of two ways, starting from
+what is on the clipboard:
 
-- **A link to it** - the browser's address on the row's form
+- **A link to it**, in a field of its own - the browser's address on the row's form
   (`…/main.aspx?…&etn=account&id=…`), an older one that names the table by number (`etc=1`), or a
-  Web API one (`…/api/data/v9.2/accounts(…)`).
-- **Its table and id** - the table's logical name and the row's id, in either order, separated by a
-  space, comma, colon, slash or brackets: `account 0f6a…`, `account(0f6a…)`.
+  Web API one (`…/api/data/v9.2/accounts(…)`). A link is all it needs: while there is one, the
+  table and id fields are set aside.
+- **Its table and id**, in two fields: the table chosen from the environment's tables (type to
+  jump to one by logical name), and the row's id. The table chosen last is filled in next time,
+  so checking another row of the same table needs only its id.
+
+A link on the clipboard goes in the link field; an id on its own, or a table and id typed
+together (`account 0f6a…`), go in their fields. What is missing or wrong is said under the fields,
+and the dialog stays open until it names a row.
 
 Or skip the question: paste the link, or type the table and id, into the **command palette**
 (`Ctrl+K`) and press Enter. A link is read in the tab connected to its environment, whichever tab
