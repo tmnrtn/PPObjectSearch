@@ -8,14 +8,14 @@ namespace PPObjectSearch.ViewModels;
 /// <summary>
 /// Audit a row: which row's history to show. Either a link to it, which says everything - its
 /// table, its id and its environment - or its table, chosen from the environment's tables, and
-/// its id. A link, once given, is what is used; the table and id are then set aside.
+/// its id. A link, once given, is what is used; the table and id are then set aside. It opens
+/// with no link and no id - only the table chosen last - so a row checked before is not offered again.
 /// </summary>
 public sealed class AuditRowPromptViewModel : ObservableObject
 {
-    public AuditRowPromptViewModel(string? lastTable = null, string? clipboard = null)
+    public AuditRowPromptViewModel(string? lastTable = null)
     {
         TableName = lastTable ?? string.Empty;
-        FillFrom(clipboard);
     }
 
     /// <summary>The environment's tables, for the table list - empty until read, and left empty if they cannot be.</summary>
@@ -61,33 +61,6 @@ public sealed class AuditRowPromptViewModel : ObservableObject
     private string _problem = string.Empty;
     /// <summary>Why what was given does not name a row - shown under the fields.</summary>
     public string Problem { get => _problem; private set => SetProperty(ref _problem, value); }
-
-    /// <summary>
-    /// Starts from the clipboard: a link goes in the link field; a table and id typed together,
-    /// or an id alone, go in their own fields.
-    /// </summary>
-    private void FillFrom(string? clipboard)
-    {
-        var text = clipboard?.Trim() ?? string.Empty;
-        if (text.Length == 0) return;
-
-        if (RecordReference.TryParse(text, out var reference, out _))
-        {
-            if (reference!.Host is not null)
-            {
-                Link = text;
-            }
-            else
-            {
-                TableName = reference.Table;
-                RowId = reference.Id.ToString();
-            }
-        }
-        else if (Guid.TryParse(text.Trim('"', '\''), out var id))
-        {
-            RowId = id.ToString();
-        }
-    }
 
     /// <summary>The environment's tables for the list, best effort: without them the table can still be typed.</summary>
     public async Task LoadTablesAsync(DataverseClient client, CancellationToken ct = default)
