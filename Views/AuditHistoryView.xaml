@@ -116,7 +116,8 @@
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <!-- Each column changed: its name, the old value struck through, then the new one. -->
+                        <!-- Each column changed: its name, the old value struck through, then the new one.
+                             Either value copies when clicked - the whole of it, even one shown by its size. -->
                         <DataGridTemplateColumn Header="Changes" Width="*">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
@@ -130,11 +131,22 @@
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock Text="{Binding ColumnLabel}" Foreground="{DynamicResource Muted}"
                                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Column}" />
-                                                    <TextBlock Grid.Column="1" TextWrapping="Wrap" Margin="10,0,0,0">
-                                                        <Run Text="{Binding OldShown, Mode=OneWay}" Foreground="{DynamicResource Muted}"
-                                                             TextDecorations="Strikethrough" /><Run Text="  →  " Foreground="{DynamicResource Faint}" /><Run
-                                                             Text="{Binding NewShown, Mode=OneWay}" FontWeight="SemiBold" />
-                                                    </TextBlock>
+                                                    <WrapPanel Grid.Column="1" Margin="10,0,0,0">
+                                                        <!-- Struck through by a style, not locally: the copy highlight clears a local underline. -->
+                                                        <TextBlock Text="{Binding OldShown, Mode=OneWay}" Foreground="{DynamicResource Muted}"
+                                                                   TextWrapping="Wrap" ToolTip="Click to copy the old value"
+                                                                   core:CopyOnClick.IsEnabled="True" core:CopyOnClick.Text="{Binding OldValue}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <TextBlock Text="  →  " Foreground="{DynamicResource Faint}" />
+                                                        <TextBlock Text="{Binding NewShown, Mode=OneWay}" FontWeight="SemiBold"
+                                                                   TextWrapping="Wrap" ToolTip="Click to copy the new value"
+                                                                   core:CopyOnClick.IsEnabled="True" core:CopyOnClick.Text="{Binding NewValue}" />
+                                                    </WrapPanel>
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>

@@ -22,38 +22,9 @@ public sealed class AuditRowPromptViewModelTests
     }
 
     [Fact]
-    public void A_link_on_the_clipboard_goes_in_the_link_field_and_the_last_table_stays_for_later()
+    public void With_no_table_chosen_before_it_opens_empty()
     {
-        var prompt = new AuditRowPromptViewModel("account", Link);
-
-        Assert.Equal(Link, prompt.Link);
-        Assert.True(prompt.UsesLink);
-        Assert.Equal("account", prompt.TableName);
-    }
-
-    [Fact]
-    public void An_id_on_the_clipboard_goes_in_the_id_field_beside_the_last_table()
-    {
-        var prompt = new AuditRowPromptViewModel("incident", $"  {{{Id}}}  ");
-
-        Assert.Equal(Id, prompt.RowId);
-        Assert.Equal("incident", prompt.TableName);
-        Assert.Equal("", prompt.Link);
-    }
-
-    [Fact]
-    public void A_table_and_id_on_the_clipboard_fill_both_fields()
-    {
-        var prompt = new AuditRowPromptViewModel("account", $"incident {Id}");
-
-        Assert.Equal("incident", prompt.TableName);
-        Assert.Equal(Id, prompt.RowId);
-    }
-
-    [Fact]
-    public void Other_text_on_the_clipboard_is_left_out()
-    {
-        var prompt = new AuditRowPromptViewModel(null, "Dear all, please see below");
+        var prompt = new AuditRowPromptViewModel();
 
         Assert.Equal("", prompt.Link);
         Assert.Equal("", prompt.TableName);

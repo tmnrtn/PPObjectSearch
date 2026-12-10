@@ -776,7 +776,8 @@ what the timeline cannot: each audited change to it - when, by whom, and each co
 so a flow turned off, a step disabled or a variable's value replaced can be traced. A variable's
 history covers its definition and its current value row. It reads Dataverse auditing, so it shows
 only what was recorded while auditing was on; the window says whether it is on now for the
-environment and the table, and needs the View Audit History privilege. **Export** writes the
+environment and the table, and needs the View Audit History privilege. Click an old or new value
+to copy it - the whole value, even one too long to show and listed by its size. **Export** writes the
 changes as CSV or Markdown, one line per column changed. Any table row's history is in
 [Table data](#table-data), or from a link to it with [Audit a row](#audit-a-row).
 
@@ -784,8 +785,7 @@ changes as CSV or Markdown, one line per column changed. Any table row's history
 
 A quick audit check of one row - who changed it, when, and each column's old and new value -
 without finding it in Table data first. **Audit a row…** (sidebar, under Investigate, or *Audit
-history of a row…* in the command palette) asks for the row in one of two ways, starting from
-what is on the clipboard:
+history of a row…* in the command palette) asks for the row in one of two ways:
 
 - **A link to it**, in a field of its own - the browser's address on the row's form
   (`…/main.aspx?…&etn=account&id=…`), an older one that names the table by number (`etc=1`), or a
@@ -795,9 +795,8 @@ what is on the clipboard:
   jump to one by logical name), and the row's id. The table chosen last is filled in next time,
   so checking another row of the same table needs only its id.
 
-A link on the clipboard goes in the link field; an id on its own, or a table and id typed
-together (`account 0f6a…`), go in their fields. What is missing or wrong is said under the fields,
-and the dialog stays open until it names a row.
+It opens with the link and id empty, so a row checked before is not offered again. What is
+missing or wrong is said under the fields, and the dialog stays open until it names a row.
 
 Or skip the question: paste the link, or type the table and id, into the **command palette**
 (`Ctrl+K`) and press Enter. A link is read in the tab connected to its environment, whichever tab
