@@ -27,8 +27,8 @@
       },
       "Microsoft.Identity.Client": {
         "type": "Transitive",
-        "resolved": "4.90.1",
-        "contentHash": "GLsf4cfEfIZD4pBkmBc8kCjfE811PKsM29T9nMZQDS2px/buM/Ha8jVYiGPdiA7cqjYNIX+G5d0S12TtGZS6RA==",
+        "resolved": "4.93.0",
+        "contentHash": "qZ/W3LlpFZS3ld7vHQLKNWOvPvrXbFwSmAKcwS/j5NKpNKzLYMSPuGAxGrhmO07ww0kSJkCYxrEP7dBey/f6eA==",
         "dependencies": {
           "Microsoft.IdentityModel.Abstractions": "8.14.0"
         }
@@ -44,7 +44,7 @@
           "Anthropic": "[13.10.0, )",
           "AutomaticGraphLayout": "[1.1.12, )",
           "AvalonEdit": "[6.3.1.120, )",
-          "Microsoft.Identity.Client": "[4.90.1, )"
+          "Microsoft.Identity.Client": "[4.93.0, )"
         }
       }
     },
