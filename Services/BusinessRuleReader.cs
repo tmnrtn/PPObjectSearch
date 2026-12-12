@@ -176,7 +176,8 @@ public static partial class BusinessRuleReader
         private string _lastSetValue = string.Empty;
         private int _lastSetIndex = -1;
 
-        private bool LastStepWasSet => _lastSetIndex == Steps.Count - 1;
+        // Before any step, -1 would match Steps.Count - 1 too.
+        private bool LastStepWasSet => Steps.Count > 0 && _lastSetIndex == Steps.Count - 1;
 
         // The value is set just before by SetEntityProperty; this makes it the default.
         private void SetDefaultValue(XElement e, int depth)

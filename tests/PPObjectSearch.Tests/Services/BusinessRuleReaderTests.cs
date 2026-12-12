@@ -302,6 +302,12 @@ public class BusinessRuleReaderTests
     }
 
     [Fact]
+    public void A_set_value_step_with_no_field_reads_even_as_the_first_step()
+    {
+        Assert.Equal(["Set a field value"], Lines("""<mcwb:SetAttributeValue />"""));
+    }
+
+    [Fact]
     public void Set_value_steps_read_with_what_they_set_and_fold_into_a_default()
     {
         Assert.Equal(
