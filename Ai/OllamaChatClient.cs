@@ -133,30 +133,7 @@ public sealed class OllamaChatClient : IAiChatClient
                 throw new AiException($"Ollama returned an error: {error}");
             }
 
-            if (root.TryGetProperty("message", out var message))
-            {
-                if (message.TryGetProperty("content", out var content) && content.GetString() is { Length: > 0 } piece)
-                {
-                    text.Append(piece);
-                    onText(piece);
-                }
-
-                if (message.TryGetProperty("tool_calls", out var toolCalls) && toolCalls.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var call in toolCalls.EnumerateArray())
-                    {
-                        if (!call.TryGetProperty("function", out var function)) continue;
-                        var name = function.TryGetProperty("name", out var n) ? n.GetString() : null;
-                        if (string.IsNullOrEmpty(name)) continue;
-
-                        var arguments = function.TryGetProperty("arguments", out var a)
-                            ? a.ValueKind == JsonValueKind.String ? ParseArguments(a.GetString()) : a.Clone()
-                            : JsonSerializer.SerializeToElement(new { });
-                        var id = call.TryGetProperty("id", out var i) && i.GetString() is { Length: > 0 } idText ? idText : $"call_{calls.Count}";
-                        calls.Add(new AiToolCall(id, name, arguments));
-                    }
-                }
-            }
+            if (root.TryGetProperty("message", out var message)) ReadMessage(message, text, calls, onText);
 
             if (root.TryGetProperty("done", out var done) && done.ValueKind == JsonValueKind.True)
             {
@@ -165,11 +142,49 @@ public sealed class OllamaChatClient : IAiChatClient
             }
         }
 
+        AiStop stop;
+        if (calls.Count > 0) stop = AiStop.ToolUse;
+        else if (doneReason == "length") stop = AiStop.Truncated;
+        else stop = AiStop.Finished;
+
         return new AiReply
         {
-            Stop = calls.Count > 0 ? AiStop.ToolUse : doneReason == "length" ? AiStop.Truncated : AiStop.Finished,
+            Stop = stop,
             Message = new AiMessage { Role = AiRole.Assistant, Text = text.ToString(), ToolCalls = calls }
         };
+    }
+
+    /// <summary>A chunk's message: a piece of the answer's text, and any tool calls it makes.</summary>
+    private static void ReadMessage(JsonElement message, StringBuilder text, List<AiToolCall> calls, Action<string> onText)
+    {
+        if (message.TryGetProperty("content", out var content) && content.GetString() is { Length: > 0 } piece)
+        {
+            text.Append(piece);
+            onText(piece);
+        }
+
+        if (!message.TryGetProperty("tool_calls", out var toolCalls) || toolCalls.ValueKind != JsonValueKind.Array) return;
+
+        foreach (var call in toolCalls.EnumerateArray())
+        {
+            if (ToolCall(call, calls.Count) is { } read) calls.Add(read);
+        }
+    }
+
+    /// <summary>One tool call; null without a function name. Ollama sends no id, so one is made up.</summary>
+    private static AiToolCall? ToolCall(JsonElement call, int index)
+    {
+        if (!call.TryGetProperty("function", out var function)) return null;
+        var name = function.TryGetProperty("name", out var n) ? n.GetString() : null;
+        if (string.IsNullOrEmpty(name)) return null;
+
+        JsonElement arguments;
+        if (!function.TryGetProperty("arguments", out var a)) arguments = JsonSerializer.SerializeToElement(new { });
+        else if (a.ValueKind == JsonValueKind.String) arguments = ParseArguments(a.GetString());
+        else arguments = a.Clone();
+
+        var id = call.TryGetProperty("id", out var i) && i.GetString() is { Length: > 0 } idText ? idText : $"call_{index}";
+        return new AiToolCall(id, name, arguments);
     }
 
     /// <summary>The models the server has, for the settings' model list.</summary>

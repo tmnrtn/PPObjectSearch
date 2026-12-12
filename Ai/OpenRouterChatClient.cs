@@ -94,32 +94,7 @@ public sealed class OpenRouterChatClient : IAiChatClient
                 finish = reason.GetString();
             }
 
-            if (!choice.TryGetProperty("delta", out var delta)) continue;
-
-            if (delta.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.String &&
-                content.GetString() is { Length: > 0 } piece)
-            {
-                text.Append(piece);
-                onText(piece);
-            }
-
-            if (delta.TryGetProperty("tool_calls", out var toolCalls) && toolCalls.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var call in toolCalls.EnumerateArray())
-                {
-                    var index = call.TryGetProperty("index", out var i) ? i.GetInt32() : calls.Count;
-                    if (!calls.TryGetValue(index, out var entry)) entry = (string.Empty, string.Empty, new StringBuilder());
-
-                    if (call.TryGetProperty("id", out var id) && id.GetString() is { Length: > 0 } idText) entry.Id = idText;
-                    if (call.TryGetProperty("function", out var function))
-                    {
-                        if (function.TryGetProperty("name", out var name) && name.GetString() is { Length: > 0 } nameText) entry.Name = nameText;
-                        if (function.TryGetProperty("arguments", out var args) && args.GetString() is { } argsText) entry.Arguments.Append(argsText);
-                    }
-
-                    calls[index] = entry;
-                }
-            }
+            if (choice.TryGetProperty("delta", out var delta)) ReadDelta(delta, text, calls, onText);
         }
 
         var toolCallList = calls.Values
@@ -139,6 +114,35 @@ public sealed class OpenRouterChatClient : IAiChatClient
             },
             Message = new AiMessage { Role = AiRole.Assistant, Text = text.ToString(), ToolCalls = toolCallList }
         };
+    }
+
+    /// <summary>A chunk's delta: a piece of the answer's text, and pieces of tool calls by their index.</summary>
+    private static void ReadDelta(JsonElement delta, StringBuilder text,
+        SortedDictionary<int, (string Id, string Name, StringBuilder Arguments)> calls, Action<string> onText)
+    {
+        if (delta.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.String &&
+            content.GetString() is { Length: > 0 } piece)
+        {
+            text.Append(piece);
+            onText(piece);
+        }
+
+        if (!delta.TryGetProperty("tool_calls", out var toolCalls) || toolCalls.ValueKind != JsonValueKind.Array) return;
+
+        foreach (var call in toolCalls.EnumerateArray())
+        {
+            var index = call.TryGetProperty("index", out var i) ? i.GetInt32() : calls.Count;
+            if (!calls.TryGetValue(index, out var entry)) entry = (string.Empty, string.Empty, new StringBuilder());
+
+            if (call.TryGetProperty("id", out var id) && id.GetString() is { Length: > 0 } idText) entry.Id = idText;
+            if (call.TryGetProperty("function", out var function))
+            {
+                if (function.TryGetProperty("name", out var name) && name.GetString() is { Length: > 0 } nameText) entry.Name = nameText;
+                if (function.TryGetProperty("arguments", out var args) && args.GetString() is { } argsText) entry.Arguments.Append(argsText);
+            }
+
+            calls[index] = entry;
+        }
     }
 
     /// <summary>The model ids OpenRouter offers, for the settings' model list.</summary>
