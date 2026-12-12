@@ -115,12 +115,17 @@ public sealed class AppInsightsPickerViewModel : ObservableObject, IDisposable
         AccessResults.Clear();
         AccessSummary = "Checking Azure access…";
         AccessFailed = false;
-        _accessCts?.Cancel();
-        _accessCts?.Dispose();
-        _accessCts = new CancellationTokenSource();
+        var previous = _accessCts;
+        var cts = _accessCts = new CancellationTokenSource();
+        if (previous is not null)
+        {
+            await previous.CancelAsync();
+            previous.Dispose();
+        }
+
         try
         {
-            var results = await _checkAccess(_accessCts.Token);
+            var results = await _checkAccess(cts.Token);
             foreach (var result in results ?? []) AccessResults.Add(result);
 
             var failed = AccessResults.Count(r => !r.Ok);

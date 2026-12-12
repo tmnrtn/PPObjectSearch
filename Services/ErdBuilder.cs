@@ -98,7 +98,7 @@ public static class ErdBuilder
         IReadOnlyList<ErdTable> tables,
         ErdOptions options,
         IReadOnlyDictionary<string, string?>? displayNames = null) =>
-        new DiagramBuilder(tables, options).Build(displayNames);
+        new DiagramBuilder(tables, options).Draw(displayNames);
 
     /// <summary>One diagram's build: the tables chosen, the lines between them, then the boxes.</summary>
     private sealed class DiagramBuilder
@@ -124,7 +124,7 @@ public static class ErdBuilder
 
         private IEnumerable<ErdTable> ByName => _chosen.Values.OrderBy(t => t.LogicalName, StringComparer.OrdinalIgnoreCase);
 
-        public ErdDiagram Build(IReadOnlyDictionary<string, string?>? displayNames)
+        public ErdDiagram Draw(IReadOnlyDictionary<string, string?>? displayNames)
         {
             foreach (var table in ByName) AddLookups(table);
             AddManyToMany();
@@ -247,6 +247,40 @@ public static class ErdBuilder
         }
 
         private string NameOf(string table) => _chosen.TryGetValue(table, out var t) ? t.LogicalName : table.ToLowerInvariant();
+
+        /// <summary>The logical name under the display name, unless it would say the same again.</summary>
+        private static string? Subtitle(string title, string logicalName) =>
+            string.Equals(title, logicalName, StringComparison.OrdinalIgnoreCase) ? null : logicalName;
+
+        /// <summary>The primary key, then the primary name, then the rest by logical name.</summary>
+        private static List<ErdRow> Rows(ErdTable table, ErdColumnDetail detail,
+            Dictionary<(string Table, string Column), List<string>> drawn, HashSet<(string Table, string Column)> lines)
+        {
+            if (detail == ErdColumnDetail.None) return [];
+
+            var rows = new List<ErdRow>();
+            foreach (var column in table.Columns
+                         .OrderByDescending(c => c.IsPrimaryId)
+                         .ThenByDescending(c => c.IsPrimaryName)
+                         .ThenBy(c => c.LogicalName, StringComparer.OrdinalIgnoreCase))
+            {
+                var targets = drawn.GetValueOrDefault((table.LogicalName, column.LogicalName.ToLowerInvariant()));
+                var shown = detail switch
+                {
+                    ErdColumnDetail.All => true,
+                    ErdColumnDetail.Custom => column.IsPrimaryId || column.IsPrimaryName || targets is not null || column.IsCustom,
+                    ErdColumnDetail.Keys => column.IsPrimaryId || column.IsPrimaryName || targets is not null,
+                    _ => column.IsPrimaryId || column.IsPrimaryName ||
+                         lines.Contains((table.LogicalName.ToLowerInvariant(), column.LogicalName.ToLowerInvariant()))
+                };
+                if (!shown) continue;
+
+                rows.Add(new ErdRow(column.LogicalName, column.Type, column.IsPrimaryId, targets is not null, column.IsRequired,
+                    targets is null ? null : string.Join(", ", targets.Distinct(StringComparer.OrdinalIgnoreCase))));
+            }
+
+            return rows;
+        }
     }
 
     /// <summary>
@@ -294,39 +328,5 @@ public static class ErdBuilder
         }
 
         return neighbours;
-    }
-
-    /// <summary>The logical name under the display name, unless it would say the same again.</summary>
-    private static string? Subtitle(string title, string logicalName) =>
-        string.Equals(title, logicalName, StringComparison.OrdinalIgnoreCase) ? null : logicalName;
-
-    /// <summary>The primary key, then the primary name, then the rest by logical name.</summary>
-    private static List<ErdRow> Rows(ErdTable table, ErdColumnDetail detail,
-        Dictionary<(string Table, string Column), List<string>> drawn, HashSet<(string Table, string Column)> lines)
-    {
-        if (detail == ErdColumnDetail.None) return [];
-
-        var rows = new List<ErdRow>();
-        foreach (var column in table.Columns
-                     .OrderByDescending(c => c.IsPrimaryId)
-                     .ThenByDescending(c => c.IsPrimaryName)
-                     .ThenBy(c => c.LogicalName, StringComparer.OrdinalIgnoreCase))
-        {
-            var targets = drawn.GetValueOrDefault((table.LogicalName, column.LogicalName.ToLowerInvariant()));
-            var shown = detail switch
-            {
-                ErdColumnDetail.All => true,
-                ErdColumnDetail.Custom => column.IsPrimaryId || column.IsPrimaryName || targets is not null || column.IsCustom,
-                ErdColumnDetail.Keys => column.IsPrimaryId || column.IsPrimaryName || targets is not null,
-                _ => column.IsPrimaryId || column.IsPrimaryName ||
-                     lines.Contains((table.LogicalName.ToLowerInvariant(), column.LogicalName.ToLowerInvariant()))
-            };
-            if (!shown) continue;
-
-            rows.Add(new ErdRow(column.LogicalName, column.Type, column.IsPrimaryId, targets is not null, column.IsRequired,
-                targets is null ? null : string.Join(", ", targets.Distinct(StringComparer.OrdinalIgnoreCase))));
-        }
-
-        return rows;
     }
 }
