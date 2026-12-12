@@ -7,6 +7,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using PPObjectSearch.Core;
+using PPObjectSearch.Dataverse;
 using PPObjectSearch.Models;
 using PPObjectSearch.Services;
 
@@ -31,9 +32,12 @@ public sealed class ErdTableChoice : ObservableObject
     public IReadOnlyList<string> Solutions { get; }
 
     /// <summary>The logical name, and the solutions holding it where there are several.</summary>
-    public string Detail => Table.IsIntersect
-        ? $"{Table.LogicalName}  (many-to-many table)"
-        : Solutions.Count > 1 ? $"{Table.LogicalName}  ({string.Join(", ", Solutions)})" : Table.LogicalName;
+    public string Detail => this switch
+    {
+        { Table.IsIntersect: true } => $"{Table.LogicalName}  (many-to-many table)",
+        { Solutions.Count: > 1 } => $"{Table.LogicalName}  ({string.Join(", ", Solutions)})",
+        _ => Table.LogicalName,
+    };
 
     private bool _isChosen;
     public bool IsChosen
@@ -428,13 +432,19 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
 
     public bool HasDiagram => Placed is { Boxes.Count: > 0 };
 
-    public string EmptyHeading => IsBusy ? "Reading the tables…" : Tables.Count > 0 ? "No tables ticked" : "Nothing drawn yet";
+    public string EmptyHeading => this switch
+    {
+        { IsBusy: true } => "Reading the tables…",
+        { Tables.Count: > 0 } => "No tables ticked",
+        _ => "Nothing drawn yet",
+    };
 
-    public string EmptyText => IsBusy
-        ? "Each table's columns and relationships are read from the environment's metadata."
-        : Tables.Count > 0
-            ? "Tick the tables to draw in the list on the left."
-            : "Tick one or more solutions and choose Draw. Their tables are drawn with the lookups and many-to-many relationships between them.";
+    public string EmptyText => this switch
+    {
+        { IsBusy: true } => "Each table's columns and relationships are read from the environment's metadata.",
+        { Tables.Count: > 0 } => "Tick the tables to draw in the list on the left.",
+        _ => "Tick one or more solutions and choose Draw. Their tables are drawn with the lookups and many-to-many relationships between them.",
+    };
 
     private double _zoom = 1;
     public double Zoom
@@ -503,99 +513,15 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
 
         try
         {
-            // Each table once, with the solutions that hold it.
-            var found = new Dictionary<Guid, (SolutionComponentItem Item, List<string> Solutions)>();
-            for (var i = 0; i < solutions.Count; i++)
-            {
-                Status = solutions.Count == 1
-                    ? $"Reading the tables of {solutions[i].FriendlyName}…"
-                    : $"Reading the tables of {solutions[i].FriendlyName} ({i + 1:N0} of {solutions.Count:N0})…";
+            var found = await FindTablesAsync(client, solutions, cts.Token);
+            await ReadTablesAsync(client, found, cts.Token);
+            await ReadDisplayNamesAsync(client, cts.Token);
 
-                var components = await client.GetSolutionComponentsAsync(solutions[i].SolutionId, ct: cts.Token);
-                foreach (var item in components.Where(c => c.ComponentType == TableType))
-                {
-                    if (!found.TryGetValue(item.ObjectId, out var entry)) found[item.ObjectId] = entry = (item, new List<string>());
-                    entry.Solutions.Add(solutions[i].FriendlyName);
-                }
-            }
-
-            var unread = found.Keys.Where(id => !_read.ContainsKey(id)).ToList();
-            var done = 0;
-            using (var gate = new SemaphoreSlim(TableReads))
-            {
-                await Task.WhenAll(unread.Select(async id =>
-                {
-                    await gate.WaitAsync(cts.Token);
-                    try
-                    {
-                        var item = found[id].Item;
-                        var table = await client.GetErdTableAsync(id, item.SchemaName ?? item.Name, cts.Token);
-                        lock (_read) _read[id] = table;
-                    }
-                    finally
-                    {
-                        gate.Release();
-                    }
-
-                    var count = Interlocked.Increment(ref done);
-                    Status = $"Reading the columns and relationships of {unread.Count:N0} table(s) - {count:N0} done…";
-                }));
-            }
-
-            if (_displayNames is null)
-            {
-                try
-                {
-                    _displayNames = await client.GetTableDisplayNamesAsync(cts.Token);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    // The tables outside are named by logical name instead.
-                    Log.Warn("ERD: could not read the table display names - " + ex.Message);
-                }
-            }
-
-            // A table listed before keeps its tick; a new one is ticked if it is suggested.
-            var before = Tables.ToDictionary(t => t.Table.LogicalName, t => t.IsChosen, StringComparer.OrdinalIgnoreCase);
-            var missing = 0;
-
-            foreach (var table in Tables) table.PropertyChanged -= TableChanged;
-            Tables.Clear();
-            _drawn = solutions;
-
-            foreach (var (id, (item, holders)) in found)
-            {
-                if (_read.GetValueOrDefault(id) is not { } table)
-                {
-                    missing++;
-                    continue;
-                }
-
-                Tables.Add(new ErdTableChoice(table, item, holders) { IsChosen = before.GetValueOrDefault(table.LogicalName) });
-            }
-
-            var suggested = Suggested();
-            foreach (var choice in Tables)
-            {
-                if (!before.ContainsKey(choice.Table.LogicalName)) choice.IsChosen = suggested.Contains(choice.Table.LogicalName);
-                choice.PropertyChanged += TableChanged;
-            }
-
-            TablesView.SortDescriptions.Clear();
-            TablesView.SortDescriptions.Add(new SortDescription("Table.Label", ListSortDirection.Ascending));
-
-            OnPropertyChanged(nameof(HasTables));
-            OnPropertyChanged(nameof(TablesLabel));
-            AllTablesCommand.RaiseCanExecuteChanged();
-            NoTablesCommand.RaiseCanExecuteChanged();
-            SuggestedTablesCommand.RaiseCanExecuteChanged();
+            var missing = ListTables(found, solutions);
 
             await RelayoutAsync();
 
-            var skipped = missing == 0 ? string.Empty : $" {missing:N0} table(s) could not be read.";
-            Status = found.Count == 0
-                ? $"No tables in {(solutions.Count == 1 ? "this solution" : "these solutions")}."
-                : $"{DrawnSummary()} Read in {clock.Elapsed.TotalSeconds:0.0} s.{skipped}";
+            Status = DrawnStatus(found.Count, solutions.Count, missing, clock);
         }
         catch (OperationCanceledException)
         {
@@ -611,6 +537,124 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
             cts.Dispose();
             IsBusy = false;
         }
+    }
+
+    /// <summary>Each table in the solutions once, with the friendly names of the solutions that hold it.</summary>
+    private async Task<Dictionary<Guid, (SolutionComponentItem Item, List<string> Solutions)>> FindTablesAsync(
+        DataverseClient client, IReadOnlyList<SolutionInfo> solutions, CancellationToken ct)
+    {
+        var found = new Dictionary<Guid, (SolutionComponentItem Item, List<string> Solutions)>();
+        for (var i = 0; i < solutions.Count; i++)
+        {
+            Status = solutions.Count == 1
+                ? $"Reading the tables of {solutions[i].FriendlyName}…"
+                : $"Reading the tables of {solutions[i].FriendlyName} ({i + 1:N0} of {solutions.Count:N0})…";
+
+            var components = await client.GetSolutionComponentsAsync(solutions[i].SolutionId, ct: ct);
+            foreach (var item in components.Where(c => c.ComponentType == TableType))
+            {
+                if (!found.TryGetValue(item.ObjectId, out var entry)) found[item.ObjectId] = entry = (item, new List<string>());
+                entry.Solutions.Add(solutions[i].FriendlyName);
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>Reads the columns and relationships of the tables not read before, a few at a time.</summary>
+    private async Task ReadTablesAsync(
+        DataverseClient client, Dictionary<Guid, (SolutionComponentItem Item, List<string> Solutions)> found, CancellationToken ct)
+    {
+        var unread = found.Keys.Where(id => !_read.ContainsKey(id)).ToList();
+        var done = 0;
+        using var gate = new SemaphoreSlim(TableReads);
+        await Task.WhenAll(unread.Select(async id =>
+        {
+            await gate.WaitAsync(ct);
+            try
+            {
+                var item = found[id].Item;
+                var table = await client.GetErdTableAsync(id, item.SchemaName ?? item.Name, ct);
+                lock (_read) _read[id] = table;
+            }
+            finally
+            {
+                gate.Release();
+            }
+
+            var count = Interlocked.Increment(ref done);
+            Status = $"Reading the columns and relationships of {unread.Count:N0} table(s) - {count:N0} done…";
+        }));
+    }
+
+    /// <summary>Reads every table's display name once, to name the tables drawn outside the solutions.</summary>
+    private async Task ReadDisplayNamesAsync(DataverseClient client, CancellationToken ct)
+    {
+        if (_displayNames is not null) return;
+
+        try
+        {
+            _displayNames = await client.GetTableDisplayNamesAsync(ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The tables outside are named by logical name instead.
+            Log.Warn("ERD: could not read the table display names - " + ex.Message);
+        }
+    }
+
+    /// <summary>Fills the table list from what was read. Returns how many tables could not be read.</summary>
+    private int ListTables(Dictionary<Guid, (SolutionComponentItem Item, List<string> Solutions)> found, IReadOnlyList<SolutionInfo> solutions)
+    {
+        // A table listed before keeps its tick; a new one is ticked if it is suggested.
+        var before = Tables.ToDictionary(t => t.Table.LogicalName, t => t.IsChosen, StringComparer.OrdinalIgnoreCase);
+        var missing = 0;
+
+        foreach (var table in Tables) table.PropertyChanged -= TableChanged;
+        Tables.Clear();
+        _drawn = solutions;
+
+        foreach (var (id, (item, holders)) in found)
+        {
+            if (_read.GetValueOrDefault(id) is not { } table)
+            {
+                missing++;
+                continue;
+            }
+
+            Tables.Add(new ErdTableChoice(table, item, holders) { IsChosen = before.GetValueOrDefault(table.LogicalName) });
+        }
+
+        var suggested = Suggested();
+        foreach (var choice in Tables)
+        {
+            if (!before.ContainsKey(choice.Table.LogicalName)) choice.IsChosen = suggested.Contains(choice.Table.LogicalName);
+            choice.PropertyChanged += TableChanged;
+        }
+
+        TablesView.SortDescriptions.Clear();
+        TablesView.SortDescriptions.Add(new SortDescription("Table.Label", ListSortDirection.Ascending));
+
+        OnPropertyChanged(nameof(HasTables));
+        OnPropertyChanged(nameof(TablesLabel));
+        AllTablesCommand.RaiseCanExecuteChanged();
+        NoTablesCommand.RaiseCanExecuteChanged();
+        SuggestedTablesCommand.RaiseCanExecuteChanged();
+
+        return missing;
+    }
+
+    /// <summary>What was drawn and how long it took - or that the solutions hold no tables.</summary>
+    private string DrawnStatus(int tables, int solutions, int missing, Stopwatch clock)
+    {
+        if (tables == 0)
+        {
+            var which = solutions == 1 ? "this solution" : "these solutions";
+            return $"No tables in {which}.";
+        }
+
+        var skipped = missing == 0 ? string.Empty : $" {missing:N0} table(s) could not be read.";
+        return $"{DrawnSummary()} Read in {clock.Elapsed.TotalSeconds:0.0} s.{skipped}";
     }
 
     /// <summary>"12 tables and 15 relationships, with 3 tables outside the solutions."</summary>

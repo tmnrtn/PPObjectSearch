@@ -122,12 +122,18 @@ public sealed class AiWorkspace : IAiWorkspace
         var solution = session.SelectedSolution?.FriendlyName ?? "the loaded solution";
         if (matches.Count == 0) return $"Nothing in {solution} in {session.Title} matches \"{query}\".";
 
-        var text = new StringBuilder(matches.Count > MaxSearchResults
-            ? $"{matches.Count:N0} objects in {solution} in {session.Title} match; the first {MaxSearchResults} follow.\n"
-            : $"{matches.Count:N0} object{(matches.Count == 1 ? "" : "s")} in {solution} in {session.Title} match.\n");
+        var text = new StringBuilder(SearchHeading(matches.Count, solution, session.Title));
         AppendRows(text, matches.Take(MaxSearchResults));
         return text.ToString();
     }
+
+    /// <summary>The line above the search results: how many matched, and whether only the first few follow.</summary>
+    private static string SearchHeading(int count, string solution, string environment) => count switch
+    {
+        > MaxSearchResults => $"{count:N0} objects in {solution} in {environment} match; the first {MaxSearchResults} follow.\n",
+        1 => $"{count:N0} object in {solution} in {environment} match.\n",
+        _ => $"{count:N0} objects in {solution} in {environment} match.\n"
+    };
 
     /// <summary>An environment not on screen: what is loaded for it, and its objects as its filters show them.</summary>
     internal static AiScreen Summary(EnvironmentSessionViewModel session)

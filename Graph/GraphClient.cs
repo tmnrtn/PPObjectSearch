@@ -200,54 +200,70 @@ public sealed class GraphClient : IDisposable
 
         for (var attempt = 1; pending.Length > 0 && attempt <= ThrottledAttempts; attempt++)
         {
-            var body = JsonSerializer.Serialize(new
-            {
-                requests = pending.Select((id, i) => new
-                {
-                    id = i.ToString(),
-                    method = "GET",
-                    url = $"/users/{Uri.EscapeDataString(id)}/licenseDetails?$select=skuId,skuPartNumber"
-                })
-            });
-
-            using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "$batch")
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json")
-            };
+            using var request = LicenseBatchRequest(pending);
             using var doc = await SendAsync(request, ct).ConfigureAwait(false);
 
-            var throttled = new List<string>();
-            var wait = TimeSpan.FromSeconds(attempt * 2);
-
-            if (doc.RootElement.TryGetProperty("responses", out var responses) && responses.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var response in responses.EnumerateArray())
-                {
-                    if (!int.TryParse(Str(response, "id"), out var i) || i < 0 || i >= pending.Length) continue;
-                    var status = response.TryGetProperty("status", out var s) && s.TryGetInt32(out var code) ? code : 0;
-
-                    switch (status)
-                    {
-                        case 200:
-                            licenses[pending[i]] = ReadSkus(response);
-                            break;
-                        case 404:
-                            licenses[pending[i]] = [];
-                            break;
-                        case 429 or 503 or 504:
-                            throttled.Add(pending[i]);
-                            if (RetryAfter(response) is { } after && after > wait) wait = after;
-                            break;
-                    }
-                }
-            }
-
-            pending = throttled.ToArray();
+            (pending, var wait) = ReadLicenseResponses(doc, pending, licenses, TimeSpan.FromSeconds(attempt * 2));
             if (pending.Length > 0 && attempt < ThrottledAttempts) await Delay(wait, ct).ConfigureAwait(false);
         }
 
         return licenses;
     }
+
+    /// <summary>A <c>$batch</c> request for each user's licences, each request's id its user's index.</summary>
+    private HttpRequestMessage LicenseBatchRequest(string[] userIds)
+    {
+        var body = JsonSerializer.Serialize(new
+        {
+            requests = userIds.Select((id, i) => new
+            {
+                id = i.ToString(),
+                method = "GET",
+                url = $"/users/{Uri.EscapeDataString(id)}/licenseDetails?$select=skuId,skuPartNumber"
+            })
+        });
+
+        return new HttpRequestMessage(HttpMethod.Post, BaseUrl + "$batch")
+        {
+            Content = new StringContent(body, Encoding.UTF8, "application/json")
+        };
+    }
+
+    /// <summary>
+    /// Reads a batch's answers into <paramref name="licenses"/>. Returns the users Graph throttled,
+    /// and how long to wait before asking again: <paramref name="wait"/>, or longer where a
+    /// throttled request's Retry-After says so.
+    /// </summary>
+    private static (string[] Throttled, TimeSpan Wait) ReadLicenseResponses(JsonDocument doc, string[] userIds,
+        Dictionary<string, IReadOnlyList<EntraLicense>> licenses, TimeSpan wait)
+    {
+        if (!doc.RootElement.TryGetProperty("responses", out var responses) || responses.ValueKind != JsonValueKind.Array) return ([], wait);
+
+        var throttled = new List<string>();
+        foreach (var response in responses.EnumerateArray())
+        {
+            if (!int.TryParse(Str(response, "id"), out var i) || i < 0 || i >= userIds.Length) continue;
+
+            switch (Status(response))
+            {
+                case 200:
+                    licenses[userIds[i]] = ReadSkus(response);
+                    break;
+                case 404:
+                    licenses[userIds[i]] = [];
+                    break;
+                case 429 or 503 or 504:
+                    throttled.Add(userIds[i]);
+                    if (RetryAfter(response) is { } after && after > wait) wait = after;
+                    break;
+            }
+        }
+
+        return (throttled.ToArray(), wait);
+    }
+
+    private static int Status(JsonElement response) =>
+        response.TryGetProperty("status", out var s) && s.TryGetInt32(out var code) ? code : 0;
 
     private static List<EntraLicense> ReadSkus(JsonElement response) =>
         response.TryGetProperty("body", out var body) && body.TryGetProperty("value", out var value) && value.ValueKind == JsonValueKind.Array

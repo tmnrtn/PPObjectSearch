@@ -55,8 +55,20 @@ public interface ITelemetryProfile
     /// The period's failures, added to <paramref name="data"/>. Anything that cannot be read throws;
     /// the caller turns it into a note.
     /// </summary>
-    Task ReadFailuresAsync(AzureMonitorClient client, string appId, TelemetryScope scope,
-        DateTimeOffset from, DateTimeOffset to, FailureQuery query, FailureData data, CancellationToken ct);
+    Task ReadFailuresAsync(TelemetrySource source, DateTimeOffset from, DateTimeOffset to,
+        FailureQuery query, FailureData data, CancellationToken ct);
+}
+
+/// <summary>
+/// Where telemetry is read from: the client that asks, the resource chosen for the environment,
+/// and the environment whose rows are wanted.
+/// </summary>
+public sealed record TelemetrySource(AzureMonitorClient Client, TelemetryBinding Binding, TelemetryScope Environment)
+{
+    public string AppId => Binding.AppId;
+
+    /// <summary>The environment's scope, narrowed to its own rows or not as the resource is set to.</summary>
+    public TelemetryScope Scope => Environment with { OnlyThisEnvironment = Binding.OnlyThisEnvironment };
 }
 
 public static class TelemetryProfiles

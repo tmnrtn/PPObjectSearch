@@ -124,21 +124,24 @@ public static class ErdSvgWriter
             svg.AppendLine($"    <text x=\"{p}\" y=\"35\" font-size=\"{N(ErdLayout.SubtitleSize)}\" fill=\"{ErdPalette.Muted}\">{X(subtitle)}</text>");
         }
 
-        foreach (var row in box.Rows)
-        {
-            var baseline = N(row.Y + 14);
-            if (row.Row.Marker is { Length: > 0 } marker)
-            {
-                var colour = row.Row.IsPrimaryKey ? ErdPalette.PrimaryKey : ErdPalette.ForeignKey;
-                svg.AppendLine($"    <text x=\"{p}\" y=\"{baseline}\" font-size=\"10\" font-weight=\"600\" fill=\"{colour}\">{marker}</text>");
-            }
-
-            var weight = row.Row.IsRequired ? " font-weight=\"600\"" : string.Empty;
-            svg.AppendLine($"    <text x=\"{N(ErdLayout.Padding + ErdLayout.MarkerWidth)}\" y=\"{baseline}\" font-size=\"{N(ErdLayout.RowSize)}\"{weight} fill=\"{ErdPalette.Text}\">{X(row.Name)}</text>");
-            svg.AppendLine($"    <text x=\"{N(box.Width - ErdLayout.Padding)}\" y=\"{baseline}\" font-size=\"{N(ErdLayout.RowSize)}\" text-anchor=\"end\" fill=\"{(row.Row.IsForeignKey ? ErdPalette.ForeignKey : ErdPalette.Muted)}\">{X(row.Type)}</text>");
-        }
+        foreach (var row in box.Rows) Row(svg, row, box.Width, p);
 
         svg.AppendLine("  </g>");
+    }
+
+    /// <summary>A row of a box: its PK or FK marker, its name, and its type at the right edge.</summary>
+    private static void Row(StringBuilder svg, ErdPlacedRow row, double boxWidth, string padding)
+    {
+        var baseline = N(row.Y + 14);
+        if (row.Row.Marker is { Length: > 0 } marker)
+        {
+            var colour = row.Row.IsPrimaryKey ? ErdPalette.PrimaryKey : ErdPalette.ForeignKey;
+            svg.AppendLine($"    <text x=\"{padding}\" y=\"{baseline}\" font-size=\"10\" font-weight=\"600\" fill=\"{colour}\">{marker}</text>");
+        }
+
+        var weight = row.Row.IsRequired ? " font-weight=\"600\"" : string.Empty;
+        svg.AppendLine($"    <text x=\"{N(ErdLayout.Padding + ErdLayout.MarkerWidth)}\" y=\"{baseline}\" font-size=\"{N(ErdLayout.RowSize)}\"{weight} fill=\"{ErdPalette.Text}\">{X(row.Name)}</text>");
+        svg.AppendLine($"    <text x=\"{N(boxWidth - ErdLayout.Padding)}\" y=\"{baseline}\" font-size=\"{N(ErdLayout.RowSize)}\" text-anchor=\"end\" fill=\"{(row.Row.IsForeignKey ? ErdPalette.ForeignKey : ErdPalette.Muted)}\">{X(row.Type)}</text>");
     }
 
     private static string HeaderPath(double width, double height, bool roundBottom)

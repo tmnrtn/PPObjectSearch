@@ -36,7 +36,7 @@ public class AppInsightsFailuresTests
         using var client = Client(new FakeHttpHandler().OnDataverseExport());
         var data = new FailureData();
 
-        await AppInsightsFailures.ReadAsync(client, Binding(), Scope, From, From.AddDays(7), new FailureQuery(), data);
+        await AppInsightsFailures.ReadAsync(new TelemetrySource(client, Binding(), Scope), From, From.AddDays(7), new FailureQuery(), data);
 
         Assert.Equal(3, data.Events.Count(e => e.Source == FailureSource.AppInsights));
         Assert.Empty(data.Notes);
@@ -48,7 +48,7 @@ public class AppInsightsFailuresTests
         using var client = Client(new FakeHttpHandler().OnError(HttpMethod.Post, "/query", HttpStatusCode.Forbidden, "InsufficientAccessError"));
         var data = new FailureData();
 
-        await AppInsightsFailures.ReadAsync(client, Binding(), Scope, From, From.AddDays(7), new FailureQuery(), data);
+        await AppInsightsFailures.ReadAsync(new TelemetrySource(client, Binding(), Scope), From, From.AddDays(7), new FailureQuery(), data);
 
         Assert.Empty(data.Events);
         var note = Assert.Single(data.Notes);
@@ -63,7 +63,7 @@ public class AppInsightsFailuresTests
         using var client = Client(new FakeHttpHandler().OnError(HttpMethod.Post, "/query", status, "PathNotFoundError"));
         var data = new FailureData();
 
-        await AppInsightsFailures.ReadAsync(client, Binding(), Scope, From, From.AddDays(7), new FailureQuery(), data);
+        await AppInsightsFailures.ReadAsync(new TelemetrySource(client, Binding(), Scope), From, From.AddDays(7), new FailureQuery(), data);
 
         Assert.Contains(advice, Assert.Single(data.Notes));
     }
@@ -75,7 +75,7 @@ public class AppInsightsFailuresTests
         using var client = Client(handler);
         var data = new FailureData();
 
-        await AppInsightsFailures.ReadAsync(client, Binding("CopilotStudioExport"), Scope, From, From.AddDays(7), new FailureQuery(), data);
+        await AppInsightsFailures.ReadAsync(new TelemetrySource(client, Binding("CopilotStudioExport"), Scope), From, From.AddDays(7), new FailureQuery(), data);
 
         Assert.Empty(handler.Requests);
         Assert.Contains("cannot read (CopilotStudioExport)", Assert.Single(data.Notes));
@@ -87,7 +87,7 @@ public class AppInsightsFailuresTests
         var handler = new FakeHttpHandler().OnDataverseExport();
         using var client = Client(handler);
 
-        await AppInsightsFailures.ReadAsync(client, Binding(onlyThis: false), Scope, From, From.AddDays(7), new FailureQuery(), new FailureData());
+        await AppInsightsFailures.ReadAsync(new TelemetrySource(client, Binding(onlyThis: false), Scope), From, From.AddDays(7), new FailureQuery(), new FailureData());
 
         Assert.All(handler.Requests, r => Assert.DoesNotContain("url contains", r.Body));
     }

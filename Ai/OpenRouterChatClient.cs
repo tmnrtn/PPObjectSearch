@@ -15,6 +15,10 @@ public sealed class OpenRouterChatClient : IAiChatClient
 {
     internal const string BaseUrl = "https://openrouter.ai/api/v1/";
 
+    // JSON names used more than once in OpenAI's message and tool call format.
+    private const string ContentKey = "content";
+    private const string FunctionKey = "function";
+
     private readonly HttpClient _http;
     private readonly string _apiKey;
     private readonly string _model;
@@ -77,24 +81,7 @@ public sealed class OpenRouterChatClient : IAiChatClient
             var data = line[5..].Trim();
             if (data == "[DONE]") break;
 
-            using var chunk = JsonDocument.Parse(data);
-            var root = chunk.RootElement;
-
-            // An error after the stream has started comes as a chunk of its own.
-            if (root.TryGetProperty("error", out var error))
-            {
-                throw new AiException($"OpenRouter returned an error: {ErrorText(error)}");
-            }
-
-            if (!root.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0) continue;
-            var choice = choices[0];
-
-            if (choice.TryGetProperty("finish_reason", out var reason) && reason.ValueKind == JsonValueKind.String)
-            {
-                finish = reason.GetString();
-            }
-
-            if (choice.TryGetProperty("delta", out var delta)) ReadDelta(delta, text, calls, onText);
+            if (ReadChunk(data, text, calls, onText) is { } reason) finish = reason;
         }
 
         var toolCallList = calls.Values
@@ -116,11 +103,37 @@ public sealed class OpenRouterChatClient : IAiChatClient
         };
     }
 
+    /// <summary>One event's chunk: its delta is read, and its finish reason returned if it has one.</summary>
+    private static string? ReadChunk(string data, StringBuilder text,
+        SortedDictionary<int, (string Id, string Name, StringBuilder Arguments)> calls, Action<string> onText)
+    {
+        using var chunk = JsonDocument.Parse(data);
+        var root = chunk.RootElement;
+
+        // An error after the stream has started comes as a chunk of its own.
+        if (root.TryGetProperty("error", out var error))
+        {
+            throw new AiException($"OpenRouter returned an error: {ErrorText(error)}");
+        }
+
+        if (!root.TryGetProperty("choices", out var choices) || choices.GetArrayLength() == 0) return null;
+        var choice = choices[0];
+
+        string? finish = null;
+        if (choice.TryGetProperty("finish_reason", out var reason) && reason.ValueKind == JsonValueKind.String)
+        {
+            finish = reason.GetString();
+        }
+
+        if (choice.TryGetProperty("delta", out var delta)) ReadDelta(delta, text, calls, onText);
+        return finish;
+    }
+
     /// <summary>A chunk's delta: a piece of the answer's text, and pieces of tool calls by their index.</summary>
     private static void ReadDelta(JsonElement delta, StringBuilder text,
         SortedDictionary<int, (string Id, string Name, StringBuilder Arguments)> calls, Action<string> onText)
     {
-        if (delta.TryGetProperty("content", out var content) && content.ValueKind == JsonValueKind.String &&
+        if (delta.TryGetProperty(ContentKey, out var content) && content.ValueKind == JsonValueKind.String &&
             content.GetString() is { Length: > 0 } piece)
         {
             text.Append(piece);
@@ -129,20 +142,23 @@ public sealed class OpenRouterChatClient : IAiChatClient
 
         if (!delta.TryGetProperty("tool_calls", out var toolCalls) || toolCalls.ValueKind != JsonValueKind.Array) return;
 
-        foreach (var call in toolCalls.EnumerateArray())
+        foreach (var call in toolCalls.EnumerateArray()) ReadToolCallPiece(call, calls);
+    }
+
+    /// <summary>A piece of a tool call, added to what has come of it so far.</summary>
+    private static void ReadToolCallPiece(JsonElement call, SortedDictionary<int, (string Id, string Name, StringBuilder Arguments)> calls)
+    {
+        var index = call.TryGetProperty("index", out var i) ? i.GetInt32() : calls.Count;
+        if (!calls.TryGetValue(index, out var entry)) entry = (string.Empty, string.Empty, new StringBuilder());
+
+        if (call.TryGetProperty("id", out var id) && id.GetString() is { Length: > 0 } idText) entry.Id = idText;
+        if (call.TryGetProperty(FunctionKey, out var function))
         {
-            var index = call.TryGetProperty("index", out var i) ? i.GetInt32() : calls.Count;
-            if (!calls.TryGetValue(index, out var entry)) entry = (string.Empty, string.Empty, new StringBuilder());
-
-            if (call.TryGetProperty("id", out var id) && id.GetString() is { Length: > 0 } idText) entry.Id = idText;
-            if (call.TryGetProperty("function", out var function))
-            {
-                if (function.TryGetProperty("name", out var name) && name.GetString() is { Length: > 0 } nameText) entry.Name = nameText;
-                if (function.TryGetProperty("arguments", out var args) && args.GetString() is { } argsText) entry.Arguments.Append(argsText);
-            }
-
-            calls[index] = entry;
+            if (function.TryGetProperty("name", out var name) && name.GetString() is { Length: > 0 } nameText) entry.Name = nameText;
+            if (function.TryGetProperty("arguments", out var args) && args.GetString() is { } argsText) entry.Arguments.Append(argsText);
         }
+
+        calls[index] = entry;
     }
 
     /// <summary>The model ids OpenRouter offers, for the settings' model list.</summary>
@@ -161,20 +177,20 @@ public sealed class OpenRouterChatClient : IAiChatClient
 
     private static JsonArray Messages(AiRequest request)
     {
-        var messages = new JsonArray { new JsonObject { ["role"] = "system", ["content"] = request.System } };
+        var messages = new JsonArray { new JsonObject { ["role"] = "system", [ContentKey] = request.System } };
 
         foreach (var message in request.Messages)
         {
             if (message.Role == AiRole.Assistant)
             {
-                var assistant = new JsonObject { ["role"] = "assistant", ["content"] = message.Text };
+                var assistant = new JsonObject { ["role"] = "assistant", [ContentKey] = message.Text };
                 if (message.ToolCalls.Count > 0)
                 {
                     assistant["tool_calls"] = new JsonArray(message.ToolCalls.Select(c => (JsonNode)new JsonObject
                     {
                         ["id"] = c.Id,
-                        ["type"] = "function",
-                        ["function"] = new JsonObject { ["name"] = c.Name, ["arguments"] = c.Arguments.GetRawText() }
+                        ["type"] = FunctionKey,
+                        [FunctionKey] = new JsonObject { ["name"] = c.Name, ["arguments"] = c.Arguments.GetRawText() }
                     }).ToArray());
                 }
                 messages.Add(assistant);
@@ -183,12 +199,12 @@ public sealed class OpenRouterChatClient : IAiChatClient
             {
                 foreach (var result in message.ToolResults)
                 {
-                    messages.Add(new JsonObject { ["role"] = "tool", ["tool_call_id"] = result.CallId, ["content"] = result.Content });
+                    messages.Add(new JsonObject { ["role"] = "tool", ["tool_call_id"] = result.CallId, [ContentKey] = result.Content });
                 }
             }
             else
             {
-                messages.Add(new JsonObject { ["role"] = "user", ["content"] = message.Text });
+                messages.Add(new JsonObject { ["role"] = "user", [ContentKey] = message.Text });
             }
         }
 
@@ -198,8 +214,8 @@ public sealed class OpenRouterChatClient : IAiChatClient
     private static JsonArray Tools(IReadOnlyList<AiTool> tools) =>
         new(tools.Select(t => (JsonNode)new JsonObject
         {
-            ["type"] = "function",
-            ["function"] = new JsonObject
+            ["type"] = FunctionKey,
+            [FunctionKey] = new JsonObject
             {
                 ["name"] = t.Name,
                 ["description"] = t.Description,

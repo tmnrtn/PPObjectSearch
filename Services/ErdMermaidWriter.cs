@@ -21,29 +21,37 @@ public static partial class ErdMermaidWriter
             text.AppendLine($"    {Name(link.One)} {Left(link.OneEnd)}--{Right(link.ManyEnd)} {Name(link.Many)} : \"{Quoted(link.Label)}\"");
         }
 
-        foreach (var box in diagram.Boxes)
-        {
-            // A box with no columns needs no block: a table on a line is declared by it, and one
-            // alone - nothing drawn to it - is declared bare.
-            if (box.Rows.Count == 0)
-            {
-                if (!diagram.Links.Any(l => l.One == box.LogicalName || l.Many == box.LogicalName)) text.AppendLine($"    {Name(box.LogicalName)}");
-                continue;
-            }
-
-            text.AppendLine($"    {Name(box.LogicalName)} {{");
-            foreach (var row in box.Rows)
-            {
-                var keys = row.IsPrimaryKey ? " PK" : row.IsForeignKey ? " FK" : string.Empty;
-                var comment = row.References is { } references ? $" \"{Quoted(references)}\"" : string.Empty;
-                text.AppendLine($"        {Type(row.Type)} {Name(row.Name)}{keys}{comment}");
-            }
-
-            text.AppendLine("    }");
-        }
+        foreach (var box in diagram.Boxes) WriteBox(text, box, diagram.Links);
 
         return text.ToString();
     }
+
+    private static void WriteBox(StringBuilder text, ErdBox box, IReadOnlyList<ErdLink> links)
+    {
+        // A box with no columns needs no block: a table on a line is declared by it, and one
+        // alone - nothing drawn to it - is declared bare.
+        if (box.Rows.Count == 0)
+        {
+            if (!links.Any(l => l.One == box.LogicalName || l.Many == box.LogicalName)) text.AppendLine($"    {Name(box.LogicalName)}");
+            return;
+        }
+
+        text.AppendLine($"    {Name(box.LogicalName)} {{");
+        foreach (var row in box.Rows)
+        {
+            var comment = row.References is { } references ? $" \"{Quoted(references)}\"" : string.Empty;
+            text.AppendLine($"        {Type(row.Type)} {Name(row.Name)}{Keys(row)}{comment}");
+        }
+
+        text.AppendLine("    }");
+    }
+
+    private static string Keys(ErdRow row) => row switch
+    {
+        { IsPrimaryKey: true } => " PK",
+        { IsForeignKey: true } => " FK",
+        _ => string.Empty
+    };
 
     /// <summary>The one end, read leftwards from the line: |o zero or one, || exactly one.</summary>
     private static string Left(ErdCardinality end) => end switch

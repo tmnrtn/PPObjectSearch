@@ -89,26 +89,38 @@ public static class FlowStepError
                 return depth == 0 ? ErrorText.FirstLine(element.GetString()) : null;
 
             case JsonValueKind.Object when depth < MaxDepth:
-                foreach (var key in MessageKeys)
-                {
-                    if (!element.TryGetProperty(key, out var value)) continue;
-                    if (value.ValueKind == JsonValueKind.String && ErrorText.FirstLine(value.GetString()) is { } text) return text;
-                    // SharePoint's "message": {"lang": "en-US", "value": "File Not Found."}
-                    if (value.ValueKind == JsonValueKind.Object && Message(value, depth + 1) is { } inner) return inner;
-                }
-
-                foreach (var value in element.EnumerateObject().Select(property => property.Value))
-                {
-                    if (value.ValueKind == JsonValueKind.Object && Message(value, depth + 1) is { } nested)
-                        return nested;
-                }
-
-                return null;
+                return ObjectMessage(element, depth);
 
             default:
                 return null;
         }
     }
+
+    /// <summary>An object's message: under a message key first, else in any object it holds.</summary>
+    private static string? ObjectMessage(JsonElement element, int depth)
+    {
+        foreach (var key in MessageKeys)
+        {
+            if (element.TryGetProperty(key, out var value) && KeyMessage(value, depth) is { } text) return text;
+        }
+
+        foreach (var value in element.EnumerateObject().Select(property => property.Value))
+        {
+            if (value.ValueKind == JsonValueKind.Object && Message(value, depth + 1) is { } nested)
+                return nested;
+        }
+
+        return null;
+    }
+
+    /// <summary>A message key's value: a string, or an object holding one.</summary>
+    private static string? KeyMessage(JsonElement value, int depth) => value.ValueKind switch
+    {
+        JsonValueKind.String => ErrorText.FirstLine(value.GetString()),
+        // SharePoint's "message": {"lang": "en-US", "value": "File Not Found."}
+        JsonValueKind.Object => Message(value, depth + 1),
+        _ => null
+    };
 }
 
 /// <summary>How run times read: "340 ms", "1.2 s", "3m 05s", "2h 10m".</summary>

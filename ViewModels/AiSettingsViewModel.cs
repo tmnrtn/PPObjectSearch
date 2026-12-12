@@ -44,9 +44,14 @@ public sealed class AiEnvironmentChoice : ObservableObject
         }
     }
 
-    public string State => IsAllowed
-        ? "Allowed"
-        : AiSettings.StartsOff(Sku) && Sku == Dataverse.EnvironmentSku.Production ? "Off: production" : "Off";
+    public string State
+    {
+        get
+        {
+            if (IsAllowed) return "Allowed";
+            return AiSettings.StartsOff(Sku) && Sku == Dataverse.EnvironmentSku.Production ? "Off: production" : "Off";
+        }
+    }
 }
 
 /// <summary>
@@ -75,7 +80,18 @@ public sealed class AiSettingsViewModel : ObservableObject
         _hasAnthropicKey = service.Keys.Has(AiProviderKind.Anthropic);
         _hasOpenRouterKey = service.Keys.Has(AiProviderKind.OpenRouter);
 
-        // Open environments first, then any other that has a choice recorded for it.
+        AddEnvironments(s, open);
+
+        TestCommand = new AsyncRelayCommand(_ => TestAsync(), _ => IsEnabled && Provider != AiProviderKind.None && !IsTesting);
+        LoadOpenRouterModelsCommand = new AsyncRelayCommand(_ => LoadOpenRouterModelsAsync());
+        LoadOllamaModelsCommand = new AsyncRelayCommand(_ => LoadOllamaModelsAsync());
+        RemoveKeyCommand = new RelayCommand(RemoveKey);
+        ReplaceKeyCommand = new RelayCommand(ReplaceKey);
+    }
+
+    /// <summary>Open environments first, then any other that has a choice recorded for it.</summary>
+    private void AddEnvironments(AiSettings s, IReadOnlyList<AiEnvironment>? open)
+    {
         foreach (var environment in open ?? [])
         {
             if (Environments.Any(e => string.Equals(e.Host, AiSettings.Host(environment.Url), StringComparison.OrdinalIgnoreCase))) continue;
@@ -89,23 +105,23 @@ public sealed class AiSettingsViewModel : ObservableObject
             Environments.Add(new AiEnvironmentChoice(host, url, Dataverse.EnvironmentSku.Unknown, false,
                 s.IsEnvironmentAllowed(url, Dataverse.EnvironmentSku.Unknown)));
         }
+    }
 
-        TestCommand = new AsyncRelayCommand(_ => TestAsync(), _ => IsEnabled && Provider != AiProviderKind.None && !IsTesting);
-        LoadOpenRouterModelsCommand = new AsyncRelayCommand(_ => LoadOpenRouterModelsAsync());
-        LoadOllamaModelsCommand = new AsyncRelayCommand(_ => LoadOllamaModelsAsync());
-        RemoveKeyCommand = new RelayCommand(p =>
-        {
-            if (p is not string name || !Enum.TryParse<AiProviderKind>(name, out var provider)) return;
-            _removedKeys.Add(provider);
-            if (provider == AiProviderKind.Anthropic) { AnthropicKey = string.Empty; HasAnthropicKey = false; }
-            if (provider == AiProviderKind.OpenRouter) { OpenRouterKey = string.Empty; HasOpenRouterKey = false; }
-        });
-        ReplaceKeyCommand = new RelayCommand(p =>
-        {
-            if (p is not string name || !Enum.TryParse<AiProviderKind>(name, out var provider)) return;
-            if (provider == AiProviderKind.Anthropic) HasAnthropicKey = false;
-            if (provider == AiProviderKind.OpenRouter) HasOpenRouterKey = false;
-        });
+    /// <summary>Forgets a provider's saved key on Save; the parameter is the provider's name.</summary>
+    private void RemoveKey(object? parameter)
+    {
+        if (parameter is not string name || !Enum.TryParse<AiProviderKind>(name, out var provider)) return;
+        _removedKeys.Add(provider);
+        if (provider == AiProviderKind.Anthropic) { AnthropicKey = string.Empty; HasAnthropicKey = false; }
+        if (provider == AiProviderKind.OpenRouter) { OpenRouterKey = string.Empty; HasOpenRouterKey = false; }
+    }
+
+    /// <summary>Shows the key box again so a new key can be typed over the saved one.</summary>
+    private void ReplaceKey(object? parameter)
+    {
+        if (parameter is not string name || !Enum.TryParse<AiProviderKind>(name, out var provider)) return;
+        if (provider == AiProviderKind.Anthropic) HasAnthropicKey = false;
+        if (provider == AiProviderKind.OpenRouter) HasOpenRouterKey = false;
     }
 
     private readonly HashSet<AiProviderKind> _removedKeys = new();
@@ -170,11 +186,16 @@ public sealed class AiSettingsViewModel : ObservableObject
     }
 
     /// <summary>Where claude was found, or why it wasn't.</summary>
-    public string ClaudeCodeFound => ClaudeCodeChatClient.Find(Blank(ClaudeCodePath)) is { } found
-        ? $"Using {found}"
-        : string.IsNullOrWhiteSpace(ClaudeCodePath)
-            ? "Claude Code wasn't found. Install it from code.claude.com, or say where claude is."
-            : "There's no file there.";
+    public string ClaudeCodeFound
+    {
+        get
+        {
+            if (ClaudeCodeChatClient.Find(Blank(ClaudeCodePath)) is { } found) return $"Using {found}";
+            return string.IsNullOrWhiteSpace(ClaudeCodePath)
+                ? "Claude Code wasn't found. Install it from code.claude.com, or say where claude is."
+                : "There's no file there.";
+        }
+    }
 
     // ---------------------------------------------------------------- Claude API
 

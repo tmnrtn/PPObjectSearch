@@ -113,29 +113,8 @@ public static class ErdLayout
         // lookups to another would otherwise draw thirty. Each is still listed in its box.
         var merged = Merge(diagram.Links);
 
-        var edges = new List<(Edge Edge, ErdLink Link)>();
         var loops = new List<ErdLink>();
-        var depths = Depths(diagram.Links);
-        foreach (var link in merged.Keys)
-        {
-            if (!nodes.TryGetValue(link.One, out var one) || !nodes.TryGetValue(link.Many, out var many)) continue;
-
-            // A table looking itself up is drawn as a loop at its corner, once it is placed.
-            if (one == many)
-            {
-                loops.Add(link);
-                continue;
-            }
-
-            // The one end is the edge's source, so the layers put it above the many end. A
-            // many-to-many has no such order: it runs down from whichever end the lookups put
-            // higher, so it never turns their order over.
-            if (link.IsManyToMany && depths.GetValueOrDefault(link.Many) < depths.GetValueOrDefault(link.One)) (one, many) = (many, one);
-
-            var edge = new Edge(one, many) { UserData = link };
-            graph.Edges.Add(edge);
-            edges.Add((edge, link));
-        }
+        var edges = AddEdges(graph, nodes, merged.Keys, Depths(diagram.Links), loops);
 
         var boxes = new List<ErdPlacedBox>();
         var links = new List<ErdPlacedLink>();
@@ -151,21 +130,7 @@ public static class ErdLayout
         // layers either way, and MSAGL's grouping can fail on a handful of boxes.
         var grouped = style == ErdLayoutStyle.Grouped && graph.Nodes.Count > MaxLayeredWhenGrouped;
 
-        var cancel = new Microsoft.Msagl.Core.CancelToken();
-        using (ct.Register(() => cancel.Canceled = true))
-        {
-            try
-            {
-                LayoutHelpers.CalculateLayout(graph, Settings(grouped), cancel);
-            }
-            catch (Exception ex) when (grouped && ex is not OperationCanceledException && !ct.IsCancellationRequested)
-            {
-                Services.Log.Warn("ERD: grouping the tables failed; laying them out in layers instead", ex);
-                LayoutHelpers.CalculateLayout(graph, Settings(grouped: false), cancel);
-            }
-        }
-
-        ct.ThrowIfCancellationRequested();
+        Layout(graph, grouped, ct);
 
         // MSAGL's y runs upwards; the diagram's runs down from the top-left corner.
         var bounds = graph.BoundingBox;
@@ -186,6 +151,74 @@ public static class ErdLayout
             if (path.Count > 0) links.Add(Marked(link, path) with { Merged = merged[link] });
         }
 
+        AddLoops(links, boxes, loops, merged);
+
+        var (width, height) = Extent(boxes, links, Heading(title, caption, measure) + Margin);
+
+        return new ErdPlacedDiagram(width + Margin, height + Margin, title, caption, boxes, links);
+    }
+
+    /// <summary>Up to this many tables, a grouped diagram is laid out in layers.</summary>
+    internal const int MaxLayeredWhenGrouped = 15;
+
+    /// <summary>
+    /// An edge for each line between two placed tables; a table looking itself up is kept in
+    /// <paramref name="loops"/> instead, to be drawn once it is placed.
+    /// </summary>
+    private static List<(Edge Edge, ErdLink Link)> AddEdges(
+        GeometryGraph graph, Dictionary<string, Node> nodes, IEnumerable<ErdLink> lines,
+        Dictionary<string, int> depths, List<ErdLink> loops)
+    {
+        var edges = new List<(Edge Edge, ErdLink Link)>();
+        foreach (var link in lines)
+        {
+            if (!nodes.TryGetValue(link.One, out var one) || !nodes.TryGetValue(link.Many, out var many)) continue;
+
+            // A table looking itself up is drawn as a loop at its corner, once it is placed.
+            if (one == many)
+            {
+                loops.Add(link);
+                continue;
+            }
+
+            // The one end is the edge's source, so the layers put it above the many end. A
+            // many-to-many has no such order: it runs down from whichever end the lookups put
+            // higher, so it never turns their order over.
+            if (link.IsManyToMany && depths.GetValueOrDefault(link.Many) < depths.GetValueOrDefault(link.One)) (one, many) = (many, one);
+
+            var edge = new Edge(one, many) { UserData = link };
+            graph.Edges.Add(edge);
+            edges.Add((edge, link));
+        }
+
+        return edges;
+    }
+
+    /// <summary>Lays the graph out; a grouping that fails falls back to layers.</summary>
+    private static void Layout(GeometryGraph graph, bool grouped, CancellationToken ct)
+    {
+        var cancel = new Microsoft.Msagl.Core.CancelToken();
+        using (ct.Register(() => cancel.Canceled = true))
+        {
+            try
+            {
+                LayoutHelpers.CalculateLayout(graph, Settings(grouped), cancel);
+            }
+            catch (Exception ex) when (grouped && ex is not OperationCanceledException && !ct.IsCancellationRequested)
+            {
+                Services.Log.Warn("ERD: grouping the tables failed; laying them out in layers instead", ex);
+                LayoutHelpers.CalculateLayout(graph, Settings(grouped: false), cancel);
+            }
+        }
+
+        ct.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>The lines from tables to themselves, at their placed boxes.</summary>
+    private static void AddLoops(
+        List<ErdPlacedLink> links, List<ErdPlacedBox> boxes, List<ErdLink> loops,
+        Dictionary<ErdLink, IReadOnlyList<ErdLink>> merged)
+    {
         foreach (var table in loops.GroupBy(l => l.One, StringComparer.OrdinalIgnoreCase))
         {
             var box = boxes.First(b => string.Equals(b.Box.LogicalName, table.Key, StringComparison.OrdinalIgnoreCase));
@@ -202,9 +235,15 @@ public static class ErdLayout
                 k++;
             }
         }
+    }
 
-        // A loop can reach past the boxes, so the size is taken from everything drawn.
-        var width = Math.Max(Heading(title, caption, measure) + Margin, boxes.Max(b => b.X + b.Width));
+    /// <summary>
+    /// The far right and bottom of everything drawn, the heading's width included. A loop can
+    /// reach past the boxes, so the lines are measured too.
+    /// </summary>
+    private static (double Width, double Height) Extent(List<ErdPlacedBox> boxes, List<ErdPlacedLink> links, double headingWidth)
+    {
+        var width = Math.Max(headingWidth, boxes.Max(b => b.X + b.Width));
         var height = boxes.Max(b => b.Y + b.Height);
         foreach (var segment in links.SelectMany(l => l.Path))
         {
@@ -215,11 +254,8 @@ public static class ErdLayout
             }
         }
 
-        return new ErdPlacedDiagram(width + Margin, height + Margin, title, caption, boxes, links);
+        return (width, height);
     }
-
-    /// <summary>Up to this many tables, a grouped diagram is laid out in layers.</summary>
-    internal const int MaxLayeredWhenGrouped = 15;
 
     private static LayoutAlgorithmSettings Settings(bool grouped)
     {
@@ -242,21 +278,21 @@ public static class ErdLayout
                      : (false, l.One.ToLowerInvariant(), l.Many.ToLowerInvariant())))
         {
             var all = group.ToList();
-            var first = all[0];
-            var line = all.Count == 1
-                ? first
-                : first with
-                {
-                    OneEnd = all.TrueForAll(l => l.OneEnd == first.OneEnd) ? first.OneEnd : ErdCardinality.ZeroOrOne,
-                    Label = string.Join(", ", all.Select(l => l.Label))
-                };
-            merged[line] = all;
+            merged[all.Count == 1 ? all[0] : Combined(all)] = all;
         }
 
         return merged;
 
         static string Min(string a, string b) => string.CompareOrdinal(a.ToLowerInvariant(), b.ToLowerInvariant()) <= 0 ? a.ToLowerInvariant() : b.ToLowerInvariant();
         static string Max(string a, string b) => string.CompareOrdinal(a.ToLowerInvariant(), b.ToLowerInvariant()) <= 0 ? b.ToLowerInvariant() : a.ToLowerInvariant();
+    }
+
+    /// <summary>Several relationships as one line, labelled with them all.</summary>
+    private static ErdLink Combined(List<ErdLink> all)
+    {
+        var first = all[0];
+        var oneEnd = all.TrueForAll(l => l.OneEnd == first.OneEnd) ? first.OneEnd : ErdCardinality.ZeroOrOne;
+        return first with { OneEnd = oneEnd, Label = string.Join(", ", all.Select(l => l.Label)) };
     }
 
     /// <summary>A line with its ends' marks, each pointing away from its box along the line.</summary>

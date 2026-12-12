@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows.Data;
 using PPObjectSearch.Core;
+using PPObjectSearch.Dataverse;
 using PPObjectSearch.Models;
 using PPObjectSearch.Services;
 
@@ -191,22 +192,7 @@ public sealed class DocumentationViewModel : ObservableObject, IDisposable
         var solutions = Chosen;
         if (_session.Client is not { } client || solutions.Count == 0) return;
 
-        // One solution is named for itself; several for the environment and the day.
-        var name = solutions.Count == 1
-            ? solutions[0].UniqueName
-            : $"{DocPage.Slug(_session.Title)}-solutions-{DateTime.Now:yyyy-MM-dd}";
-
-        string? target;
-        if (Options.FilePerComponent)
-        {
-            target = PickFolder() is { } folder ? Path.Combine(folder, DocPage.Slug(name)) : null;
-        }
-        else
-        {
-            target = PickFile(solutions.Count == 1 ? $"{name}-{solutions[0].Version}.md" : $"{name}.md");
-        }
-
-        if (target is null) return;
+        if (PickTarget(solutions) is not { } target) return;
 
         var cts = _cts = new CancellationTokenSource();
         IsBusy = true;
@@ -214,34 +200,14 @@ public sealed class DocumentationViewModel : ObservableObject, IDisposable
 
         try
         {
-            var components = new Dictionary<Guid, IReadOnlyList<SolutionComponentItem>>();
-            for (var i = 0; i < solutions.Count; i++)
-            {
-                if (solutions.Count > 1) Status = $"Reading the components of {solutions[i].FriendlyName} ({i + 1:N0} of {solutions.Count:N0})…";
-                components[solutions[i].SolutionId] = await client.GetSolutionComponentsAsync(solutions[i].SolutionId, ct: cts.Token);
-            }
+            var components = await ReadComponentsAsync(client, solutions, cts.Token);
 
             var pages = await new SolutionDocumenter(client).BuildAsync(
                 new DocumentationScope(solutions, components), _session.Title, Options, new Progress<string>(m => Status = m), cts.Token);
 
             var files = SolutionDocumenter.Render(pages, Options.FilePerComponent);
 
-            if (Options.FilePerComponent)
-            {
-                foreach (var (file, content) in files)
-                {
-                    var path = Path.Combine(target, file.Replace('/', Path.DirectorySeparatorChar));
-                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                    await File.WriteAllTextAsync(path, content, cts.Token);
-                }
-
-                Status = $"Wrote {files.Count:N0} file(s) to {target} in {clock.Elapsed.TotalSeconds:0.0} s.";
-            }
-            else
-            {
-                await File.WriteAllTextAsync(target, files["README.md"], cts.Token);
-                Status = $"Wrote {pages.Count - 1:N0} section page(s) to {target} in {clock.Elapsed.TotalSeconds:0.0} s.";
-            }
+            await WriteAsync(target, pages, files, clock, cts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -256,6 +222,58 @@ public sealed class DocumentationViewModel : ObservableObject, IDisposable
             if (ReferenceEquals(_cts, cts)) _cts = null;
             cts.Dispose();
             IsBusy = false;
+        }
+    }
+
+    /// <summary>Asks where the documentation goes: a folder for a file per component, else one file. Null when cancelled.</summary>
+    private string? PickTarget(IReadOnlyList<SolutionInfo> solutions)
+    {
+        // One solution is named for itself; several for the environment and the day.
+        var name = solutions.Count == 1
+            ? solutions[0].UniqueName
+            : $"{DocPage.Slug(_session.Title)}-solutions-{DateTime.Now:yyyy-MM-dd}";
+
+        if (Options.FilePerComponent)
+        {
+            return PickFolder() is { } folder ? Path.Combine(folder, DocPage.Slug(name)) : null;
+        }
+
+        return PickFile(solutions.Count == 1 ? $"{name}-{solutions[0].Version}.md" : $"{name}.md");
+    }
+
+    /// <summary>Reads each solution's components, saying which one it is on when there are several.</summary>
+    private async Task<Dictionary<Guid, IReadOnlyList<SolutionComponentItem>>> ReadComponentsAsync(
+        DataverseClient client, IReadOnlyList<SolutionInfo> solutions, CancellationToken ct)
+    {
+        var components = new Dictionary<Guid, IReadOnlyList<SolutionComponentItem>>();
+        for (var i = 0; i < solutions.Count; i++)
+        {
+            if (solutions.Count > 1) Status = $"Reading the components of {solutions[i].FriendlyName} ({i + 1:N0} of {solutions.Count:N0})…";
+            components[solutions[i].SolutionId] = await client.GetSolutionComponentsAsync(solutions[i].SolutionId, ct: ct);
+        }
+
+        return components;
+    }
+
+    /// <summary>Writes a file per component into the target folder, or the one README to the target file.</summary>
+    private async Task WriteAsync(
+        string target, IReadOnlyList<DocPage> pages, IReadOnlyDictionary<string, string> files, Stopwatch clock, CancellationToken ct)
+    {
+        if (Options.FilePerComponent)
+        {
+            foreach (var (file, content) in files)
+            {
+                var path = Path.Combine(target, file.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await File.WriteAllTextAsync(path, content, ct);
+            }
+
+            Status = $"Wrote {files.Count:N0} file(s) to {target} in {clock.Elapsed.TotalSeconds:0.0} s.";
+        }
+        else
+        {
+            await File.WriteAllTextAsync(target, files["README.md"], ct);
+            Status = $"Wrote {pages.Count - 1:N0} section page(s) to {target} in {clock.Elapsed.TotalSeconds:0.0} s.";
         }
     }
 }

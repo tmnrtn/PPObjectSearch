@@ -39,18 +39,21 @@ public sealed class AuditHistoryViewModel : ObservableObject, IDisposable
     private readonly RecordReference? _reference;
 
     public AuditHistoryViewModel(EnvironmentSessionViewModel session, DataverseClient client, SolutionComponentItem item)
-        : this(session, client, item.PrimaryLabel,
-            string.IsNullOrWhiteSpace(item.SubType) ? item.ComponentTypeName : $"{item.SubType} · {item.ComponentTypeName}",
-            (string.IsNullOrWhiteSpace(item.SubType) ? item.ComponentTypeName : item.SubType).ToLowerInvariant(),
-            DataverseClient.AuditTable(item.ComponentType), item.CreatedOn,
+        : this(session, client,
+            new Subject(item.PrimaryLabel,
+                string.IsNullOrWhiteSpace(item.SubType) ? item.ComponentTypeName : $"{item.SubType} · {item.ComponentTypeName}",
+                (string.IsNullOrWhiteSpace(item.SubType) ? item.ComponentTypeName : item.SubType).ToLowerInvariant(),
+                DataverseClient.AuditTable(item.ComponentType), item.CreatedOn),
             (_, ct) => client.GetAuditHistoryAsync(item.ComponentType, item.ObjectId, ct))
     {
     }
 
     /// <summary>Any row of any table, its changes' values formatted and its columns named by <see cref="AuditedRow.ColumnNames"/>.</summary>
     public AuditHistoryViewModel(EnvironmentSessionViewModel session, DataverseClient client, AuditedRow row)
-        : this(session, client, string.IsNullOrWhiteSpace(row.Name) ? row.Id.ToString() : row.Name,
-            row.Table.Label, "row", row.Table.LogicalName, row.CreatedOn, ReadRow(client, row))
+        : this(session, client,
+            new Subject(string.IsNullOrWhiteSpace(row.Name) ? row.Id.ToString() : row.Name,
+                row.Table.Label, "row", row.Table.LogicalName, row.CreatedOn),
+            ReadRow(client, row))
     {
     }
 
@@ -59,7 +62,7 @@ public sealed class AuditHistoryViewModel : ObservableObject, IDisposable
     /// table and the row's name. A row since deleted still has its history.
     /// </summary>
     public AuditHistoryViewModel(EnvironmentSessionViewModel session, DataverseClient client, RecordReference reference)
-        : this(session, client, reference.Id.ToString(), reference.Table, "row", null, null,
+        : this(session, client, new Subject(reference.Id.ToString(), reference.Table, "row", null, null),
             (_, _) => Task.FromResult<IReadOnlyList<AuditRecord>>([]))
     {
         _reference = reference;
@@ -68,19 +71,24 @@ public sealed class AuditHistoryViewModel : ObservableObject, IDisposable
     private static Func<Action<int, int>, CancellationToken, Task<IReadOnlyList<AuditRecord>>> ReadRow(DataverseClient client, AuditedRow row) =>
         async (progress, ct) => Named(await client.GetRecordAuditHistoryAsync(row.Table.LogicalName, row.Id, progress, ct), row.ColumnNames);
 
-    private AuditHistoryViewModel(EnvironmentSessionViewModel session, DataverseClient client, string name, string typeLabel,
-        string typeName, string? table, DateTimeOffset? createdOn,
+    /// <summary>
+    /// What the history is of, as each constructor works it out: its name, what it is (as the
+    /// heading says it and as a sentence does), its table where known, and when it was created.
+    /// </summary>
+    private sealed record Subject(string Name, string TypeLabel, string TypeName, string? Table, DateTimeOffset? CreatedOn);
+
+    private AuditHistoryViewModel(EnvironmentSessionViewModel session, DataverseClient client, Subject subject,
         Func<Action<int, int>, CancellationToken, Task<IReadOnlyList<AuditRecord>>> read)
     {
         Session = session;
         _client = client;
-        _name = name;
-        _typeLabel = typeLabel;
-        _typeName = typeName;
-        _table = table;
-        _createdOn = createdOn;
+        _name = subject.Name;
+        _typeLabel = subject.TypeLabel;
+        _typeName = subject.TypeName;
+        _table = subject.Table;
+        _createdOn = subject.CreatedOn;
         _read = read;
-        _title = $"Audit history — {name} ({session.Title})";
+        _title = $"Audit history — {subject.Name} ({session.Title})";
         RefreshCommand = new AsyncRelayCommand(_ => LoadAsync(), _ => !IsBusy);
         ExportCsvCommand = new RelayCommand(_ => Export(markdown: false), _ => HasRecords);
         ExportMarkdownCommand = new RelayCommand(_ => Export(markdown: true), _ => HasRecords);

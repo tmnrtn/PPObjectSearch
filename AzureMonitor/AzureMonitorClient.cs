@@ -127,9 +127,12 @@ public sealed class TelemetryRow
         return cell.ValueKind == JsonValueKind.Null ? null : cell;
     }
 
-    public string? String(string column) => Cell(column) is { } cell
-        ? cell.ValueKind == JsonValueKind.String ? cell.GetString() : cell.GetRawText()
-        : null;
+    public string? String(string column) => Cell(column) switch
+    {
+        null => null,
+        { ValueKind: JsonValueKind.String } text => text.GetString(),
+        { } cell => cell.GetRawText()
+    };
 
     public DateTimeOffset? Date(string column) =>
         String(column) is { } text && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture,

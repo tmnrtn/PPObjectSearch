@@ -110,8 +110,7 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
             session.TelemetryScope,
             ct => _client.GetPluginTypeNamesAsync(Item.ObjectId, Item.ComponentType, ct),
             _openUrl,
-            _client.Cloud.Azure,
-            session.TenantId);
+            new AzureMonitor.AzurePortal(_client.Cloud.Azure, session.TenantId));
     }
 
     /// <summary>Telemetry is a query against Azure, so it waits until someone looks at it.</summary>

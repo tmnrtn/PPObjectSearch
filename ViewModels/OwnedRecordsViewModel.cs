@@ -216,9 +216,13 @@ public sealed class OwnedRecordsViewModel : ObservableObject, IDisposable
         Session.OpenDetails(Session.FindLoaded(item.ObjectId) ?? item);
     }
 
-    internal string SummaryOf(OwnedRecordsResult result) => result.Owned.Count == 0
-        ? $"{OwnerName} owns no records" + (result.Failed.Count > 0 ? " in the tables that could be counted." : ".")
-        : $"{OwnerName} owns {result.TotalRows:N0} record(s) in {result.Owned.Count:N0} table(s).";
+    internal string SummaryOf(OwnedRecordsResult result)
+    {
+        if (result.Owned.Count > 0) return $"{OwnerName} owns {result.TotalRows:N0} record(s) in {result.Owned.Count:N0} table(s).";
+
+        var where = result.Failed.Count > 0 ? " in the tables that could be counted." : ".";
+        return $"{OwnerName} owns no records" + where;
+    }
 
     /// <summary>The table in Table data, filtered to this owner's rows.</summary>
     private void ShowRows(OwnedRecordCount? count)

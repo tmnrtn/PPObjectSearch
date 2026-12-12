@@ -125,9 +125,12 @@ public sealed class AppInsightsPickerViewModel : ObservableObject, IDisposable
 
             var failed = AccessResults.Count(r => !r.Ok);
             AccessFailed = results is null || failed > 0;
-            AccessSummary = results is null
-                ? "The check could not run - see the status bar of the environment."
-                : failed == 0 ? "Azure can be reached: every check worked." : $"{failed} of {AccessResults.Count} checks failed.";
+            AccessSummary = (results, failed) switch
+            {
+                (null, _) => "The check could not run - see the status bar of the environment.",
+                (_, 0) => "Azure can be reached: every check worked.",
+                _ => $"{failed} of {AccessResults.Count} checks failed.",
+            };
         }
         finally
         {

@@ -23,20 +23,10 @@ public sealed partial class DataverseClient
 
         for (var i = 0; i < keys.Count; i++)
         {
-            string? logicalName;
-            string? displayName;
-            bool isCustom, isIntersect;
-            string? primaryId;
-
+            ErdHeader header;
             try
             {
-                using var doc = await GetJsonAsync(EnvironmentUrl + ApiPath + keys[i] + select, ct).ConfigureAwait(false);
-                var row = doc.RootElement;
-                logicalName = JsonHelper.GetString(row, "LogicalName");
-                displayName = ReadLabel(row, "DisplayName");
-                isCustom = JsonHelper.GetBool(row, "IsCustomEntity") ?? false;
-                isIntersect = JsonHelper.GetBool(row, "IsIntersect") ?? false;
-                primaryId = JsonHelper.GetString(row, "PrimaryIdAttribute");
+                header = await ReadErdHeaderAsync(EnvironmentUrl + ApiPath + keys[i] + select, ct).ConfigureAwait(false);
             }
             catch (DataverseException) when (i + 1 < keys.Count)
             {
@@ -44,59 +34,93 @@ public sealed partial class DataverseClient
                 continue;
             }
 
-            if (string.IsNullOrWhiteSpace(logicalName)) continue;
+            if (string.IsNullOrWhiteSpace(header.LogicalName)) continue;
 
             // The key that answered names the table for the rest.
             var root = EnvironmentUrl + ApiPath + keys[i] + "/";
 
-            var columns = new List<ErdColumn>();
-            await ForEachRowAsync(root + "Attributes?$select=LogicalName,DisplayName,AttributeType,AttributeTypeName," +
-                                  "RequiredLevel,IsPrimaryId,IsPrimaryName,IsCustomAttribute,AttributeOf", null, a =>
-            {
-                // A column with AttributeOf is another's shadow - a lookup's name, a choice's label.
-                if (JsonHelper.GetString(a, "AttributeOf") is { Length: > 0 }) return;
-                if (JsonHelper.GetString(a, "LogicalName") is not { Length: > 0 } name) return;
+            var columns = await ReadErdColumnsAsync(root, header.PrimaryId, ct).ConfigureAwait(false);
+            var lookups = await ReadErdLookupsAsync(root, ct).ConfigureAwait(false);
+            var manyToMany = await ReadErdManyToManyAsync(root, ct).ConfigureAwait(false);
 
-                // An account's address ids say they are primary ids too; the table names its own.
-                columns.Add(new ErdColumn(
-                    name,
-                    ReadLabel(a, "DisplayName"),
-                    ColumnType(a),
-                    primaryId is { Length: > 0 }
-                        ? string.Equals(name, primaryId, StringComparison.OrdinalIgnoreCase)
-                        : JsonHelper.GetBool(a, "IsPrimaryId") ?? false,
-                    JsonHelper.GetBool(a, "IsPrimaryName") ?? false,
-                    ReadNested(a, "RequiredLevel", "Value") is "ApplicationRequired" or "SystemRequired",
-                    JsonHelper.GetBool(a, "IsCustomAttribute") ?? false));
-            }, ct).ConfigureAwait(false);
-
-            var lookups = new List<ErdLookup>();
-            await ForEachRowAsync(root + "ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute", null, r =>
-            {
-                if (JsonHelper.GetString(r, "ReferencingAttribute") is { Length: > 0 } column &&
-                    JsonHelper.GetString(r, "ReferencedEntity") is { Length: > 0 } target)
-                {
-                    lookups.Add(new ErdLookup(JsonHelper.GetString(r, "SchemaName") ?? column, column, target));
-                }
-            }, ct).ConfigureAwait(false);
-
-            var manyToMany = new List<ErdManyToMany>();
-            await ForEachRowAsync(root + "ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,IsCustomRelationship", null, r =>
-            {
-                if (JsonHelper.GetString(r, "Entity1LogicalName") is { Length: > 0 } first &&
-                    JsonHelper.GetString(r, "Entity2LogicalName") is { Length: > 0 } second)
-                {
-                    manyToMany.Add(new ErdManyToMany(
-                        JsonHelper.GetString(r, "SchemaName") ?? $"{first}_{second}", first, second,
-                        JsonHelper.GetString(r, "IntersectEntityName"),
-                        JsonHelper.GetBool(r, "IsCustomRelationship") ?? true));
-                }
-            }, ct).ConfigureAwait(false);
-
-            return new ErdTable(logicalName, displayName, columns, lookups, manyToMany, isCustom, isIntersect);
+            return new ErdTable(header.LogicalName, header.DisplayName, columns, lookups, manyToMany, header.IsCustom, header.IsIntersect);
         }
 
         return null;
+    }
+
+    /// <summary>What the table's own definition says about it.</summary>
+    private sealed record ErdHeader(string? LogicalName, string? DisplayName, bool IsCustom, bool IsIntersect, string? PrimaryId);
+
+    private async Task<ErdHeader> ReadErdHeaderAsync(string url, CancellationToken ct)
+    {
+        using var doc = await GetJsonAsync(url, ct).ConfigureAwait(false);
+        var row = doc.RootElement;
+        return new ErdHeader(
+            JsonHelper.GetString(row, "LogicalName"),
+            ReadLabel(row, "DisplayName"),
+            JsonHelper.GetBool(row, "IsCustomEntity") ?? false,
+            JsonHelper.GetBool(row, "IsIntersect") ?? false,
+            JsonHelper.GetString(row, "PrimaryIdAttribute"));
+    }
+
+    /// <summary>The table's own columns, under <paramref name="root"/> - the key that answered.</summary>
+    private async Task<List<ErdColumn>> ReadErdColumnsAsync(string root, string? primaryId, CancellationToken ct)
+    {
+        var columns = new List<ErdColumn>();
+        await ForEachRowAsync(root + "Attributes?$select=LogicalName,DisplayName,AttributeType,AttributeTypeName," +
+                              "RequiredLevel,IsPrimaryId,IsPrimaryName,IsCustomAttribute,AttributeOf", null, a =>
+        {
+            // A column with AttributeOf is another's shadow - a lookup's name, a choice's label.
+            if (JsonHelper.GetString(a, "AttributeOf") is { Length: > 0 }) return;
+            if (JsonHelper.GetString(a, "LogicalName") is not { Length: > 0 } name) return;
+
+            // An account's address ids say they are primary ids too; the table names its own.
+            columns.Add(new ErdColumn(
+                name,
+                ReadLabel(a, "DisplayName"),
+                ColumnType(a),
+                primaryId is { Length: > 0 }
+                    ? string.Equals(name, primaryId, StringComparison.OrdinalIgnoreCase)
+                    : JsonHelper.GetBool(a, "IsPrimaryId") ?? false,
+                JsonHelper.GetBool(a, "IsPrimaryName") ?? false,
+                ReadNested(a, "RequiredLevel", "Value") is "ApplicationRequired" or "SystemRequired",
+                JsonHelper.GetBool(a, "IsCustomAttribute") ?? false));
+        }, ct).ConfigureAwait(false);
+        return columns;
+    }
+
+    /// <summary>The table's lookups - its many-to-one relationships.</summary>
+    private async Task<List<ErdLookup>> ReadErdLookupsAsync(string root, CancellationToken ct)
+    {
+        var lookups = new List<ErdLookup>();
+        await ForEachRowAsync(root + "ManyToOneRelationships?$select=SchemaName,ReferencedEntity,ReferencingAttribute", null, r =>
+        {
+            if (JsonHelper.GetString(r, "ReferencingAttribute") is { Length: > 0 } column &&
+                JsonHelper.GetString(r, "ReferencedEntity") is { Length: > 0 } target)
+            {
+                lookups.Add(new ErdLookup(JsonHelper.GetString(r, "SchemaName") ?? column, column, target));
+            }
+        }, ct).ConfigureAwait(false);
+        return lookups;
+    }
+
+    /// <summary>The table's many-to-many relationships.</summary>
+    private async Task<List<ErdManyToMany>> ReadErdManyToManyAsync(string root, CancellationToken ct)
+    {
+        var manyToMany = new List<ErdManyToMany>();
+        await ForEachRowAsync(root + "ManyToManyRelationships?$select=SchemaName,Entity1LogicalName,Entity2LogicalName,IntersectEntityName,IsCustomRelationship", null, r =>
+        {
+            if (JsonHelper.GetString(r, "Entity1LogicalName") is { Length: > 0 } first &&
+                JsonHelper.GetString(r, "Entity2LogicalName") is { Length: > 0 } second)
+            {
+                manyToMany.Add(new ErdManyToMany(
+                    JsonHelper.GetString(r, "SchemaName") ?? $"{first}_{second}", first, second,
+                    JsonHelper.GetString(r, "IntersectEntityName"),
+                    JsonHelper.GetBool(r, "IsCustomRelationship") ?? true));
+            }
+        }, ct).ConfigureAwait(false);
+        return manyToMany;
     }
 
     /// <summary>Every table's display name by logical name - to name the tables a diagram reaches outside its solutions.</summary>

@@ -13,6 +13,9 @@ public class DataverseExportProfileTests
     private static readonly DateTimeOffset From = new(2026, 10, 13, 0, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset To = From.AddDays(7);
 
+    private static TelemetrySource Source(AzureMonitorClient client) =>
+        new(client, new TelemetryBinding { AppId = AzureMonitorClientTests.AppId }, Scope);
+
     // ---------------------------------------------------------------- KQL
 
     [Theory]
@@ -159,7 +162,7 @@ public class DataverseExportProfileTests
         using var client = AzureMonitorClientTests.Client(handler);
         var data = new FailureData();
 
-        await DataverseExportProfile.Instance.ReadFailuresAsync(client, AzureMonitorClientTests.AppId, Scope, From, To, new FailureQuery(), data, default);
+        await DataverseExportProfile.Instance.ReadFailuresAsync(Source(client), From, To, new FailureQuery(), data, default);
 
         Assert.Equal(3, handler.Requests.Count);
         Assert.Equal(3, data.Events.Count);
@@ -179,7 +182,7 @@ public class DataverseExportProfileTests
             PluginTypeNames = new HashSet<string>(["Contoso.Plugins.AccountPostUpdate"])
         };
 
-        await DataverseExportProfile.Instance.ReadFailuresAsync(client, AzureMonitorClientTests.AppId, Scope, From, To, query, data, default);
+        await DataverseExportProfile.Instance.ReadFailuresAsync(Source(client), From, To, query, data, default);
 
         Assert.DoesNotContain(handler.Requests, r => Query(r).StartsWith("requests", StringComparison.Ordinal));
         Assert.Contains(handler.Requests, r => Query(r).Contains("name startswith 'Contoso.Plugins.AccountPostUpdate'"));
@@ -205,7 +208,7 @@ public class DataverseExportProfileTests
         using var client = AzureMonitorClientTests.Client(new FakeHttpHandler().OnDataverseExport(plugins: full, requests: partial));
         var data = new FailureData();
 
-        await DataverseExportProfile.Instance.ReadFailuresAsync(client, AzureMonitorClientTests.AppId, Scope, From, To, new FailureQuery(), data, default);
+        await DataverseExportProfile.Instance.ReadFailuresAsync(Source(client), From, To, new FailureQuery(), data, default);
 
         Assert.Contains(data.Notes, n => n.Contains("failed plug-ins stopped at"));
         Assert.Contains(data.Notes, n => n.Contains("failed requests came back incomplete: Partial result"));

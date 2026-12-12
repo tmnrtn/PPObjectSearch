@@ -18,6 +18,10 @@ public interface IAiWorkspace
 /// <summary>The tools offered to models that can use them, all read-only.</summary>
 public static class AiTools
 {
+    // Argument names, shared by the tool schemas and the status lines.
+    private const string TitleArg = "title";
+    private const string QueryArg = "query";
+
     public static IReadOnlyList<AiTool> For(IAiWorkspace? workspace)
     {
         if (workspace is null) return [];
@@ -38,12 +42,12 @@ public static class AiTools
                               "as text in the same form as the screen you were given.",
                 Properties = new Dictionary<string, JsonElement>
                 {
-                    ["title"] = Property("The screen's title, exactly as list_open_screens gives it.")
+                    [TitleArg] = Property("The screen's title, exactly as list_open_screens gives it.")
                 },
-                Required = ["title"],
+                Required = [TitleArg],
                 Run = (args, _) =>
                 {
-                    var title = AiTool.Text(args, "title") ?? string.Empty;
+                    var title = AiTool.Text(args, TitleArg) ?? string.Empty;
                     return Task.FromResult(workspace.ReadScreen(title) is { } screen
                         ? screen.Content
                         : $"No open screen is called \"{title}\". Call list_open_screens for the titles.");
@@ -58,12 +62,12 @@ public static class AiTools
                               "names, table, state and id.",
                 Properties = new Dictionary<string, JsonElement>
                 {
-                    ["query"] = Property("Space-separated keywords."),
+                    [QueryArg] = Property("Space-separated keywords."),
                     ["environment"] = Property("The environment's title or URL; the selected environment when left out.")
                 },
-                Required = ["query"],
+                Required = [QueryArg],
                 Run = (args, _) => Task.FromResult(workspace.SearchObjects(
-                    AiTool.Text(args, "query") ?? string.Empty,
+                    AiTool.Text(args, QueryArg) ?? string.Empty,
                     AiTool.Text(args, "environment")))
             }
         ];
@@ -73,8 +77,8 @@ public static class AiTools
     public static string Describe(AiToolCall call) => call.Name switch
     {
         "list_open_screens" => "Looking at the open screens…",
-        "read_screen" => $"Reading {AiTool.Text(call.Arguments, "title") ?? "a screen"}…",
-        "search_objects" => $"Searching for {AiTool.Text(call.Arguments, "query") ?? "objects"}…",
+        "read_screen" => $"Reading {AiTool.Text(call.Arguments, TitleArg) ?? "a screen"}…",
+        "search_objects" => $"Searching for {AiTool.Text(call.Arguments, QueryArg) ?? "objects"}…",
         _ => $"Running {call.Name}…"
     };
 
@@ -82,8 +86,8 @@ public static class AiTools
     public static string Done(AiToolCall call) => call.Name switch
     {
         "list_open_screens" => "Listed the open screens",
-        "read_screen" => $"Read {AiTool.Text(call.Arguments, "title") ?? "a screen"}",
-        "search_objects" => $"Searched objects for \"{AiTool.Text(call.Arguments, "query") ?? ""}\"",
+        "read_screen" => $"Read {AiTool.Text(call.Arguments, TitleArg) ?? "a screen"}",
+        "search_objects" => $"Searched objects for \"{AiTool.Text(call.Arguments, QueryArg) ?? ""}\"",
         _ => $"Ran {call.Name}"
     };
 
