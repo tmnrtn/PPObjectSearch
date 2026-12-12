@@ -287,28 +287,32 @@ public sealed class FlowRunExporter
         var places = new Dictionary<string, Placement>(StringComparer.Ordinal);
 
         foreach (var trigger in design.Triggers) places.TryAdd(trigger.Name, new Placement(trigger, null, null, null));
-        Walk(design.Actions, null, null, null);
+        Walk(places, design.Actions, null, null, null);
 
         return places;
+    }
 
-        void Walk(FlowSequence sequence, string? container, string? branch, string? loop)
+    /// <summary>Places a sequence's steps, and the steps inside them, after what is placed already.</summary>
+    private static void Walk(Dictionary<string, Placement> places, FlowSequence sequence, string? container, string? branch, string? loop)
+    {
+        foreach (var step in sequence.Steps) WalkStep(places, step, container, branch, loop);
+    }
+
+    /// <summary>A step, then the branches an action holds - inside it, as their loop if it is one.</summary>
+    private static void WalkStep(Dictionary<string, Placement> places, IFlowStep step, string? container, string? branch, string? loop)
+    {
+        switch (step)
         {
-            foreach (var step in sequence.Steps)
-            {
-                switch (step)
-                {
-                    case FlowActionStep { Node: var node }:
-                        places.TryAdd(node.Name, new Placement(node, container, branch, loop));
+            case FlowActionStep { Node: var node }:
+                places.TryAdd(node.Name, new Placement(node, container, branch, loop));
 
-                        var inner = node.Kind is FlowNodeKind.ForEach or FlowNodeKind.Until ? node.Name : loop;
-                        foreach (var b in node.Branches) Walk(b.Steps, node.Name, b.Label, inner);
-                        break;
+                var inner = node.Kind is FlowNodeKind.ForEach or FlowNodeKind.Until ? node.Name : loop;
+                foreach (var b in node.Branches) Walk(places, b.Steps, node.Name, b.Label, inner);
+                break;
 
-                    case FlowParallelStep parallel:
-                        foreach (var b in parallel.Branches) Walk(b, container, branch, loop);
-                        break;
-                }
-            }
+            case FlowParallelStep parallel:
+                foreach (var b in parallel.Branches) Walk(places, b, container, branch, loop);
+                break;
         }
     }
 }

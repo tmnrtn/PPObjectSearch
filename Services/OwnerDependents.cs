@@ -78,58 +78,15 @@ public static class OwnerDependents
 
         var reads = new List<Task>
         {
-            Read(found, "Flows and workflows", ProcessOrder, async () =>
-            {
-                foreach (var process in await client.GetOwnedProcessesAsync(ownerId, ct).ConfigureAwait(false))
-                {
-                    found.Add(ProcessDependent(process, OwnedByThem));
-                }
-            }),
-            Read(found, "Connection references", ReferenceOrder, async () =>
-            {
-                foreach (var reference in await client.GetOwnedConnectionReferencesAsync(ownerId, ct).ConfigureAwait(false))
-                {
-                    found.Add(ReferenceDependent(reference, OwnedByThem,
-                        reference.HasConnection ? "Has connection" : "No connection", !reference.HasConnection));
-                }
-            }),
-            Read(found, "Canvas apps", AppOrder, async () =>
-            {
-                foreach (var app in await client.GetOwnedCanvasAppsAsync(ownerId, ct).ConfigureAwait(false))
-                {
-                    found.Add(new OwnerDependent
-                    {
-                        Kind = "Canvas app", Name = app.Name, Why = OwnedByThem, Id = app.Id, Order = AppOrder,
-                        Item = Item(app.Id, CanvasAppType, app.Name)
-                    });
-                }
-            })
+            Read(found, "Flows and workflows", ProcessOrder, () => AddOwnedProcessesAsync(client, ownerId, found, ct)),
+            Read(found, "Connection references", ReferenceOrder, () => AddOwnedReferencesAsync(client, ownerId, found, ct)),
+            Read(found, "Canvas apps", AppOrder, () => AddOwnedCanvasAppsAsync(client, ownerId, found, ct))
         };
 
         if (!isTeam)
         {
-            reads.Add(Read(found, "Plug-in steps", StepOrder, async () =>
-            {
-                foreach (var step in await client.GetStepsRunningAsAsync(ownerId, ct).ConfigureAwait(false))
-                {
-                    found.Add(new OwnerDependent
-                    {
-                        Kind = "Plug-in step", Name = step.Name, Why = "Runs as them", Id = step.Id, Order = StepOrder,
-                        State = step.IsOn == false ? "Disabled" : "Enabled", IsStateBad = step.IsOn == false,
-                        Item = Item(step.Id, PluginStepType, step.Name)
-                    });
-                }
-            }));
-            reads.Add(Read(found, "Teams", TeamOrder, async () =>
-            {
-                foreach (var team in await client.GetTeamsAdministeredAsync(ownerId, ct).ConfigureAwait(false))
-                {
-                    found.Add(new OwnerDependent
-                    {
-                        Kind = "Team", Name = team.Name, Why = "They are its administrator", Id = team.Id, Order = TeamOrder
-                    });
-                }
-            }));
+            reads.Add(Read(found, "Plug-in steps", StepOrder, () => AddStepsRunningAsAsync(client, ownerId, found, ct)));
+            reads.Add(Read(found, "Teams", TeamOrder, () => AddTeamsAdministeredAsync(client, ownerId, found, ct)));
             reads.Add(Read(found, "Connections", ConnectionOrder, async () =>
             {
                 connectionsNote = await FindConnectionsAsync(client, ownerId, environmentId, found, ct).ConfigureAwait(false);
@@ -139,6 +96,59 @@ public static class OwnerDependents
         await Task.WhenAll(reads).ConfigureAwait(false);
 
         return new OwnerDependentsResult(found.Merged(), connectionsNote);
+    }
+
+    private static async Task AddOwnedProcessesAsync(DataverseClient client, Guid ownerId, Found found, CancellationToken ct)
+    {
+        foreach (var process in await client.GetOwnedProcessesAsync(ownerId, ct).ConfigureAwait(false))
+        {
+            found.Add(ProcessDependent(process, OwnedByThem));
+        }
+    }
+
+    private static async Task AddOwnedReferencesAsync(DataverseClient client, Guid ownerId, Found found, CancellationToken ct)
+    {
+        foreach (var reference in await client.GetOwnedConnectionReferencesAsync(ownerId, ct).ConfigureAwait(false))
+        {
+            found.Add(ReferenceDependent(reference, OwnedByThem,
+                reference.HasConnection ? "Has connection" : "No connection", !reference.HasConnection));
+        }
+    }
+
+    private static async Task AddOwnedCanvasAppsAsync(DataverseClient client, Guid ownerId, Found found, CancellationToken ct)
+    {
+        foreach (var app in await client.GetOwnedCanvasAppsAsync(ownerId, ct).ConfigureAwait(false))
+        {
+            found.Add(new OwnerDependent
+            {
+                Kind = "Canvas app", Name = app.Name, Why = OwnedByThem, Id = app.Id, Order = AppOrder,
+                Item = Item(app.Id, CanvasAppType, app.Name)
+            });
+        }
+    }
+
+    private static async Task AddStepsRunningAsAsync(DataverseClient client, Guid userId, Found found, CancellationToken ct)
+    {
+        foreach (var step in await client.GetStepsRunningAsAsync(userId, ct).ConfigureAwait(false))
+        {
+            found.Add(new OwnerDependent
+            {
+                Kind = "Plug-in step", Name = step.Name, Why = "Runs as them", Id = step.Id, Order = StepOrder,
+                State = step.IsOn == false ? "Disabled" : "Enabled", IsStateBad = step.IsOn == false,
+                Item = Item(step.Id, PluginStepType, step.Name)
+            });
+        }
+    }
+
+    private static async Task AddTeamsAdministeredAsync(DataverseClient client, Guid userId, Found found, CancellationToken ct)
+    {
+        foreach (var team in await client.GetTeamsAdministeredAsync(userId, ct).ConfigureAwait(false))
+        {
+            found.Add(new OwnerDependent
+            {
+                Kind = "Team", Name = team.Name, Why = "They are its administrator", Id = team.Id, Order = TeamOrder
+            });
+        }
     }
 
     /// <summary>
@@ -167,9 +177,7 @@ public static class OwnerDependents
             {
                 Kind = "Connection", Name = ConnectionLabel(connection), Id = Guid.Empty, Order = ConnectionOrder,
                 Why = "They made it - what uses it runs as them",
-                State = connection.Status is { Length: > 0 } status
-                    ? connection.StatusMessage is { Length: > 0 } message ? $"{status} - {message}" : status
-                    : null,
+                State = ConnectionState(connection),
                 IsStateBad = !connection.IsConnected
             });
         }
@@ -277,6 +285,13 @@ public static class OwnerDependents
         var connector = connection.ConnectorId is { Length: > 0 } api ? api[(api.LastIndexOf('/') + 1)..] : null;
         var name = connection.DisplayName is { Length: > 0 } display ? display : connection.Name;
         return connector is null ? $"'{name}'" : $"'{name}' ({connector})";
+    }
+
+    /// <summary>A connection's status, with its message when it has one.</summary>
+    private static string? ConnectionState(ConnectionInfo connection)
+    {
+        if (connection.Status is not { Length: > 0 } status) return null;
+        return connection.StatusMessage is { Length: > 0 } message ? $"{status} - {message}" : status;
     }
 
     private static OwnerDependent ProcessDependent(OwnedProcess process, string why) => new()

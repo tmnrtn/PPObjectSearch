@@ -54,7 +54,12 @@ public enum ErdCardinality
 /// <param name="References">The tables a lookup is drawn to, comma-separated; null for any other column.</param>
 public sealed record ErdRow(string Name, string Type, bool IsPrimaryKey, bool IsForeignKey, bool IsRequired, string? References = null)
 {
-    public string Marker => IsPrimaryKey ? "PK" : IsForeignKey ? "FK" : string.Empty;
+    public string Marker => this switch
+    {
+        { IsPrimaryKey: true } => "PK",
+        { IsForeignKey: true } => "FK",
+        _ => string.Empty
+    };
 }
 
 /// <summary>A table's box. One outside the solutions is named, but lists no columns.</summary>

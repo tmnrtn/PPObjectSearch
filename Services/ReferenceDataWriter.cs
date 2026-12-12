@@ -466,17 +466,7 @@ public sealed class ReferenceDataWriter
 
         if (string.IsNullOrWhiteSpace(raw))
         {
-            // A new row simply has no reference; an existing one has to be cleared to match.
-            if (isCreate) return;
-
-            if (string.IsNullOrWhiteSpace(navigation))
-            {
-                throw new DataverseException(
-                    $"'{column.LogicalName}' is empty in the source but the navigation property for it is " +
-                    "not known, so it cannot be cleared in the target.");
-            }
-
-            body[$"{navigation}@odata.bind"] = null;
+            ClearLookup(body, column, navigation, isCreate);
             return;
         }
 
@@ -540,6 +530,21 @@ public sealed class ReferenceDataWriter
         body[$"{navigation}@odata.bind"] = $"/{related.EntitySetName}({id})";
     }
 
+    /// <summary>A lookup empty in the source: a new row simply has no reference; an existing one has to be cleared to match.</summary>
+    private static void ClearLookup(Dictionary<string, object?> body, EntityColumn column, string? navigation, bool isCreate)
+    {
+        if (isCreate) return;
+
+        if (string.IsNullOrWhiteSpace(navigation))
+        {
+            throw new DataverseException(
+                $"'{column.LogicalName}' is empty in the source but the navigation property for it is " +
+                "not known, so it cannot be cleared in the target.");
+        }
+
+        body[$"{navigation}@odata.bind"] = null;
+    }
+
     private static string? NavigationOf(DataRecord? record, EntityColumn column) =>
         record is not null && record.NavigationProperties.TryGetValue(column.SelectName, out var nav) &&
         !string.IsNullOrWhiteSpace(nav)
@@ -581,36 +586,7 @@ public sealed class ReferenceDataWriter
         var list = items.ToList();
         var tables = list.Select(i => itemOf(i).Table).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-        // Table -> tables in this run that its rows point at.
-        var dependsOn = tables.ToDictionary(t => t, _ => new HashSet<string>(StringComparer.OrdinalIgnoreCase),
-            StringComparer.OrdinalIgnoreCase);
-
-        foreach (var item in list.Select(itemOf))
-        {
-            // A delete has only the target's row, whose lookups name the same tables - so a run of
-            // nothing but deletes is still ordered.
-            if (RecordOf(item) is not { } record) continue;
-
-            foreach (var target in record.LookupTargets.Values.OfType<string>().Where(target =>
-                         dependsOn.ContainsKey(target) && !string.Equals(target, item.Table, StringComparison.OrdinalIgnoreCase)))
-            {
-                dependsOn[item.Table].Add(target);
-            }
-        }
-
-        // Depth-first topological order; a cycle between tables keeps the order it was found in.
-        var rank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        void Visit(string table)
-        {
-            if (rank.ContainsKey(table) || !visiting.Add(table)) return;
-            foreach (var parent in dependsOn[table]) Visit(parent);
-            visiting.Remove(table);
-            rank[table] = rank.Count;
-        }
-
-        foreach (var table in tables) Visit(table);
+        var rank = RankTables(tables, DependsOn(list.Select(itemOf), tables));
 
         var depth = SelfReferenceDepths(list.Select(itemOf).ToList());
 
@@ -623,6 +599,49 @@ public sealed class ReferenceDataWriter
             .ThenByDescending(i => depth.TryGetValue(itemOf(i), out var d) ? d : 0);
 
         return writes.Concat(deletes).ToList();
+    }
+
+    /// <summary>Table -> tables in this run that its rows point at.</summary>
+    private static Dictionary<string, HashSet<string>> DependsOn(IEnumerable<ReconcilePlanItem> items, List<string> tables)
+    {
+        var dependsOn = tables.ToDictionary(t => t, _ => new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in items)
+        {
+            // A delete has only the target's row, whose lookups name the same tables - so a run of
+            // nothing but deletes is still ordered.
+            if (RecordOf(item) is not { } record) continue;
+
+            foreach (var target in record.LookupTargets.Values.OfType<string>().Where(target =>
+                         dependsOn.ContainsKey(target) && !string.Equals(target, item.Table, StringComparison.OrdinalIgnoreCase)))
+            {
+                dependsOn[item.Table].Add(target);
+            }
+        }
+
+        return dependsOn;
+    }
+
+    /// <summary>
+    /// Each table's place in a depth-first topological order, after the tables it points at; a
+    /// cycle between tables keeps the order it was found in.
+    /// </summary>
+    private static Dictionary<string, int> RankTables(List<string> tables, Dictionary<string, HashSet<string>> dependsOn)
+    {
+        var rank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void Visit(string table)
+        {
+            if (rank.ContainsKey(table) || !visiting.Add(table)) return;
+            foreach (var parent in dependsOn[table]) Visit(parent);
+            visiting.Remove(table);
+            rank[table] = rank.Count;
+        }
+
+        foreach (var table in tables) Visit(table);
+        return rank;
     }
 
     /// <summary>The row a write takes its values from, or a delete removes.</summary>
