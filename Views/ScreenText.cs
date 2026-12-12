@@ -54,6 +54,15 @@ public static class ScreenText
 
         if (element is FrameworkElement { DataContext: { } dataContext }) reading.Environments.Add(dataContext);
 
+        WriteContext(element, writer, reading);
+        if (WriteWhole(element, writer, reading)) return;
+
+        foreach (var child in Children(element)) Walk(child, writer, reading);
+    }
+
+    /// <summary>What a view model adds to its screen, written once, at the outermost element it is the data context of.</summary>
+    private static void WriteContext(DependencyObject element, Writer writer, Reading reading)
+    {
         if (element is FrameworkElement { DataContext: IAiContext context } fe &&
             reading.Described.Add(context) &&
             (fe.Parent is not FrameworkElement parent || !ReferenceEquals(parent.DataContext, context)) &&
@@ -61,64 +70,80 @@ public static class ScreenText
         {
             writer.Block(extra);
         }
+    }
 
+    /// <summary>Writes an element that reads as a whole; false for one that reads as its children.</summary>
+    private static bool WriteWhole(DependencyObject element, Writer writer, Reading reading)
+    {
         switch (element)
         {
             case DataGrid grid:
                 WriteTable(grid, writer, reading);
-                return;
+                return true;
 
             case TextEditor editor:
                 WriteCode(editor.Text, writer);
-                return;
+                return true;
 
             case PasswordBox:
-                return;
+                return true;
 
             case TextBox box:
-                if (!string.IsNullOrWhiteSpace(box.Text))
-                {
-                    if (box.AcceptsReturn || box.Text.Length > 200) WriteCode(box.Text, writer);
-                    else writer.Line(box.Text);
-                }
-                return;
+                WriteTextBox(box, writer);
+                return true;
 
             case TextBlock text:
                 writer.Line(text.Text);
-                return;
+                return true;
 
             case ComboBox combo:
                 if ((Text(combo.SelectedItem) ?? combo.Text) is { Length: > 0 } chosen) writer.Line(chosen);
-                return;
+                return true;
 
             case ToggleButton toggle when toggle is not RadioButton || toggle.IsChecked == true:
-                if (Content(toggle) is { Length: > 0 } label)
-                {
-                    writer.Line(toggle.IsChecked == true ? $"[x] {label}" : $"[ ] {label}");
-                }
-                return;
+                WriteToggle(toggle, writer);
+                return true;
 
             case ButtonBase button:
                 // Actions are not content - but a link button shows a name or a value.
                 if (IsLink(button) && Content(button) is { Length: > 0 } link) writer.Line(link);
-                return;
+                return true;
 
             case ListBoxItem { IsSelected: true } selected:
                 var inner = new Writer();
                 foreach (var child in Children(selected)) Walk(child, inner, reading);
                 writer.Line("» " + inner.ToString().Replace('\n', ' ').Trim());
-                return;
+                return true;
 
             case Grid layout when layout.ColumnDefinitions.Count > 1:
                 WriteGridRows(layout, writer, reading);
-                return;
+                return true;
 
             case StackPanel { Orientation: Orientation.Horizontal } or WrapPanel:
                 WriteOneLine(element, writer, reading);
-                return;
-        }
+                return true;
 
-        foreach (var child in Children(element)) Walk(child, writer, reading);
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>A text box's text: a line, or a code block when it is long or takes several lines.</summary>
+    private static void WriteTextBox(TextBox box, Writer writer)
+    {
+        if (string.IsNullOrWhiteSpace(box.Text)) return;
+
+        if (box.AcceptsReturn || box.Text.Length > 200) WriteCode(box.Text, writer);
+        else writer.Line(box.Text);
+    }
+
+    /// <summary>A check box or chosen option, ticked or not, by its label.</summary>
+    private static void WriteToggle(ToggleButton toggle, Writer writer)
+    {
+        if (Content(toggle) is { Length: > 0 } label)
+        {
+            writer.Line(toggle.IsChecked == true ? $"[x] {label}" : $"[ ] {label}");
+        }
     }
 
     /// <summary>A grid's cells, row by row: a row of short cells reads as one line - a label and its value.</summary>
@@ -165,9 +190,7 @@ public static class ScreenText
         var items = grid.Items.Cast<object>().Where(i => i != CollectionView.NewItemPlaceholder).ToList();
         var selected = new HashSet<object>(grid.SelectedItems.Cast<object>(), ReferenceEqualityComparer.Instance);
 
-        writer.Line(items.Count > MaxTableRows
-            ? $"Table, {items.Count:N0} rows (the first {MaxTableRows:N0} follow):"
-            : $"Table, {items.Count:N0} row{(items.Count == 1 ? "" : "s")}:");
+        writer.Line(TableHeading(items.Count));
         writer.Line(string.Join('\t', columns.Select(c => Cell(Text(c.Header) ?? c.SortMemberPath ?? string.Empty))));
 
         foreach (var item in items.Take(MaxTableRows))
@@ -182,6 +205,14 @@ public static class ScreenText
         if (selected.Count > 0) writer.Line("(» marks the selected rows)");
         writer.Line(string.Empty, dedupe: false);
     }
+
+    /// <summary>The line that starts a table: its row count, and whether only the first rows follow.</summary>
+    private static string TableHeading(int rows) => rows switch
+    {
+        > MaxTableRows => $"Table, {rows:N0} rows (the first {MaxTableRows:N0} follow):",
+        1 => $"Table, {rows:N0} row:",
+        _ => $"Table, {rows:N0} rows:"
+    };
 
     private static string CellText(DataGridColumn column, object item)
     {

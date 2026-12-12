@@ -198,55 +198,69 @@ public sealed class ClaudeCodeChatClient : IAiChatClient
 
         while (await output.ReadLineAsync(cancellationToken) is { } line)
         {
-            if (string.IsNullOrWhiteSpace(line)) continue;
+            using var document = Parse(line);
+            if (document is null) continue;
 
-            JsonDocument document;
-            try
+            var root = document.RootElement;
+            var type = root.TryGetProperty("type", out var t) ? t.GetString() : null;
+
+            if (type == "stream_event" && TextDelta(root) is { } piece)
             {
-                document = JsonDocument.Parse(line);
+                streamed.Append(piece);
+                onText(piece);
             }
-            catch (JsonException)
+            else if (type == "result")
             {
-                continue;
-            }
-
-            using (document)
-            {
-                var root = document.RootElement;
-                var type = root.TryGetProperty("type", out var t) ? t.GetString() : null;
-
-                if (type == "stream_event" &&
-                    root.TryGetProperty("event", out var ev) &&
-                    ev.TryGetProperty("type", out var evType) && evType.GetString() == "content_block_delta" &&
-                    ev.TryGetProperty("delta", out var delta) &&
-                    delta.TryGetProperty("text", out var text) && text.GetString() is { Length: > 0 } piece)
-                {
-                    streamed.Append(piece);
-                    onText(piece);
-                }
-                else if (type == "result")
-                {
-                    var result = root.TryGetProperty("result", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() ?? "" : "";
-                    var isError = root.TryGetProperty("is_error", out var e) && e.ValueKind == JsonValueKind.True;
-
-                    if (isError)
-                    {
-                        throw new AiException(result.Length > 0
-                            ? $"Claude Code: {result}"
-                            : "Claude Code reported an error without saying what.");
-                    }
-
-                    // An older Claude Code that does not stream partial messages still gives the whole answer here.
-                    if (streamed.Length == 0 && result.Length > 0) onText(result);
-
-                    return new AiReply
-                    {
-                        Message = new AiMessage { Role = AiRole.Assistant, Text = streamed.Length > 0 ? streamed.ToString() : result }
-                    };
-                }
+                return Result(root, streamed.ToString(), onText);
             }
         }
 
         return null;
+    }
+
+    /// <summary>One line of output as JSON; null for a blank line or one that isn't JSON.</summary>
+    private static JsonDocument? Parse(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return null;
+
+        try
+        {
+            return JsonDocument.Parse(line);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>A stream event's piece of the answer's text; null if the event carries none.</summary>
+    private static string? TextDelta(JsonElement root) =>
+        root.TryGetProperty("event", out var ev) &&
+        ev.TryGetProperty("type", out var evType) && evType.GetString() == "content_block_delta" &&
+        ev.TryGetProperty("delta", out var delta) &&
+        delta.TryGetProperty("text", out var text) && text.GetString() is { Length: > 0 } piece
+            ? piece
+            : null;
+
+    /// <summary>The result event: the reply, made of the text streamed so far, or an error.</summary>
+    private static AiReply Result(JsonElement root, string streamed, Action<string> onText)
+    {
+        var result = root.TryGetProperty("result", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() ?? "" : "";
+        var isError = root.TryGetProperty("is_error", out var e) && e.ValueKind == JsonValueKind.True;
+
+        if (isError)
+        {
+            throw new AiException(result.Length > 0
+                ? $"Claude Code: {result}"
+                : "Claude Code reported an error without saying what.");
+        }
+
+        // An older Claude Code that does not stream partial messages still gives the whole answer here.
+        if (streamed.Length == 0 && result.Length > 0) onText(result);
+
+        return new AiReply
+        {
+            Message = new AiMessage { Role = AiRole.Assistant, Text = streamed.Length > 0 ? streamed : result }
+        };
     }
 }

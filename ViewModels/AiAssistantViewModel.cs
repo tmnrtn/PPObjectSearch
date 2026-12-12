@@ -227,16 +227,16 @@ public sealed class AiAssistantViewModel : ObservableObject
     public bool IsConfigured => _service?.IsConfigured == true;
 
     /// <summary>The provider and model, as the panel names them.</summary>
-    public string ProviderLabel => _service?.Settings is not { } s
-        ? string.Empty
-        : s.Provider switch
-        {
-            AiProviderKind.ClaudeCode => s.EffectiveClaudeCodeModel is { } m ? $"Claude Code · {m}" : "Claude Code",
-            AiProviderKind.Anthropic => $"Claude API · {s.EffectiveAnthropicModel}",
-            AiProviderKind.OpenRouter => $"OpenRouter · {s.EffectiveOpenRouterModel}",
-            AiProviderKind.Ollama => $"Ollama · {s.OllamaModel}",
-            _ => "Not set up"
-        };
+    public string ProviderLabel => _service?.Settings switch
+    {
+        null => string.Empty,
+        { Provider: AiProviderKind.ClaudeCode, EffectiveClaudeCodeModel: { } m } => $"Claude Code · {m}",
+        { Provider: AiProviderKind.ClaudeCode } => "Claude Code",
+        { Provider: AiProviderKind.Anthropic } s => $"Claude API · {s.EffectiveAnthropicModel}",
+        { Provider: AiProviderKind.OpenRouter } s => $"OpenRouter · {s.EffectiveOpenRouterModel}",
+        { Provider: AiProviderKind.Ollama } s => $"Ollama · {s.OllamaModel}",
+        _ => "Not set up"
+    };
 
     private string ProviderName => _service?.Settings.Provider switch
     {

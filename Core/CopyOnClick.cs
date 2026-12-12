@@ -42,9 +42,11 @@ public static class CopyOnClick
     }
 
     /// <summary>What the pointer says after a click: the value copied, shortened, or why it was not.</summary>
-    public static string Notice(string value, bool copied, string? failure) => copied
-        ? "Copied " + (value.Length > 60 ? value[..57] + "…" : value)
-        : "Could not copy - the clipboard is held by another application" + (failure is null ? "." : $" ({failure}).");
+    public static string Notice(string value, bool copied, string? failure)
+    {
+        if (copied) return "Copied " + (value.Length > 60 ? value[..57] + "…" : value);
+        return "Could not copy - the clipboard is held by another application" + (failure is null ? "." : $" ({failure}).");
+    }
 
     private static void OnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {

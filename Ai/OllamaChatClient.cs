@@ -17,6 +17,10 @@ public sealed class OllamaChatClient : IAiChatClient
     public const string DefaultUrl = "http://localhost:11434";
     public const int DefaultContextLength = 32768;
 
+    // JSON names used more than once in the chat API's messages and tool definitions.
+    private const string ContentKey = "content";
+    private const string FunctionKey = "function";
+
     private readonly HttpClient _http;
     private readonly Uri _baseUrl;
     private readonly string _model;
@@ -72,8 +76,8 @@ public sealed class OllamaChatClient : IAiChatClient
         {
             body["tools"] = new JsonArray(tools.Select(t => (JsonNode)new JsonObject
             {
-                ["type"] = "function",
-                ["function"] = new JsonObject
+                ["type"] = FunctionKey,
+                [FunctionKey] = new JsonObject
                 {
                     ["name"] = t.Name,
                     ["description"] = t.Description,
@@ -103,9 +107,7 @@ public sealed class OllamaChatClient : IAiChatClient
             {
                 var error = ErrorMessage(await response.Content.ReadAsStringAsync(cancellationToken));
                 if (error?.Contains("does not support tools", StringComparison.OrdinalIgnoreCase) == true) throw new ToolsNotSupportedException();
-                throw new AiException((int)response.StatusCode == 404 && error?.Contains("not found", StringComparison.OrdinalIgnoreCase) == true
-                    ? $"Ollama doesn't have the model {_model}. Pull it with: ollama pull {_model}"
-                    : $"Ollama returned an error ({(int)response.StatusCode}){(error is null ? "." : $": {error}")}");
+                throw new AiException(StatusError((int)response.StatusCode, error));
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -142,22 +144,24 @@ public sealed class OllamaChatClient : IAiChatClient
             }
         }
 
-        AiStop stop;
-        if (calls.Count > 0) stop = AiStop.ToolUse;
-        else if (doneReason == "length") stop = AiStop.Truncated;
-        else stop = AiStop.Finished;
-
         return new AiReply
         {
-            Stop = stop,
+            Stop = Stop(calls.Count, doneReason),
             Message = new AiMessage { Role = AiRole.Assistant, Text = text.ToString(), ToolCalls = calls }
         };
+    }
+
+    /// <summary>Why the answer ended: tool calls to run, the context filled, or done.</summary>
+    private static AiStop Stop(int callCount, string? doneReason)
+    {
+        if (callCount > 0) return AiStop.ToolUse;
+        return doneReason == "length" ? AiStop.Truncated : AiStop.Finished;
     }
 
     /// <summary>A chunk's message: a piece of the answer's text, and any tool calls it makes.</summary>
     private static void ReadMessage(JsonElement message, StringBuilder text, List<AiToolCall> calls, Action<string> onText)
     {
-        if (message.TryGetProperty("content", out var content) && content.GetString() is { Length: > 0 } piece)
+        if (message.TryGetProperty(ContentKey, out var content) && content.GetString() is { Length: > 0 } piece)
         {
             text.Append(piece);
             onText(piece);
@@ -174,7 +178,7 @@ public sealed class OllamaChatClient : IAiChatClient
     /// <summary>One tool call; null without a function name. Ollama sends no id, so one is made up.</summary>
     private static AiToolCall? ToolCall(JsonElement call, int index)
     {
-        if (!call.TryGetProperty("function", out var function)) return null;
+        if (!call.TryGetProperty(FunctionKey, out var function)) return null;
         var name = function.TryGetProperty("name", out var n) ? n.GetString() : null;
         if (string.IsNullOrEmpty(name)) return null;
 
@@ -203,20 +207,20 @@ public sealed class OllamaChatClient : IAiChatClient
 
     private static JsonArray Messages(AiRequest request)
     {
-        var messages = new JsonArray { new JsonObject { ["role"] = "system", ["content"] = request.System } };
+        var messages = new JsonArray { new JsonObject { ["role"] = "system", [ContentKey] = request.System } };
         var names = new Dictionary<string, string>();
 
         foreach (var message in request.Messages)
         {
             if (message.Role == AiRole.Assistant)
             {
-                var assistant = new JsonObject { ["role"] = "assistant", ["content"] = message.Text };
+                var assistant = new JsonObject { ["role"] = "assistant", [ContentKey] = message.Text };
                 if (message.ToolCalls.Count > 0)
                 {
                     foreach (var call in message.ToolCalls) names[call.Id] = call.Name;
                     assistant["tool_calls"] = new JsonArray(message.ToolCalls.Select(c => (JsonNode)new JsonObject
                     {
-                        ["function"] = new JsonObject { ["name"] = c.Name, ["arguments"] = JsonNode.Parse(c.Arguments.GetRawText()) }
+                        [FunctionKey] = new JsonObject { ["name"] = c.Name, ["arguments"] = JsonNode.Parse(c.Arguments.GetRawText()) }
                     }).ToArray());
                 }
                 messages.Add(assistant);
@@ -228,18 +232,30 @@ public sealed class OllamaChatClient : IAiChatClient
                     messages.Add(new JsonObject
                     {
                         ["role"] = "tool",
-                        ["content"] = result.Content,
+                        [ContentKey] = result.Content,
                         ["tool_name"] = names.GetValueOrDefault(result.CallId, string.Empty)
                     });
                 }
             }
             else
             {
-                messages.Add(new JsonObject { ["role"] = "user", ["content"] = message.Text });
+                messages.Add(new JsonObject { ["role"] = "user", [ContentKey] = message.Text });
             }
         }
 
         return messages;
+    }
+
+    /// <summary>What to say when Ollama turns a request down with an error status.</summary>
+    private string StatusError(int status, string? error)
+    {
+        if (status == 404 && error?.Contains("not found", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            return $"Ollama doesn't have the model {_model}. Pull it with: ollama pull {_model}";
+        }
+
+        var detail = error is null ? "." : $": {error}";
+        return $"Ollama returned an error ({status}){detail}";
     }
 
     private static JsonElement ParseArguments(string? json)

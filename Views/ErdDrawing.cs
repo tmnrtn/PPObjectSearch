@@ -41,12 +41,13 @@ public static class ErdDrawing
             }
 
             var glyphs = bold ? _boldGlyphs : _regularGlyphs;
+            var guess = fontSize * (bold ? 0.6 : 0.55);
             var width = 0.0;
             foreach (var c in text)
             {
                 width += glyphs is not null && glyphs.CharacterToGlyphMap.TryGetValue(c, out var glyph)
                     ? glyphs.AdvanceWidths[glyph] * fontSize
-                    : fontSize * (bold ? 0.6 : 0.55);
+                    : guess;
             }
 
             return width;
@@ -62,10 +63,10 @@ public static class ErdDrawing
 
             if (!string.IsNullOrWhiteSpace(diagram.Title))
             {
-                Text(dc, diagram.Title, ErdLayout.Margin, ErdLayout.Margin + 18, ErdLayout.HeadingSize, true, ErdPalette.Text);
+                Text(dc, diagram.Title, new Point(ErdLayout.Margin, ErdLayout.Margin + 18), ErdLayout.HeadingSize, true, ErdPalette.Text);
                 if (!string.IsNullOrWhiteSpace(diagram.Caption))
                 {
-                    Text(dc, diagram.Caption, ErdLayout.Margin, ErdLayout.Margin + 38, ErdLayout.CaptionSize, false, ErdPalette.Muted);
+                    Text(dc, diagram.Caption, new Point(ErdLayout.Margin, ErdLayout.Margin + 38), ErdLayout.CaptionSize, false, ErdPalette.Muted);
                 }
             }
 
@@ -108,19 +109,19 @@ public static class ErdDrawing
         dc.DrawRoundedRectangle(null, border, bounds, r, r);
 
         var x = box.X + ErdLayout.Padding;
-        Text(dc, box.Title, x, box.Y + 19, ErdLayout.TitleSize, true, outside ? ErdPalette.Muted : ErdPalette.Text);
-        if (box.Subtitle is { } subtitle) Text(dc, subtitle, x, box.Y + 35, ErdLayout.SubtitleSize, false, ErdPalette.Muted);
+        Text(dc, box.Title, new Point(x, box.Y + 19), ErdLayout.TitleSize, true, outside ? ErdPalette.Muted : ErdPalette.Text);
+        if (box.Subtitle is { } subtitle) Text(dc, subtitle, new Point(x, box.Y + 35), ErdLayout.SubtitleSize, false, ErdPalette.Muted);
 
         foreach (var row in box.Rows)
         {
             var baseline = box.Y + row.Y + 14;
             if (row.Row.Marker is { Length: > 0 } marker)
             {
-                Text(dc, marker, x, baseline, 10, true, row.Row.IsPrimaryKey ? ErdPalette.PrimaryKey : ErdPalette.ForeignKey);
+                Text(dc, marker, new Point(x, baseline), 10, true, row.Row.IsPrimaryKey ? ErdPalette.PrimaryKey : ErdPalette.ForeignKey);
             }
 
-            Text(dc, row.Name, x + ErdLayout.MarkerWidth, baseline, ErdLayout.RowSize, row.Row.IsRequired, ErdPalette.Text);
-            Text(dc, row.Type, box.X + box.Width - ErdLayout.Padding, baseline, ErdLayout.RowSize, false,
+            Text(dc, row.Name, new Point(x + ErdLayout.MarkerWidth, baseline), ErdLayout.RowSize, row.Row.IsRequired, ErdPalette.Text);
+            Text(dc, row.Type, new Point(box.X + box.Width - ErdLayout.Padding, baseline), ErdLayout.RowSize, false,
                 row.Row.IsForeignKey ? ErdPalette.ForeignKey : ErdPalette.Muted, alignRight: true);
         }
     }
@@ -153,11 +154,12 @@ public static class ErdDrawing
         encoder.Save(stream);
     }
 
-    private static void Text(DrawingContext dc, string text, double x, double baseline, double size, bool bold, string colour, bool alignRight = false)
+    /// <summary>A line of text, its baseline at the point given, which is where it starts - or ends, aligned right.</summary>
+    private static void Text(DrawingContext dc, string text, Point at, double size, bool bold, string colour, bool alignRight = false)
     {
         var formatted = new FormattedText(text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             bold ? SemiBold : Regular, size, Brush(colour), 1.0);
-        dc.DrawText(formatted, new Point(alignRight ? x - formatted.WidthIncludingTrailingWhitespace : x, baseline - formatted.Baseline));
+        dc.DrawText(formatted, new Point(alignRight ? at.X - formatted.WidthIncludingTrailingWhitespace : at.X, at.Y - formatted.Baseline));
     }
 
     private static StreamGeometry PathGeometry(IReadOnlyList<ErdSegment> path)
