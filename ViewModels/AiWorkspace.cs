@@ -116,7 +116,7 @@ public sealed class AiWorkspace : IAiWorkspace
         if (terms.Length == 0) return "Give at least one keyword.";
 
         var matches = session.AllItems
-            .Where(i => terms.All(t => i.SearchIndex.Contains(t, StringComparison.Ordinal)))
+            .Where(i => Array.TrueForAll(terms, t => i.SearchIndex.Contains(t, StringComparison.Ordinal)))
             .ToList();
 
         var solution = session.SelectedSolution?.FriendlyName ?? "the loaded solution";

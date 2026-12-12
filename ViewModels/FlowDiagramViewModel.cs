@@ -705,7 +705,7 @@ public sealed class FlowDiagramViewModel : ObservableObject, IDisposable, Ai.IAi
     }
 
     /// <summary>Selects the step after (or before) the selected one in a list - matches, failures - wrapping round.</summary>
-    private void SelectNext(IReadOnlyList<FlowCardViewModel> among, int by)
+    private void SelectNext(List<FlowCardViewModel> among, int by)
     {
         if (among.Count == 0) return;
 

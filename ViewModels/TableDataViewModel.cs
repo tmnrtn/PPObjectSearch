@@ -31,7 +31,7 @@ public sealed class TableDataColumn : ObservableObject
     internal static TableDataColumn Related(ChildRelationship relationship, EntitySummary? child) => new()
     {
         Column = new EntityColumn(relationship.SchemaName,
-            $"{(string.IsNullOrWhiteSpace(child?.DisplayName) ? relationship.ChildTable : child!.DisplayName)} ({relationship.LookupColumn})",
+            $"{(string.IsNullOrWhiteSpace(child?.DisplayName) ? relationship.ChildTable : child.DisplayName)} ({relationship.LookupColumn})",
             RelatedRowsType, IsPrimaryId: false, IsPrimaryName: false),
         Relationship = relationship
     };
@@ -370,7 +370,7 @@ public sealed class TableDataViewModel : ObservableObject, IDisposable
         Columns.Clear();
         foreach (var column in ordered)
         {
-            var relationship = related.FirstOrDefault(r => ReferenceEquals(r.Column, column))?.Relationship;
+            var relationship = related.Find(r => ReferenceEquals(r.Column, column))?.Relationship;
             Columns.Add(new TableDataColumn
             {
                 Column = column,
@@ -388,7 +388,7 @@ public sealed class TableDataViewModel : ObservableObject, IDisposable
         _activeOnly = false;
         OnPropertyChanged(nameof(ActiveOnly));
 
-        FilterColumn = FilterColumns.FirstOrDefault();
+        FilterColumn = FilterColumns.Count > 0 ? FilterColumns[0] : null;
     }
 
     private static string ColumnsKey(EntitySummary table) => table.LogicalName.ToLowerInvariant();
@@ -873,6 +873,7 @@ public sealed class TableDataViewModel : ObservableObject, IDisposable
         _records = result.Rows;
         Rows.ReplaceAll([]);
         ShownColumns = columns;
+        ForgetCurrentFields();
         BuildRows(columns);
         IsColumnPickerOpen = false;
         RememberColumns(table, columns);
@@ -940,6 +941,7 @@ public sealed class TableDataViewModel : ObservableObject, IDisposable
         _followLinkInNewScreenCommand?.RaiseCanExecuteChanged();
         if (rowChanged)
         {
+            ForgetCurrentFields();
             OnPropertyChanged(nameof(CurrentFields));
             OnPropertyChanged(nameof(CurrentValues));
             OnPropertyChanged(nameof(CurrentRelated));
@@ -1104,14 +1106,25 @@ public sealed class TableDataViewModel : ObservableObject, IDisposable
 
     // ---------------------------------------------------------------- the selected row
 
+    // Read once per row chosen, not on every binding's read.
+    private IReadOnlyList<TableDataField>? _currentFields;
+    private IReadOnlyList<TableDataField>? _currentValues;
+    private IReadOnlyList<TableDataField>? _currentRelated;
+
     /// <summary>The row of the cell last chosen, value by value, for the row pane.</summary>
-    public IReadOnlyList<TableDataField> CurrentFields => CurrentRow is not { } row
+    public IReadOnlyList<TableDataField> CurrentFields => _currentFields ??= ReadCurrentFields();
+
+    public IReadOnlyList<TableDataField> CurrentValues => _currentValues ??= CurrentFieldsWhere(f => !f.IsRelationship);
+    public IReadOnlyList<TableDataField> CurrentRelated => _currentRelated ??= CurrentFieldsWhere(f => f.IsRelationship && f.IsLink);
+
+    private List<TableDataField> ReadCurrentFields() => CurrentRow is not { } row
         ? []
         : ShownColumns.Select((c, i) => new TableDataField(c.Header, row.Cells.ElementAtOrDefault(i) ?? "—", i,
             c.IsLink && LinkTarget(row, i) is not null, c.IsRelationship)).ToList();
 
-    public IReadOnlyList<TableDataField> CurrentValues => CurrentFields.Where(f => !f.IsRelationship).ToList();
-    public IReadOnlyList<TableDataField> CurrentRelated => CurrentFields.Where(f => f.IsRelationship && f.IsLink).ToList();
+    private List<TableDataField> CurrentFieldsWhere(Func<TableDataField, bool> include) => CurrentFields.Where(include).ToList();
+
+    private void ForgetCurrentFields() => _currentFields = _currentValues = _currentRelated = null;
 
     public bool HasCurrentRow => CurrentRow is not null;
 

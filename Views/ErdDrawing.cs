@@ -160,7 +160,7 @@ public static class ErdDrawing
         dc.DrawText(formatted, new Point(alignRight ? x - formatted.WidthIncludingTrailingWhitespace : x, baseline - formatted.Baseline));
     }
 
-    private static Geometry PathGeometry(IReadOnlyList<ErdSegment> path)
+    private static StreamGeometry PathGeometry(IReadOnlyList<ErdSegment> path)
     {
         var geometry = new StreamGeometry();
         using (var context = geometry.Open())

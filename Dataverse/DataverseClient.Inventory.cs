@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace PPObjectSearch.Dataverse;
 
@@ -36,16 +37,30 @@ public sealed record ServiceEndpointInfo(Guid Id, string Name, string? Contract,
 public sealed record CustomConnectorInfo(Guid Id, string Name, string? Type);
 
 /// <summary>An application user - a server-to-server identity an integration signs in as.</summary>
-public sealed record ApplicationUserInfo(
+public sealed partial record ApplicationUserInfo(
     Guid Id, string Name, Guid? ApplicationId, bool IsEnabled, IReadOnlyList<string> Roles, string? BusinessUnit)
 {
     /// <summary>Microsoft's own service identities, which every environment has and nobody supports.</summary>
-    public bool IsLikelyFirstParty =>
-        Name.StartsWith('#') ||
-        System.Text.RegularExpressions.Regex.IsMatch(Name,
-            @"^(Microsoft|Dynamics|Power ?(Apps|Automate|Platform|BI|Pages)|Dataverse|Common Data|AI ?Builder|Customer (Insights|Voice)|" +
-            "Teams|SharePoint|Exchange|Office|Outlook|Copilot|Omnichannel|Field Service|Project)",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    public bool IsLikelyFirstParty => Name.StartsWith('#') || IsFirstPartyName(Name);
+
+    private static bool IsFirstPartyName(string name)
+    {
+        try
+        {
+            return FirstPartyName().IsMatch(name);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
+    }
+
+    // The name comes from the environment, so the match has a time limit.
+    [GeneratedRegex(
+        @"^(Microsoft|Dynamics|Power ?(Apps|Automate|Platform|BI|Pages)|Dataverse|Common Data|AI ?Builder|Customer (Insights|Voice)|" +
+        "Teams|SharePoint|Exchange|Office|Outlook|Copilot|Omnichannel|Field Service|Project)",
+        RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex FirstPartyName();
 }
 
 /// <summary>A row of something with a name, a detail and a state - a SharePoint site, an email server profile.</summary>

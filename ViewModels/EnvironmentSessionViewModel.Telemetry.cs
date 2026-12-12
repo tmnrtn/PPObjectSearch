@@ -57,7 +57,7 @@ public sealed partial class EnvironmentSessionViewModel
         using var azure = client.CreateAzureMonitorClient();
         var viewModel = new AppInsightsPickerViewModel(azure, TelemetryScope, AppInsightsBinding,
             describeAccess: results => AzureAccessProbe.ToText(EnvironmentHost, SignInClientDescription, results),
-            checkAccess: () => ProbeAzureAsync(azure));
+            checkAccess: ct => ProbeAzureAsync(azure, ct));
         var window = new Views.AppInsightsPickerWindow { DataContext = viewModel, Owner = Application.Current?.MainWindow };
         if (checkAccess) window.Loaded += (_, _) => _ = viewModel.CheckAccessAsync();
         if (window.ShowDialog() != true) return;
@@ -89,16 +89,21 @@ public sealed partial class EnvironmentSessionViewModel
         });
 
     /// <summary>The check itself, logged and summed up in the status bar; null if it could not run.</summary>
-    internal async Task<IReadOnlyList<AzureProbeResult>?> ProbeAzureAsync(AzureMonitorClient azure)
+    internal async Task<IReadOnlyList<AzureProbeResult>?> ProbeAzureAsync(AzureMonitorClient azure, CancellationToken ct = default)
     {
         try
         {
-            var results = await AzureAccessProbe.RunAsync(azure, AppInsightsBinding?.AppId, new Progress<string>(message => Status = message));
+            var results = await AzureAccessProbe.RunAsync(azure, AppInsightsBinding?.AppId, new Progress<string>(message => Status = message), ct);
             Log.Info(AzureAccessProbe.ToText(EnvironmentHost, SignInClientDescription, results));
 
             var failed = results.Count(r => !r.Ok);
             Status = failed == 0 ? "Azure access check: everything worked." : $"Azure access check: {failed} of {results.Count} checks failed.";
             return results;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The picker closed before the check finished.
+            return null;
         }
         catch (Exception ex)
         {

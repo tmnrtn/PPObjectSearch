@@ -207,7 +207,7 @@ public static class OwnerDependents
     }
 
     private static async Task FindFlowsUsingAsync(
-        DataverseClient client, IReadOnlyDictionary<string, ConnectionInfo> theirs,
+        DataverseClient client, Dictionary<string, ConnectionInfo> theirs,
         IReadOnlyList<ConnectionReferenceInfo> references, Found found, CancellationToken ct)
     {
         var flows = await client.GetCloudFlowsAsync(ct).ConfigureAwait(false);
@@ -364,7 +364,7 @@ public static class OwnerDependents
             lock (_items) _items.Add(item);
         }
 
-        public IReadOnlyList<OwnerDependent> Merged()
+        public List<OwnerDependent> Merged()
         {
             var merged = _items
                 .GroupBy(i => i.Failed || i.Id == Guid.Empty ? (object)i : (i.Kind, i.Id))
@@ -388,7 +388,7 @@ public static class OwnerDependents
                 Why = string.Join("; ", same.Select(s => s.Why).Distinct().OrderBy(w => w == OwnedByThem ? 0 : 1)),
                 // A connection's status says more than whether a reference they own has one.
                 State = same.OrderBy(s => s.Why == OwnedByThem ? 1 : 0).Select(s => s.State).FirstOrDefault(s => s is not null),
-                IsStateBad = same.Any(s => s.IsStateBad),
+                IsStateBad = same.Exists(s => s.IsStateBad),
                 Item = first.Item,
                 Id = first.Id,
                 Order = same.Min(s => s.Order)

@@ -74,7 +74,7 @@ public static class TelemetryProfiles
         TelemetryScope scope, DateTimeOffset now, CancellationToken ct = default)
     {
         using var table = await client.QueryAsync(appId, profile.CheckQuery(scope), now.AddDays(-1), now, ct).ConfigureAwait(false);
-        var row = table.Rows.FirstOrDefault();
+        var row = table.Rows.Count > 0 ? table.Rows[0] : null;
         return new TelemetryCheck((long)(row?.Number("Total") ?? 0), (long)(row?.Number("Requests") ?? 0), (long)(row?.Number("Matching") ?? 0));
     }
 }

@@ -93,8 +93,8 @@ public static class ErdLayout
         ErdTextMeasure measure,
         string? title = null,
         string? caption = null,
-        CancellationToken ct = default,
-        ErdLayoutStyle style = ErdLayoutStyle.Grouped)
+        ErdLayoutStyle style = ErdLayoutStyle.Grouped,
+        CancellationToken ct = default)
     {
         var graph = new GeometryGraph();
         var nodes = new Dictionary<string, Node>(StringComparer.OrdinalIgnoreCase);
@@ -247,7 +247,7 @@ public static class ErdLayout
                 ? first
                 : first with
                 {
-                    OneEnd = all.All(l => l.OneEnd == first.OneEnd) ? first.OneEnd : ErdCardinality.ZeroOrOne,
+                    OneEnd = all.TrueForAll(l => l.OneEnd == first.OneEnd) ? first.OneEnd : ErdCardinality.ZeroOrOne,
                     Label = string.Join(", ", all.Select(l => l.Label))
                 };
             merged[line] = all;
@@ -260,7 +260,7 @@ public static class ErdLayout
     }
 
     /// <summary>A line with its ends' marks, each pointing away from its box along the line.</summary>
-    private static ErdPlacedLink Marked(ErdLink link, IReadOnlyList<ErdSegment> path)
+    private static ErdPlacedLink Marked(ErdLink link, List<ErdSegment> path)
     {
         var strokes = new List<(ErdPoint, ErdPoint)>();
         var circles = new List<(ErdPoint, double)>();

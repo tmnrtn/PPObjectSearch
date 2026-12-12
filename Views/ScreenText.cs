@@ -137,7 +137,7 @@ public static class ScreenText
                 return cellWriter.ToString().Trim();
             }).Where(c => c.Length > 0).ToList();
 
-            if (cells.Count > 1 && cells.All(c => !c.Contains('\n') && c.Length < 200)) writer.Line(string.Join("  ", cells));
+            if (cells.Count > 1 && cells.TrueForAll(c => !c.Contains('\n') && c.Length < 200)) writer.Line(string.Join("  ", cells));
             else foreach (var cell in cells) writer.Block(cell);
         }
     }
@@ -150,7 +150,7 @@ public static class ScreenText
         var text = inner.ToString().Trim();
 
         var lines = text.Split('\n');
-        if (lines.Length <= 8 && lines.All(l => l.Length < 120)) writer.Line(string.Join("  ", lines));
+        if (lines.Length <= 8 && Array.TrueForAll(lines, l => l.Length < 120)) writer.Line(string.Join("  ", lines));
         else writer.Block(text);
     }
 

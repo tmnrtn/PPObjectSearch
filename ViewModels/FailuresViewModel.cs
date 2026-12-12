@@ -393,6 +393,7 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
     private async Task ReadFailedStepsAsync(FailureSummaryRow? row)
     {
         _stepsCts?.Cancel();
+        _stepsCts?.Dispose();
         _stepsCts = null;
         StepsNote = string.Empty;
 
@@ -408,7 +409,9 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
         var runs = row.Events.Where(e => !string.IsNullOrWhiteSpace(e.RunName)).Take(StepRunsRead).ToList();
         if (runs.Count == 0) return;
 
-        var cts = _stepsCts = new CancellationTokenSource();
+        // The token is taken now: a newer selection disposes the source.
+        _stepsCts = new CancellationTokenSource();
+        var token = _stepsCts.Token;
         var unread = runs.Where(e => !_stepsByRun.ContainsKey(e.RunName!)).ToList();
         if (unread.Count > 0) StepsNote = $"Reading which step failed in the latest {runs.Count} run(s) from Power Automate…";
 
@@ -418,7 +421,7 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
             _powerAutomate ??= client.CreatePowerAutomateClient();
             var powerAutomate = _powerAutomate;
 
-            await Parallel.ForEachAsync(unread, new ParallelOptions { MaxDegreeOfParallelism = StepReadsAtOnce, CancellationToken = cts.Token },
+            await Parallel.ForEachAsync(unread, new ParallelOptions { MaxDegreeOfParallelism = StepReadsAtOnce, CancellationToken = token },
                 async (failure, ct) =>
                 {
                     var flowId = failure.FlowId ?? failure.WorkflowId?.ToString() ?? failure.ComponentKey;
@@ -433,18 +436,18 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
                     }
                 });
         }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             return;
         }
 
-        if (cts.IsCancellationRequested || !ReferenceEquals(SelectedComponent, row)) return;
+        if (token.IsCancellationRequested || !ReferenceEquals(SelectedComponent, row)) return;
 
         var read = 0;
         foreach (var failure in runs)
         {
             if (!_stepsByRun.TryGetValue(failure.RunName!, out var steps)) continue;
-            failure.FailedStep = steps.FirstOrDefault();
+            failure.FailedStep = steps.Count > 0 ? steps[0] : null;
             read++;
         }
 
@@ -719,7 +722,7 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
         Status = $"Finding {failure.ComponentName} in the environment…";
         try
         {
-            var found = await client.FindFailureComponentAsync(failure);
+            var found = await client.FindFailureComponentAsync(failure, _cts?.Token ?? CancellationToken.None);
             Status = found is null ? string.Empty : $"{failure.ComponentName} is not in the loaded list, so it was read from the environment.";
             return found is null
                 ? (null, $"{failure.ComponentName} could not be found in the environment - it may have been deleted since it failed.")
@@ -761,6 +764,8 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
         _session.AppInsightsChanged -= OnAppInsightsChanged;
         _cts?.Cancel();
         _stepsCts?.Cancel();
+        _stepsCts?.Dispose();
+        _stepsCts = null;
     }
 
     public void Dispose()
