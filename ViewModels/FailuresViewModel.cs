@@ -293,16 +293,18 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
 
     internal static string Describe(FailureData data, TimeSpan took, bool readAppInsights = false)
     {
-        var flows = $"{data.FlowRunsRead:N0} flow run{(data.FlowRunsRead == 1 ? string.Empty : "s")}";
-        var jobs = $"{data.SystemJobsRead:N0} system job{(data.SystemJobsRead == 1 ? string.Empty : "s")}";
-        var traces = $"{data.TraceLogsRead:N0} trace log{(data.TraceLogsRead == 1 ? string.Empty : "s")}{TraceExceptions(data)}";
+        var flows = Plural(data.FlowRunsRead, "flow run");
+        var jobs = Plural(data.SystemJobsRead, "system job");
+        var traces = $"{Plural(data.TraceLogsRead, "trace log")}{TraceExceptions(data)}";
 
         var read = readAppInsights
-            ? $"{flows}, {jobs}, {traces} and {data.TelemetryRowsRead:N0} App Insights row{(data.TelemetryRowsRead == 1 ? string.Empty : "s")}"
+            ? $"{flows}, {jobs}, {traces} and {Plural(data.TelemetryRowsRead, "App Insights row")}"
             : $"{flows}, {jobs} and {traces}";
 
         return $"Read {read} in {took.TotalSeconds:0.0} s";
     }
+
+    private static string Plural(int count, string word) => $"{count:N0} {word}{(count == 1 ? string.Empty : "s")}";
 
     /// <summary>
     /// How many of the trace logs held an exception - most entries are plug-ins that ran fine, so
@@ -458,9 +460,13 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
     /// <summary>"Failed step read for the latest 10 of 142 runs." - and why any could not be.</summary>
     internal static string StepsNoteFor(int read, int failures, IReadOnlyCollection<string> problems)
     {
-        var note = read == 0 ? string.Empty
-            : read >= failures ? $"Failed step read for {(failures == 1 ? "the run" : $"all {failures:N0} runs")}."
-            : $"Failed step read for the latest {read:N0} of {failures:N0} runs.";
+        var note = read switch
+        {
+            0 => string.Empty,
+            _ when read < failures => $"Failed step read for the latest {read:N0} of {failures:N0} runs.",
+            _ when failures == 1 => "Failed step read for the run.",
+            _ => $"Failed step read for all {failures:N0} runs.",
+        };
 
         if (problems.Count == 0) return note;
 

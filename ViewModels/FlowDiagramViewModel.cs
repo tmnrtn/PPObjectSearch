@@ -710,9 +710,13 @@ public sealed class FlowDiagramViewModel : ObservableObject, IDisposable, Ai.IAi
         if (among.Count == 0) return;
 
         var at = Selected is { } selected ? among.ToList().IndexOf(selected) : -1;
-        var next = at < 0
-            ? (by > 0 ? 0 : among.Count - 1)
-            : ((at + by) % among.Count + among.Count) % among.Count;
+        // Nothing selected in the list: forward starts at the first, back at the last.
+        var next = at switch
+        {
+            < 0 when by > 0 => 0,
+            < 0 => among.Count - 1,
+            _ => ((at + by) % among.Count + among.Count) % among.Count,
+        };
 
         for (var parent = among[next].Parent; parent is not null; parent = parent.Parent) parent.IsExpanded = true;
         Selected = among[next];
@@ -918,9 +922,12 @@ public sealed class FlowDiagramViewModel : ObservableObject, IDisposable, Ai.IAi
     /// <summary>The selected iteration's - or else step's - failure, read from its outputs if it says only a code.</summary>
     private void ExplainSelectedFailure()
     {
-        var (outcome, message, link) = SelectedIteration is { } iteration
-            ? (iteration.Outcome, iteration.ErrorMessage, iteration.OutputsLink)
-            : Selected is { InRun: true, Result: { } result } ? (result.Outcome, result.ErrorMessage, result.OutputsLink) : default;
+        var (outcome, message, link) = (SelectedIteration, Selected) switch
+        {
+            ({ } iteration, _) => (iteration.Outcome, iteration.ErrorMessage, iteration.OutputsLink),
+            (_, { InRun: true, Result: { } result }) => (result.Outcome, result.ErrorMessage, result.OutputsLink),
+            _ => default,
+        };
 
         if (!IsFailure(outcome) || !string.IsNullOrWhiteSpace(message) || link is null || _runClient is null ||
             _failureReasons.ContainsKey(link))

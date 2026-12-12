@@ -533,22 +533,9 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
                 .Where(u => read.ContainsKey(u.AadObjectId!.Value.ToString()))
                 .ToDictionary(u => u.SystemUserId, u => read[u.AadObjectId!.Value.ToString()]);
 
-            // Ticks survive a refresh, for the licences still held.
-            LicenseChoices.Clear();
-            foreach (var sku in _entraLicenses.Values.SelectMany(held => held.DistinctBy(l => l.SkuId))
-                         .GroupBy(l => l.SkuId, StringComparer.OrdinalIgnoreCase)
-                         .Select(g => (Id: g.Key, g.First().Name, Holders: g.Count()))
-                         .OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase))
-            {
-                LicenseChoices.Add(new LicenseChoice(sku.Id, sku.Name, sku.Holders, _chosenSkus.Contains(sku.Id), OnLicenseChoiceChanged));
-            }
-            _chosenSkus.IntersectWith(LicenseChoices.Where(c => c.IsChosen).Select(c => c.SkuId));
+            RebuildLicenseChoices(_entraLicenses);
 
-            var unread = people.Count - _entraLicenses.Count;
-            LicenseReadStatus = $"Read {_entraLicenses.Count:N0} users' licences from Entra." +
-                (unread > 0 ? $" {unread:N0} could not be read." : string.Empty) +
-                (noObjectId > 0 ? $" {noObjectId:N0} {(noObjectId == 1 ? "has" : "have")} no Entra object id." : string.Empty) +
-                (unread + noObjectId > 0 ? " Those are left out while licences are ticked." : string.Empty);
+            LicenseReadStatus = LicenseReadSummary(_entraLicenses.Count, people.Count - _entraLicenses.Count, noObjectId);
         }
         catch (Exception ex)
         {
@@ -562,6 +549,34 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
         }
 
         LicenseFilterChanged();
+    }
+
+    /// <summary>One choice per licence the people hold. Ticks survive a refresh, for the licences still held.</summary>
+    private void RebuildLicenseChoices(Dictionary<Guid, IReadOnlyList<EntraLicense>> licenses)
+    {
+        LicenseChoices.Clear();
+        foreach (var sku in licenses.Values.SelectMany(held => held.DistinctBy(l => l.SkuId))
+                     .GroupBy(l => l.SkuId, StringComparer.OrdinalIgnoreCase)
+                     .Select(g => (Id: g.Key, g.First().Name, Holders: g.Count()))
+                     .OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase))
+        {
+            LicenseChoices.Add(new LicenseChoice(sku.Id, sku.Name, sku.Holders, _chosenSkus.Contains(sku.Id), OnLicenseChoiceChanged));
+        }
+        _chosenSkus.IntersectWith(LicenseChoices.Where(c => c.IsChosen).Select(c => c.SkuId));
+    }
+
+    /// <summary>How many people's licences were read, and who is left out of the licence filter and why.</summary>
+    internal static string LicenseReadSummary(int read, int unread, int noObjectId)
+    {
+        var summary = $"Read {read:N0} users' licences from Entra.";
+        if (unread > 0) summary += $" {unread:N0} could not be read.";
+        if (noObjectId > 0)
+        {
+            var verb = noObjectId == 1 ? "has" : "have";
+            summary += $" {noObjectId:N0} {verb} no Entra object id.";
+        }
+        if (unread + noObjectId > 0) summary += " Those are left out while licences are ticked.";
+        return summary;
     }
 
     private void OnLicenseChoiceChanged()
@@ -1355,50 +1370,71 @@ public sealed class AdminTeamsViewModel : AdminPaneViewModel
 
         try
         {
-            try
-            {
-                var members = await membersTask;
-                if (request != DetailRequest) return;
-
-                foreach (var member in members.OrderBy(m => m.FullName, StringComparer.CurrentCultureIgnoreCase)) Members.Add(member);
-                MemberStatus = Members.Count == 0 ? NoMembersText(team) : MembersText();
-            }
-            catch (Exception ex)
-            {
-                if (request == DetailRequest) MemberStatus = "Could not read this team's members - " + ex.Message;
-            }
-
-            try
-            {
-                var roles = await rolesTask;
-                if (request != DetailRequest) return;
-
-                foreach (var role in roles.OrderBy(r => r.RoleName, StringComparer.CurrentCultureIgnoreCase)) Roles.Add(role);
-                RoleStatus = Roles.Count == 0 ? NoRolesText(team) : $"{Roles.Count:N0} role(s). Every member holds them through this team.";
-            }
-            catch (Exception ex)
-            {
-                if (request == DetailRequest) RoleStatus = "Could not read this team's security roles - " + ex.Message;
-            }
-
-            try
-            {
-                var profiles = await profilesTask;
-                if (request != DetailRequest) return;
-
-                foreach (var profile in profiles.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)) FieldProfiles.Add(profile);
-                FieldProfileStatus = FieldProfiles.Count == 0
-                    ? "No field security profile - members get no access to secured columns through this team."
-                    : string.Empty;
-            }
-            catch (Exception ex)
-            {
-                if (request == DetailRequest) FieldProfileStatus = "Could not read field security profiles - " + ex.Message;
-            }
+            // Each shows what it read, or why it could not; a newer team chosen meanwhile stops the rest.
+            if (!await ShowMembersAsync(membersTask, team, request)) return;
+            if (!await ShowRolesAsync(rolesTask, team, request)) return;
+            await ShowFieldProfilesAsync(profilesTask, request);
         }
         finally
         {
             if (request == DetailRequest) IsLoadingDetails = false;
+        }
+    }
+
+    /// <summary>Lists the team's members. False when a newer team was chosen while they were read.</summary>
+    private async Task<bool> ShowMembersAsync(Task<IReadOnlyList<MemberUser>> membersTask, TeamDetail team, int request)
+    {
+        try
+        {
+            var members = await membersTask;
+            if (request != DetailRequest) return false;
+
+            foreach (var member in members.OrderBy(m => m.FullName, StringComparer.CurrentCultureIgnoreCase)) Members.Add(member);
+            MemberStatus = Members.Count == 0 ? NoMembersText(team) : MembersText();
+        }
+        catch (Exception ex)
+        {
+            if (request == DetailRequest) MemberStatus = "Could not read this team's members - " + ex.Message;
+        }
+
+        return true;
+    }
+
+    /// <summary>Lists the team's security roles. False when a newer team was chosen while they were read.</summary>
+    private async Task<bool> ShowRolesAsync(Task<IReadOnlyList<RoleAssignment>> rolesTask, TeamDetail team, int request)
+    {
+        try
+        {
+            var roles = await rolesTask;
+            if (request != DetailRequest) return false;
+
+            foreach (var role in roles.OrderBy(r => r.RoleName, StringComparer.CurrentCultureIgnoreCase)) Roles.Add(role);
+            RoleStatus = Roles.Count == 0 ? NoRolesText(team) : $"{Roles.Count:N0} role(s). Every member holds them through this team.";
+        }
+        catch (Exception ex)
+        {
+            if (request == DetailRequest) RoleStatus = "Could not read this team's security roles - " + ex.Message;
+        }
+
+        return true;
+    }
+
+    /// <summary>Lists the team's field security profiles, unless a newer team was chosen while they were read.</summary>
+    private async Task ShowFieldProfilesAsync(Task<IReadOnlyList<FieldProfileAssignment>> profilesTask, int request)
+    {
+        try
+        {
+            var profiles = await profilesTask;
+            if (request != DetailRequest) return;
+
+            foreach (var profile in profiles.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)) FieldProfiles.Add(profile);
+            FieldProfileStatus = FieldProfiles.Count == 0
+                ? "No field security profile - members get no access to secured columns through this team."
+                : string.Empty;
+        }
+        catch (Exception ex)
+        {
+            if (request == DetailRequest) FieldProfileStatus = "Could not read field security profiles - " + ex.Message;
         }
     }
 
@@ -1643,8 +1679,13 @@ public sealed class AdminRolesViewModel : AdminPaneViewModel
         }
     }
 
-    private Task ShowHolderAsync(RoleHolder? holder) =>
-        holder is null ? Task.CompletedTask : Owner.ShowAsync(holder.IsTeam ? AdminTab.Teams : AdminTab.Users, holder.Id);
+    private Task ShowHolderAsync(RoleHolder? holder)
+    {
+        if (holder is null) return Task.CompletedTask;
+
+        var tab = holder.IsTeam ? AdminTab.Teams : AdminTab.Users;
+        return Owner.ShowAsync(tab, holder.Id);
+    }
 }
 
 // ==================================================================== mailboxes
