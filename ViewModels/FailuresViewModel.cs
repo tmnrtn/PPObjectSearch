@@ -595,7 +595,7 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
             if (binding is not null)
             {
                 using var azure = client.CreateAzureMonitorClient();
-                await AppInsightsFailures.ReadAsync(azure, binding, _session.TelemetryScope, from, to, query, data, progress, cts.Token);
+                await AppInsightsFailures.ReadAsync(new TelemetrySource(azure, binding, _session.TelemetryScope), from, to, query, data, progress, cts.Token);
                 if (cts.IsCancellationRequested) return;
             }
 

@@ -21,8 +21,7 @@ public sealed class PluginTelemetryViewModel : ObservableObject, IDisposable
     private readonly TelemetryScope _scope;
     private readonly Func<CancellationToken, Task<IReadOnlyList<string>>> _typeNames;
     private readonly Action<string?> _openUrl;
-    private readonly AzureEndpoints _azure;
-    private readonly string? _tenantId;
+    private readonly AzurePortal _portal;
     private readonly Func<DateTimeOffset> _now;
     private IReadOnlyList<string>? _names;
     private CancellationTokenSource? _cts;
@@ -33,17 +32,15 @@ public sealed class PluginTelemetryViewModel : ObservableObject, IDisposable
         TelemetryScope scope,
         Func<CancellationToken, Task<IReadOnlyList<string>>> typeNames,
         Action<string?> openUrl,
-        AzureEndpoints azure,
-        string? tenantId,
+        AzurePortal portal,
         Func<DateTimeOffset>? now = null)
     {
         _newClient = newClient;
         _binding = binding;
-        _scope = scope with { OnlyThisEnvironment = binding.OnlyThisEnvironment };
+        _scope = scope;
         _typeNames = typeNames;
         _openUrl = openUrl;
-        _azure = azure;
-        _tenantId = tenantId;
+        _portal = portal;
         _now = now ?? (() => DateTimeOffset.UtcNow);
 
         RefreshCommand = new AsyncRelayCommand(_ => LoadAsync(), _ => !IsBusy);
@@ -164,11 +161,12 @@ public sealed class PluginTelemetryViewModel : ObservableObject, IDisposable
             var to = _now();
             var from = to - Span;
             using var client = _newClient();
+            var source = new TelemetrySource(client, _binding, _scope);
 
-            var summary = await DataverseExportProfile.ReadPluginSummaryAsync(client, _binding.AppId, _scope, _names, from, to, cts.Token);
+            var summary = await DataverseExportProfile.ReadPluginSummaryAsync(source, _names, from, to, cts.Token);
             var data = new FailureData();
             var query = new FailureQuery { WorkflowIds = new HashSet<Guid>(), PluginTypeNames = _names.ToHashSet(StringComparer.OrdinalIgnoreCase) };
-            await DataverseExportProfile.Instance.ReadFailuresAsync(client, _binding.AppId, _scope, from, to, query, data, cts.Token);
+            await DataverseExportProfile.Instance.ReadFailuresAsync(source, from, to, query, data, cts.Token);
             if (cts.IsCancellationRequested) return;
 
             Summary = summary;
@@ -208,14 +206,18 @@ public sealed class PluginTelemetryViewModel : ObservableObject, IDisposable
     {
         var query = SelectedFailure?.OperationId is { Length: > 0 } operation
             ? AppInsightsLinks.OperationQuery(operation)
-            : "dependencies\n| where type =~ 'Plugin'\n" +
-              (_names is { Count: > 0 } names
-                  ? "| where " + string.Join(" or ", names.Select(n => $"name startswith {Kql.Literal(n)}")) + "\n"
-                  : string.Empty) +
-              "| order by timestamp desc";
+            : ExecutionsQuery(_names);
 
-        _openUrl(AppInsightsLinks.Logs(_azure, _tenantId, _binding.ResourceId, query, Span));
+        _openUrl(AppInsightsLinks.Logs(_portal.Azure, _portal.TenantId, _binding.ResourceId, query, Span));
     }
+
+    /// <summary>The plug-in's executions, newest first - every plug-in's where its type names are not known.</summary>
+    private static string ExecutionsQuery(IReadOnlyList<string>? names) =>
+        "dependencies\n| where type =~ 'Plugin'\n" +
+        (names is { Count: > 0 }
+            ? "| where " + string.Join(" or ", names.Select(n => $"name startswith {Kql.Literal(n)}")) + "\n"
+            : string.Empty) +
+        "| order by timestamp desc";
 
     public void Dispose()
     {

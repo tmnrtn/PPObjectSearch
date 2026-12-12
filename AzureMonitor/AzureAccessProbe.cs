@@ -26,56 +26,67 @@ public static class AzureAccessProbe
         AzureMonitorClient client, string? appId, IProgress<string>? progress = null, CancellationToken ct = default)
     {
         var results = new List<AzureProbeResult>();
-        string? queryTarget = appId;
-        string? queryTargetName = appId is null ? null : "the chosen resource";
-
-        progress?.Report("Checking Azure Resource Manager...");
-        try
-        {
-            var subscriptions = await client.ListSubscriptionsAsync(ct).ConfigureAwait(false);
-            results.Add(new(ResourceManagerCheck, true,
-                $"{subscriptions.Count:N0} subscription{(subscriptions.Count == 1 ? string.Empty : "s")} visible"));
-
-            if (subscriptions.Count > 0)
-            {
-                progress?.Report("Listing Application Insights resources...");
-                var (components, notes) = await client.ListAllComponentsAsync(progress, ct).ConfigureAwait(false);
-                var detail = $"{components.Count:N0} resource{(components.Count == 1 ? string.Empty : "s")} found";
-                if (notes.Count > 0) detail += $"; {string.Join("; ", notes)}";
-                results.Add(new("Application Insights resources", true, detail));
-
-                if (queryTarget is null && components.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.AppId)) is { } first)
-                {
-                    queryTarget = first.AppId;
-                    queryTargetName = first.Name;
-                }
-            }
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (AzureMonitorException ex)
-        {
-            results.Add(new(ResourceManagerCheck, false, ex.Message));
-        }
+        var firstWithAppId = await ResourceManagerChecksAsync(client, results, progress, ct).ConfigureAwait(false);
+        var queryTarget = appId ?? firstWithAppId?.AppId;
+        var queryTargetName = appId is null ? firstWithAppId?.Name : "the chosen resource";
 
         progress?.Report("Checking the Application Insights query API...");
         results.Add(await TokenCheckAsync(client, AppInsightsCheck, client.Azure.AppInsightsApi, ct).ConfigureAwait(false));
 
         if (results[^1].Ok && queryTarget is not null)
         {
-            try
-            {
-                var now = DateTimeOffset.UtcNow;
-                using var table = await client.QueryAsync(queryTarget, "print ok = 1", now.AddHours(-1), now, ct).ConfigureAwait(false);
-                results.Add(new("Query", true, $"ran against {queryTargetName}"));
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch (AzureMonitorException ex)
-            {
-                results.Add(new("Query", false, $"against {queryTargetName}: {ex.Message}"));
-            }
+            results.Add(await QueryCheckAsync(client, queryTarget, queryTargetName, ct).ConfigureAwait(false));
         }
 
         return results;
+    }
+
+    /// <summary>
+    /// Lists the subscriptions and the Application Insights resources in them, adding a result for
+    /// each. Returns the first resource found with an app id, for the query check to try.
+    /// </summary>
+    private static async Task<AppInsightsComponent?> ResourceManagerChecksAsync(
+        AzureMonitorClient client, List<AzureProbeResult> results, IProgress<string>? progress, CancellationToken ct)
+    {
+        progress?.Report("Checking Azure Resource Manager...");
+        try
+        {
+            var subscriptions = await client.ListSubscriptionsAsync(ct).ConfigureAwait(false);
+            results.Add(new(ResourceManagerCheck, true, $"{subscriptions.Count:N0} subscription{Plural(subscriptions.Count)} visible"));
+            if (subscriptions.Count == 0) return null;
+
+            progress?.Report("Listing Application Insights resources...");
+            var (components, notes) = await client.ListAllComponentsAsync(progress, ct).ConfigureAwait(false);
+            var detail = $"{components.Count:N0} resource{Plural(components.Count)} found";
+            if (notes.Count > 0) detail += $"; {string.Join("; ", notes)}";
+            results.Add(new("Application Insights resources", true, detail));
+
+            return components.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.AppId));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (AzureMonitorException ex)
+        {
+            results.Add(new(ResourceManagerCheck, false, ex.Message));
+            return null;
+        }
+    }
+
+    private static string Plural(int count) => count == 1 ? string.Empty : "s";
+
+    /// <summary>One cheap query against <paramref name="appId"/>, to show the account may read it.</summary>
+    private static async Task<AzureProbeResult> QueryCheckAsync(AzureMonitorClient client, string appId, string? name, CancellationToken ct)
+    {
+        try
+        {
+            var now = DateTimeOffset.UtcNow;
+            using var table = await client.QueryAsync(appId, "print ok = 1", now.AddHours(-1), now, ct).ConfigureAwait(false);
+            return new("Query", true, $"ran against {name}");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (AzureMonitorException ex)
+        {
+            return new("Query", false, $"against {name}: {ex.Message}");
+        }
     }
 
     private static async Task<AzureProbeResult> TokenCheckAsync(AzureMonitorClient client, string check, string resource, CancellationToken ct)

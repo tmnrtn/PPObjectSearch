@@ -45,7 +45,7 @@ public class PluginTelemetryTests
 
     private static PluginTelemetryViewModel Tab(FakeHttpHandler handler, IReadOnlyList<string>? names = null, List<string?>? opened = null) =>
         new(() => Client(handler), Binding, Scope, _ => Task.FromResult(names ?? (IReadOnlyList<string>)[PluginType]),
-            url => opened?.Add(url), Clouds.Public.Azure, "tenant-1", () => Now);
+            url => opened?.Add(url), new AzurePortal(Clouds.Public.Azure, "tenant-1"), () => Now);
 
     // ---------------------------------------------------------------- tabs
 

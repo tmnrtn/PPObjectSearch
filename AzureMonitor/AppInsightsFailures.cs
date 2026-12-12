@@ -10,10 +10,10 @@ namespace PPObjectSearch.AzureMonitor;
 /// </summary>
 public static class AppInsightsFailures
 {
-    public static async Task ReadAsync(AzureMonitorClient client, TelemetryBinding binding, TelemetryScope scope,
-        DateTimeOffset from, DateTimeOffset to, FailureQuery query, FailureData data,
-        IProgress<string>? progress = null, CancellationToken ct = default)
+    public static async Task ReadAsync(TelemetrySource source, DateTimeOffset from, DateTimeOffset to,
+        FailureQuery query, FailureData data, IProgress<string>? progress = null, CancellationToken ct = default)
     {
+        var binding = source.Binding;
         if (binding.KnownKind is not { } kind || TelemetryProfiles.For(kind) is not { } profile)
         {
             data.Notes.Add($"App Insights: {binding.Name} holds telemetry this version cannot read ({binding.Kind}).");
@@ -23,8 +23,7 @@ public static class AppInsightsFailures
         progress?.Report($"Reading App Insights ({binding.Name})...");
         try
         {
-            await profile.ReadFailuresAsync(client, binding.AppId, scope with { OnlyThisEnvironment = binding.OnlyThisEnvironment },
-                from, to, query, data, ct).ConfigureAwait(false);
+            await profile.ReadFailuresAsync(source, from, to, query, data, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)

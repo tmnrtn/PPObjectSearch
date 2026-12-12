@@ -5,6 +5,9 @@ using PPObjectSearch.Core;
 
 namespace PPObjectSearch.AzureMonitor;
 
+/// <summary>The Azure portal of an environment's cloud, opened in its tenant: what a link into it needs.</summary>
+public sealed record AzurePortal(AzureEndpoints Azure, string? TenantId);
+
 /// <summary>Links into the Azure portal for an App Insights resource - the resource, or a query run in its Logs.</summary>
 public static class AppInsightsLinks
 {

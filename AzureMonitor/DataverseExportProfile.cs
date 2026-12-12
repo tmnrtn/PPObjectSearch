@@ -46,6 +46,11 @@ public sealed class DataverseExportProfile : ITelemetryProfile
     private const string EntityNameKey = "EntityName";
     private const string ExceptionSourceKey = "exceptionSource";
 
+    // Columns read from more than one table's rows.
+    private const string OperationIdColumn = "operation_Id";
+    private const string CustomDimensionsColumn = "customDimensions";
+    private const string ResultCodeColumn = "resultCode";
+
     // ---------------------------------------------------------------- queries
 
     public string CheckQuery(TelemetryScope scope) =>
@@ -110,27 +115,30 @@ public sealed class DataverseExportProfile : ITelemetryProfile
     /// A plug-in type's rows, matched on the type name at the start: the export may add the
     /// message or assembly after it.
     /// </summary>
-    private static string PluginNameFilter(IReadOnlyCollection<string>? names) =>
-        names is null
-            ? string.Empty
-            : names.Count == 0
-                ? "| where false\n"
-                : "| where " + string.Join(" or ", names.Select(n => $"name startswith {Kql.Literal(n)}")) + "\n";
+    private static string PluginNameFilter(IReadOnlyCollection<string>? names) => names switch
+    {
+        null => string.Empty,
+        { Count: 0 } => "| where false\n",
+        _ => "| where " + string.Join(" or ", names.Select(n => $"name startswith {Kql.Literal(n)}")) + "\n"
+    };
 
     // ---------------------------------------------------------------- failures
 
-    public async Task ReadFailuresAsync(AzureMonitorClient client, string appId, TelemetryScope scope,
-        DateTimeOffset from, DateTimeOffset to, FailureQuery query, FailureData data, CancellationToken ct)
+    public async Task ReadFailuresAsync(TelemetrySource source, DateTimeOffset from, DateTimeOffset to,
+        FailureQuery query, FailureData data, CancellationToken ct)
     {
+        var client = source.Client;
+        var scope = source.Scope;
+
         // A solution's failures are its plug-ins'; requests and stray exceptions belong to no component.
         var scoped = query.PluginTypeNames is not null || query.PluginStepIds is not null || query.WorkflowIds is not null;
         IReadOnlyCollection<string>? names = scoped ? query.PluginTypeNames ?? new HashSet<string>() : null;
 
-        using var plugins = await client.QueryAsync(appId, FailedPluginsQuery(scope, names), from, to, ct).ConfigureAwait(false);
-        using var exceptions = await client.QueryAsync(appId, ExceptionsQuery(scope), from, to, ct).ConfigureAwait(false);
+        using var plugins = await client.QueryAsync(source.AppId, FailedPluginsQuery(scope, names), from, to, ct).ConfigureAwait(false);
+        using var exceptions = await client.QueryAsync(source.AppId, ExceptionsQuery(scope), from, to, ct).ConfigureAwait(false);
         using var requests = scoped
             ? TelemetryTable.Empty
-            : await client.QueryAsync(appId, FailedRequestsQuery(scope), from, to, ct).ConfigureAwait(false);
+            : await client.QueryAsync(source.AppId, FailedRequestsQuery(scope), from, to, ct).ConfigureAwait(false);
 
         foreach (var (table, what) in new[] { (plugins, "failed plug-ins"), (exceptions, "exceptions"), (requests, "failed requests") })
         {
@@ -150,107 +158,150 @@ public sealed class DataverseExportProfile : ITelemetryProfile
     internal static IReadOnlyList<FailureEvent> ToFailures(TelemetryTable plugins, TelemetryTable exceptions, TelemetryTable requests, bool includeUnmatched)
     {
         var events = new List<FailureEvent>();
-        var claimed = new HashSet<TelemetryRow>();
-
-        var byParent = exceptions.Rows
-            .Where(r => !string.IsNullOrEmpty(r.String("operation_ParentId")))
-            .GroupBy(r => r.String("operation_ParentId")!, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        var byOperation = exceptions.Rows
-            .Where(r => !string.IsNullOrEmpty(r.String("operation_Id")))
-            .ToLookup(r => r.String("operation_Id")!, StringComparer.OrdinalIgnoreCase);
-
-        TelemetryRow? Claim(string? id, string? operation)
-        {
-            var row = id is not null && byParent.TryGetValue(id, out var own) && !claimed.Contains(own)
-                ? own
-                : operation is null ? null : byOperation[operation].FirstOrDefault(r => !claimed.Contains(r));
-            if (row is not null) claimed.Add(row);
-            return row;
-        }
-
+        var claims = new ExceptionClaims(exceptions);
         var failedOperations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var plugin in plugins.Rows)
         {
-            var operation = plugin.String("operation_Id");
-            var exception = Claim(plugin.String("id"), operation);
-            var dimensions = plugin.Properties("customDimensions");
-            var typeName = PluginTypeName(dimensions.GetValueOrDefault(PluginTypeKey) is { Length: > 0 } type ? type : plugin.String("name"));
+            var operation = plugin.String(OperationIdColumn);
+            var exception = claims.Claim(plugin.String("id"), operation);
             if (operation is not null) failedOperations.Add(operation);
 
-            events.Add(new FailureEvent
-            {
-                Source = FailureSource.AppInsights,
-                IsPlugin = true,
-                ComponentKey = typeName,
-                ComponentName = typeName,
-                When = plugin.Date("timestamp") ?? DateTimeOffset.MinValue,
-                ErrorCode = exception?.String("type") ?? plugin.String("resultCode"),
-                ErrorMessage = Message(exception),
-                Context = PluginContext(dimensions) ?? PluginContext(exception?.Properties("customDimensions")),
-                OperationId = operation,
-                RunName = plugin.String("id"),
-                Details = exception is null ? null : Describe(exception)
-            });
+            events.Add(PluginFailure(plugin, exception));
         }
 
         foreach (var request in requests.Rows)
         {
-            var operation = request.String("operation_Id");
+            var operation = request.String(OperationIdColumn);
 
             // The plug-in that failed it is already listed, with its exception.
             if (operation is not null && failedOperations.Contains(operation)) continue;
 
-            var exception = Claim(null, operation);
-
-            // The name is only ever "Web API Request" or "Organization Service Request"; the operation says what was asked.
-            var name = request.String("operation_Name") is { Length: > 0 } op ? op : request.String("name") ?? "Request";
-
-            events.Add(new FailureEvent
-            {
-                Source = FailureSource.AppInsights,
-                ComponentKey = "request:" + name,
-                ComponentName = name,
-                When = request.Date("timestamp") ?? DateTimeOffset.MinValue,
-                ErrorCode = request.String("resultCode"),
-                ErrorMessage = Message(exception) ?? $"{name} returned {request.String("resultCode")}",
-                Context = "Request " + request.String("resultCode"),
-                Regarding = request.String("url"),
-                OperationId = operation,
-                RunName = request.String("id"),
-                Details = exception is null ? null : Describe(exception)
-            });
+            events.Add(RequestFailure(request, claims.Claim(null, operation)));
         }
 
-        if (includeUnmatched)
-        {
-            foreach (var exception in exceptions.Rows.Where(r => !claimed.Contains(r)))
-            {
-                var dimensions = exception.Properties("customDimensions");
-                var name = exception.String("operation_Name") is { Length: > 0 } op ? op
-                    : dimensions.GetValueOrDefault(ExceptionSourceKey) is { Length: > 0 } source ? source
-                    : exception.String("type") ?? "Exception";
-
-                events.Add(new FailureEvent
-                {
-                    Source = FailureSource.AppInsights,
-                    ComponentKey = "exception:" + name,
-                    ComponentName = name,
-                    When = exception.Date("timestamp") ?? DateTimeOffset.MinValue,
-                    ErrorCode = exception.String("type"),
-                    ErrorMessage = Message(exception),
-                    Context = dimensions.GetValueOrDefault(EntityNameKey) is { Length: > 0 } entity and not "none"
-                        ? $"Exception on {entity}"
-                        : "Exception",
-                    OperationId = exception.String("operation_Id"),
-                    RunName = exception.String("problemId"),
-                    Details = Describe(exception)
-                });
-            }
-        }
+        if (includeUnmatched) events.AddRange(claims.Unclaimed.Select(ExceptionFailure));
 
         return events;
+    }
+
+    /// <summary>
+    /// The exceptions of a read, each handed out once: to the row it was thrown under, or else to
+    /// the first row of its operation that asks.
+    /// </summary>
+    private sealed class ExceptionClaims
+    {
+        private readonly HashSet<TelemetryRow> _claimed = new();
+        private readonly TelemetryTable _exceptions;
+        private readonly Dictionary<string, TelemetryRow> _byParent;
+        private readonly ILookup<string, TelemetryRow> _byOperation;
+
+        public ExceptionClaims(TelemetryTable exceptions)
+        {
+            _exceptions = exceptions;
+            _byParent = exceptions.Rows
+                .Where(r => !string.IsNullOrEmpty(r.String("operation_ParentId")))
+                .GroupBy(r => r.String("operation_ParentId")!, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+            _byOperation = exceptions.Rows
+                .Where(r => !string.IsNullOrEmpty(r.String(OperationIdColumn)))
+                .ToLookup(r => r.String(OperationIdColumn)!, StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>The exceptions nothing has claimed.</summary>
+        public IEnumerable<TelemetryRow> Unclaimed => _exceptions.Rows.Where(r => !_claimed.Contains(r));
+
+        /// <summary>The exception thrown under row <paramref name="id"/>, or else one in its operation, if not already claimed.</summary>
+        public TelemetryRow? Claim(string? id, string? operation)
+        {
+            TelemetryRow? row = null;
+            if (id is not null && _byParent.TryGetValue(id, out var own) && !_claimed.Contains(own))
+            {
+                row = own;
+            }
+            else if (operation is not null)
+            {
+                row = _byOperation[operation].FirstOrDefault(r => !_claimed.Contains(r));
+            }
+
+            if (row is not null) _claimed.Add(row);
+            return row;
+        }
+    }
+
+    /// <summary>A failed plug-in execution, with the exception it threw where there is one.</summary>
+    private static FailureEvent PluginFailure(TelemetryRow plugin, TelemetryRow? exception)
+    {
+        var dimensions = plugin.Properties(CustomDimensionsColumn);
+        var typeName = PluginTypeName(dimensions.GetValueOrDefault(PluginTypeKey) is { Length: > 0 } type ? type : plugin.String("name"));
+
+        return new FailureEvent
+        {
+            Source = FailureSource.AppInsights,
+            IsPlugin = true,
+            ComponentKey = typeName,
+            ComponentName = typeName,
+            When = plugin.Date("timestamp") ?? DateTimeOffset.MinValue,
+            ErrorCode = exception?.String("type") ?? plugin.String(ResultCodeColumn),
+            ErrorMessage = Message(exception),
+            Context = PluginContext(dimensions) ?? PluginContext(exception?.Properties(CustomDimensionsColumn)),
+            OperationId = plugin.String(OperationIdColumn),
+            RunName = plugin.String("id"),
+            Details = exception is null ? null : Describe(exception)
+        };
+    }
+
+    /// <summary>A failed request, with the exception in its operation where there is one.</summary>
+    private static FailureEvent RequestFailure(TelemetryRow request, TelemetryRow? exception)
+    {
+        // The name is only ever "Web API Request" or "Organization Service Request"; the operation says what was asked.
+        var name = request.String("operation_Name") is { Length: > 0 } op ? op : request.String("name") ?? "Request";
+
+        return new FailureEvent
+        {
+            Source = FailureSource.AppInsights,
+            ComponentKey = "request:" + name,
+            ComponentName = name,
+            When = request.Date("timestamp") ?? DateTimeOffset.MinValue,
+            ErrorCode = request.String(ResultCodeColumn),
+            ErrorMessage = Message(exception) ?? $"{name} returned {request.String(ResultCodeColumn)}",
+            Context = "Request " + request.String(ResultCodeColumn),
+            Regarding = request.String("url"),
+            OperationId = request.String(OperationIdColumn),
+            RunName = request.String("id"),
+            Details = exception is null ? null : Describe(exception)
+        };
+    }
+
+    /// <summary>An exception no plug-in or request claimed.</summary>
+    private static FailureEvent ExceptionFailure(TelemetryRow exception)
+    {
+        var dimensions = exception.Properties(CustomDimensionsColumn);
+        var name = ExceptionName(exception, dimensions);
+
+        return new FailureEvent
+        {
+            Source = FailureSource.AppInsights,
+            ComponentKey = "exception:" + name,
+            ComponentName = name,
+            When = exception.Date("timestamp") ?? DateTimeOffset.MinValue,
+            ErrorCode = exception.String("type"),
+            ErrorMessage = Message(exception),
+            Context = dimensions.GetValueOrDefault(EntityNameKey) is { Length: > 0 } entity and not "none"
+                ? $"Exception on {entity}"
+                : "Exception",
+            OperationId = exception.String(OperationIdColumn),
+            RunName = exception.String("problemId"),
+            Details = Describe(exception)
+        };
+    }
+
+    /// <summary>What an exception is listed under: its operation, else what threw it, else its type.</summary>
+    private static string ExceptionName(TelemetryRow exception, IReadOnlyDictionary<string, string> dimensions)
+    {
+        if (exception.String("operation_Name") is { Length: > 0 } operation) return operation;
+        if (dimensions.GetValueOrDefault(ExceptionSourceKey) is { Length: > 0 } source) return source;
+        return exception.String("type") ?? "Exception";
     }
 
     /// <summary>
@@ -303,9 +354,9 @@ public sealed class DataverseExportProfile : ITelemetryProfile
         text.AppendLine(exception.String("type") ?? "Exception");
         if (Message(exception) is { } message) text.AppendLine(message);
         if (exception.String("problemId") is { } problem) text.AppendLine().Append("Problem id: ").AppendLine(problem);
-        if (exception.String("operation_Id") is { } operation) text.Append("Operation id: ").AppendLine(operation);
+        if (exception.String(OperationIdColumn) is { } operation) text.Append("Operation id: ").AppendLine(operation);
 
-        var dimensions = exception.Properties("customDimensions");
+        var dimensions = exception.Properties(CustomDimensionsColumn);
         if (dimensions.Count > 0)
         {
             text.AppendLine();
@@ -321,10 +372,11 @@ public sealed class DataverseExportProfile : ITelemetryProfile
     // ---------------------------------------------------------------- one plug-in
 
     /// <summary>Executions, failures and timings of the named plug-in types over the period.</summary>
-    public static async Task<PluginTelemetrySummary> ReadPluginSummaryAsync(AzureMonitorClient client, string appId, TelemetryScope scope,
+    public static async Task<PluginTelemetrySummary> ReadPluginSummaryAsync(TelemetrySource source,
         IReadOnlyCollection<string> pluginTypeNames, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)
     {
-        using var table = await client.QueryAsync(appId, PluginSummaryQuery(scope, pluginTypeNames), from, to, ct).ConfigureAwait(false);
+        using var table = await source.Client.QueryAsync(source.AppId, PluginSummaryQuery(source.Scope, pluginTypeNames), from, to, ct)
+            .ConfigureAwait(false);
         if (table.Rows is not [var row, ..]) return PluginTelemetrySummary.None;
 
         return new PluginTelemetrySummary(
