@@ -35,13 +35,14 @@ public sealed class AppInsightsPickerViewModel : ObservableObject, IDisposable
     private readonly Func<DateTimeOffset> _now;
     private CancellationTokenSource? _checkCts;
     private CancellationTokenSource? _loadCts;
+    private CancellationTokenSource? _accessCts;
 
     /// <param name="checkAccess">Tries each Azure API the feature uses, as the tab's account; null offers no check.</param>
     /// <param name="describeAccess">The check's results as text, to copy into a problem report.</param>
     public AppInsightsPickerViewModel(AzureMonitorClient client, TelemetryScope scope, TelemetryBinding? current,
         Func<DateTimeOffset>? now = null,
         Func<IReadOnlyList<AzureMonitor.AzureProbeResult>, string>? describeAccess = null,
-        Func<Task<IReadOnlyList<AzureMonitor.AzureProbeResult>?>>? checkAccess = null)
+        Func<CancellationToken, Task<IReadOnlyList<AzureMonitor.AzureProbeResult>?>>? checkAccess = null)
     {
         _checkAccess = checkAccess;
         _describeAccess = describeAccess;
@@ -59,7 +60,7 @@ public sealed class AppInsightsPickerViewModel : ObservableObject, IDisposable
 
     // ---------------------------------------------------------------- Azure access
 
-    private readonly Func<Task<IReadOnlyList<AzureMonitor.AzureProbeResult>?>>? _checkAccess;
+    private readonly Func<CancellationToken, Task<IReadOnlyList<AzureMonitor.AzureProbeResult>?>>? _checkAccess;
     private readonly Func<IReadOnlyList<AzureMonitor.AzureProbeResult>, string>? _describeAccess;
 
     public bool CanCheckAccess => _checkAccess is not null;
@@ -114,9 +115,12 @@ public sealed class AppInsightsPickerViewModel : ObservableObject, IDisposable
         AccessResults.Clear();
         AccessSummary = "Checking Azure access…";
         AccessFailed = false;
+        _accessCts?.Cancel();
+        _accessCts?.Dispose();
+        _accessCts = new CancellationTokenSource();
         try
         {
-            var results = await _checkAccess();
+            var results = await _checkAccess(_accessCts.Token);
             foreach (var result in results ?? []) AccessResults.Add(result);
 
             var failed = AccessResults.Count(r => !r.Ok);
@@ -334,7 +338,9 @@ public sealed class AppInsightsPickerViewModel : ObservableObject, IDisposable
     {
         _loadCts?.Cancel();
         _checkCts?.Cancel();
+        _accessCts?.Cancel();
         _loadCts?.Dispose();
         _checkCts?.Dispose();
+        _accessCts?.Dispose();
     }
 }

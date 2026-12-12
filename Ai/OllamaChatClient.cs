@@ -52,7 +52,7 @@ public sealed class OllamaChatClient : IAiChatClient
         {
             return await SendAsync(request, tools, onText, cancellationToken);
         }
-        catch (ToolsNotSupported) when (tools.Count > 0)
+        catch (ToolsNotSupportedException) when (tools.Count > 0)
         {
             _toolsRefused = true;
             return await SendAsync(request, [], onText, cancellationToken);
@@ -102,7 +102,7 @@ public sealed class OllamaChatClient : IAiChatClient
             if (!response.IsSuccessStatusCode)
             {
                 var error = ErrorMessage(await response.Content.ReadAsStringAsync(cancellationToken));
-                if (error?.Contains("does not support tools", StringComparison.OrdinalIgnoreCase) == true) throw new ToolsNotSupported();
+                if (error?.Contains("does not support tools", StringComparison.OrdinalIgnoreCase) == true) throw new ToolsNotSupportedException();
                 throw new AiException((int)response.StatusCode == 404 && error?.Contains("not found", StringComparison.OrdinalIgnoreCase) == true
                     ? $"Ollama doesn't have the model {_model}. Pull it with: ollama pull {_model}"
                     : $"Ollama returned an error ({(int)response.StatusCode}){(error is null ? "." : $": {error}")}");
@@ -252,5 +252,5 @@ public sealed class OllamaChatClient : IAiChatClient
         }
     }
 
-    private sealed class ToolsNotSupported : Exception;
+    private sealed class ToolsNotSupportedException : Exception;
 }

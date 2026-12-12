@@ -210,7 +210,7 @@ public static partial class FailureOverview
     /// </summary>
     public static int Counted(FailureData data)
     {
-        var tracesShown = data.Events.Any(e => e.Source == FailureSource.Plugin);
+        var tracesShown = data.Events.Exists(e => e.Source == FailureSource.Plugin);
         return data.Events.Count(e => !(tracesShown && e.AlsoInTraceLog));
     }
 

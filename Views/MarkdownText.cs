@@ -2,7 +2,6 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using System.Windows.Media;
 
 namespace PPObjectSearch.Views;
 
@@ -39,103 +38,129 @@ public static partial class MarkdownText
         document.SetBinding(FlowDocument.FontSizeProperty, new System.Windows.Data.Binding(nameof(Control.FontSize)) { Source = owner });
         document.SetBinding(FlowDocument.ForegroundProperty, new System.Windows.Data.Binding(nameof(Control.Foreground)) { Source = owner });
 
-        var lines = markdown.Replace("\r\n", "\n").Split('\n');
-        Paragraph? paragraph = null;
-        List? list = null;
-
-        for (var i = 0; i < lines.Length; i++)
-        {
-            var line = lines[i];
-
-            if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
-            {
-                paragraph = null;
-                list = null;
-                var code = new List<string>();
-                for (i++; i < lines.Length && !lines[i].TrimStart().StartsWith("```", StringComparison.Ordinal); i++) code.Add(lines[i]);
-                document.Blocks.Add(Monospace(string.Join("\n", code), owner));
-                continue;
-            }
-
-            if (line.TrimStart().StartsWith('|'))
-            {
-                paragraph = null;
-                list = null;
-                var table = new List<string>();
-                for (; i < lines.Length && lines[i].TrimStart().StartsWith('|'); i++)
-                {
-                    if (!TableRule().IsMatch(lines[i].Replace("|", " |"))) table.Add(lines[i].Trim());
-                }
-                i--;
-                document.Blocks.Add(Monospace(string.Join("\n", table), owner));
-                continue;
-            }
-
-            if (string.IsNullOrWhiteSpace(line))
-            {
-                paragraph = null;
-                list = null;
-                continue;
-            }
-
-            if (line.StartsWith('#'))
-            {
-                paragraph = null;
-                list = null;
-                var heading = new Paragraph { Margin = new Thickness(0, 6, 0, 2), FontWeight = FontWeights.SemiBold };
-                AddInlines(heading.Inlines, line.TrimStart('#').Trim(), owner);
-                document.Blocks.Add(heading);
-                continue;
-            }
-
-            if (ListItem().Match(line) is { Success: true } item)
-            {
-                paragraph = null;
-                var numbered = item.Groups[1].Success;
-                if (list is null || (list.MarkerStyle == TextMarkerStyle.Decimal) != numbered)
-                {
-                    list = new List
-                    {
-                        MarkerStyle = numbered ? TextMarkerStyle.Decimal : TextMarkerStyle.Disc,
-                        Margin = new Thickness(0, 0, 0, 6),
-                        Padding = new Thickness(18, 0, 0, 0)
-                    };
-                    if (numbered && int.TryParse(item.Groups[1].Value, out var start)) list.StartIndex = start;
-                    document.Blocks.Add(list);
-                }
-
-                var content = new Paragraph { Margin = new Thickness(0, 0, 0, 2) };
-                AddInlines(content.Inlines, item.Groups[2].Value, owner);
-                list.ListItems.Add(new System.Windows.Documents.ListItem(content));
-                continue;
-            }
-
-            // A continuation of a list item's text, indented under it.
-            if (list is not null && line.StartsWith("  ", StringComparison.Ordinal) && list.ListItems.LastListItem?.Blocks.LastBlock is Paragraph last)
-            {
-                last.Inlines.Add(new LineBreak());
-                AddInlines(last.Inlines, line.Trim(), owner);
-                continue;
-            }
-
-            list = null;
-            if (paragraph is null)
-            {
-                paragraph = new Paragraph { Margin = new Thickness(0, 0, 0, 6) };
-                document.Blocks.Add(paragraph);
-            }
-            else
-            {
-                paragraph.Inlines.Add(new LineBreak());
-            }
-
-            AddInlines(paragraph.Inlines, line, owner);
-        }
-
+        new Renderer(document, markdown.Replace("\r\n", "\n").Split('\n')).Run();
         return document;
     }
 
-    private static Paragraph Monospace(string text, FrameworkElement owner)
+    /// <summary>Walks the lines once, keeping the paragraph or list that the next line may continue.</summary>
+    private sealed class Renderer(FlowDocument document, string[] lines)
+    {
+        private Paragraph? _paragraph;
+        private List? _list;
+        private int _at;
+
+        public void Run()
+        {
+            while (_at < lines.Length)
+            {
+                var line = lines[_at];
+                if (line.TrimStart().StartsWith("```", StringComparison.Ordinal)) Fence();
+                else if (line.TrimStart().StartsWith('|')) Table();
+                else
+                {
+                    Line(line);
+                    _at++;
+                }
+            }
+        }
+
+        /// <summary>A fenced code block, up to and including its closing fence.</summary>
+        private void Fence()
+        {
+            EndBlock();
+            var code = new List<string>();
+            _at++;
+            while (_at < lines.Length && !lines[_at].TrimStart().StartsWith("```", StringComparison.Ordinal)) code.Add(lines[_at++]);
+            _at++;
+            document.Blocks.Add(Monospace(string.Join("\n", code)));
+        }
+
+        /// <summary>A table's lines, its rule left out, as monospace text.</summary>
+        private void Table()
+        {
+            EndBlock();
+            var table = new List<string>();
+            for (; _at < lines.Length && lines[_at].TrimStart().StartsWith('|'); _at++)
+            {
+                if (!TableRule().IsMatch(lines[_at].Replace("|", " |"))) table.Add(lines[_at].Trim());
+            }
+            document.Blocks.Add(Monospace(string.Join("\n", table)));
+        }
+
+        private void Line(string line)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                EndBlock();
+            }
+            else if (line.StartsWith('#'))
+            {
+                EndBlock();
+                var heading = new Paragraph { Margin = new Thickness(0, 6, 0, 2), FontWeight = FontWeights.SemiBold };
+                AddInlines(heading.Inlines, line.TrimStart('#').Trim());
+                document.Blocks.Add(heading);
+            }
+            else if (ListItem().Match(line) is { Success: true } item)
+            {
+                AddListItem(item);
+            }
+            // A continuation of a list item's text, indented under it.
+            else if (_list is not null && line.StartsWith("  ", StringComparison.Ordinal) && _list.ListItems.LastListItem?.Blocks.LastBlock is Paragraph last)
+            {
+                last.Inlines.Add(new LineBreak());
+                AddInlines(last.Inlines, line.Trim());
+            }
+            else
+            {
+                AddToParagraph(line);
+            }
+        }
+
+        private void AddListItem(Match item)
+        {
+            _paragraph = null;
+            var numbered = item.Groups[1].Success;
+            if (_list is null || (_list.MarkerStyle == TextMarkerStyle.Decimal) != numbered)
+            {
+                _list = new List
+                {
+                    MarkerStyle = numbered ? TextMarkerStyle.Decimal : TextMarkerStyle.Disc,
+                    Margin = new Thickness(0, 0, 0, 6),
+                    Padding = new Thickness(18, 0, 0, 0)
+                };
+                if (numbered && int.TryParse(item.Groups[1].Value, out var start)) _list.StartIndex = start;
+                document.Blocks.Add(_list);
+            }
+
+            var content = new Paragraph { Margin = new Thickness(0, 0, 0, 2) };
+            AddInlines(content.Inlines, item.Groups[2].Value);
+            _list.ListItems.Add(new System.Windows.Documents.ListItem(content));
+        }
+
+        private void AddToParagraph(string line)
+        {
+            _list = null;
+            if (_paragraph is null)
+            {
+                _paragraph = new Paragraph { Margin = new Thickness(0, 0, 0, 6) };
+                document.Blocks.Add(_paragraph);
+            }
+            else
+            {
+                _paragraph.Inlines.Add(new LineBreak());
+            }
+
+            AddInlines(_paragraph.Inlines, line);
+        }
+
+        private void EndBlock()
+        {
+            _paragraph = null;
+            _list = null;
+        }
+    }
+
+    private static Paragraph Monospace(string text)
     {
         var block = new Paragraph(new Run(text))
         {
@@ -149,7 +174,7 @@ public static partial class MarkdownText
         return block;
     }
 
-    private static void AddInlines(InlineCollection inlines, string text, FrameworkElement owner)
+    private static void AddInlines(InlineCollection inlines, string text)
     {
         var at = 0;
         foreach (Match match in Inline().Matches(text))

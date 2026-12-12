@@ -325,7 +325,7 @@ public sealed class DataverseExportProfile : ITelemetryProfile
         IReadOnlyCollection<string> pluginTypeNames, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)
     {
         using var table = await client.QueryAsync(appId, PluginSummaryQuery(scope, pluginTypeNames), from, to, ct).ConfigureAwait(false);
-        if (table.Rows.FirstOrDefault() is not { } row) return PluginTelemetrySummary.None;
+        if (table.Rows is not [var row, ..]) return PluginTelemetrySummary.None;
 
         return new PluginTelemetrySummary(
             (long)(row.Number("Executions") ?? 0),

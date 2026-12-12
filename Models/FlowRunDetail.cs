@@ -97,9 +97,9 @@ public static class FlowStepError
                     if (value.ValueKind == JsonValueKind.Object && Message(value, depth + 1) is { } inner) return inner;
                 }
 
-                foreach (var property in element.EnumerateObject())
+                foreach (var value in element.EnumerateObject().Select(property => property.Value))
                 {
-                    if (property.Value.ValueKind == JsonValueKind.Object && Message(property.Value, depth + 1) is { } nested)
+                    if (value.ValueKind == JsonValueKind.Object && Message(value, depth + 1) is { } nested)
                         return nested;
                 }
 

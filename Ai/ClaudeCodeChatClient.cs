@@ -105,7 +105,7 @@ public sealed class ClaudeCodeChatClient : IAiChatClient
 
             using var stop = cancellationToken.Register(() =>
             {
-                try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { /* It has already exited. */ }
             });
 
             // Claude Code keeps no session between questions, so each one carries the conversation.
@@ -129,7 +129,7 @@ public sealed class ClaudeCodeChatClient : IAiChatClient
         }
         finally
         {
-            try { File.Delete(systemFile); } catch (IOException) { }
+            try { File.Delete(systemFile); } catch (IOException) { /* A temp file left behind does no harm. */ }
         }
     }
 

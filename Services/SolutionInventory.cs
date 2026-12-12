@@ -132,10 +132,10 @@ internal sealed class SolutionInventory
         var definitions = await _client.GetFlowDefinitionsAsync(flows.Select(f => f.Id), ct).ConfigureAwait(false);
 
         _flows = new Dictionary<Guid, FlowDesign?>();
-        foreach (var flow in flows)
+        foreach (var id in flows.Select(flow => flow.Id))
         {
             FlowDesign? design = null;
-            if (definitions.TryGetValue(flow.Id, out var definition))
+            if (definitions.TryGetValue(id, out var definition))
             {
                 try
                 {
@@ -147,13 +147,13 @@ internal sealed class SolutionInventory
                 }
             }
 
-            _flows[flow.Id] = design;
+            _flows[id] = design;
         }
 
         return _flows;
     }
 
-    private static IReadOnlyList<string> ConnectorsOf(FlowDesign? design) =>
+    private static List<string> ConnectorsOf(FlowDesign? design) =>
         design is null
             ? []
             : SolutionDocumenter.Nodes(design).Select(n => n.Connector).OfType<string>().Where(c => c.Length > 0)

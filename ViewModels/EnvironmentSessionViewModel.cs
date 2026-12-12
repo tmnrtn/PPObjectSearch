@@ -2071,7 +2071,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         var prompt = new AuditRowPromptViewModel(_settings.LastAuditTable);
         var window = new Views.AuditRowPromptWindow { DataContext = prompt, Owner = Application.Current?.MainWindow };
 
-        var closed = new CancellationTokenSource();
+        using var closed = new CancellationTokenSource();
         window.Closed += (_, _) => closed.Cancel();
         _ = prompt.LoadTablesAsync(_client, closed.Token);
 

@@ -1294,6 +1294,7 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
     private async Task LoadFailedStepsAsync(ProcessRun? run)
     {
         _failedStepsCts?.Cancel();
+        _failedStepsCts?.Dispose();
         _failedStepsCts = null;
         FailedSteps = [];
         FailedStepsStatus = string.Empty;
@@ -1313,29 +1314,31 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
             return;
         }
 
-        var cts = _failedStepsCts = new CancellationTokenSource();
+        // The token is taken now: a newer selection disposes the source.
+        _failedStepsCts = new CancellationTokenSource();
+        var token = _failedStepsCts.Token;
         FailedStepsStatus = "Reading which step failed from Power Automate…";
 
         try
         {
-            await Task.Delay(FailedStepsDelay, cts.Token);
+            await Task.Delay(FailedStepsDelay, token);
 
             _powerAutomate ??= _client.CreatePowerAutomateClient();
             var flowId = run.FlowId ?? Item.WorkflowIdUnique?.ToString() ?? Item.ObjectId.ToString();
-            var detail = await _powerAutomate.GetRunAsync(_environmentId, flowId, run.Name, cts.Token);
+            var detail = await _powerAutomate.GetRunAsync(_environmentId, flowId, run.Name, token);
             _failedRunDetails[run.Name] = detail;
 
-            var steps = await PowerAutomate.FailedStepReader.ExplainAsync(_powerAutomate, detail.FailedSteps, cts.Token);
+            var steps = await PowerAutomate.FailedStepReader.ExplainAsync(_powerAutomate, detail.FailedSteps, token);
             _failedRunSteps[run.Name] = steps;
-            if (!cts.IsCancellationRequested) ShowFailedSteps(steps);
+            if (!token.IsCancellationRequested) ShowFailedSteps(steps);
         }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             // Another run was selected.
         }
         catch (Exception ex)
         {
-            if (!cts.IsCancellationRequested) FailedStepsStatus = "Could not read which step failed - " + ex.Message;
+            if (!token.IsCancellationRequested) FailedStepsStatus = "Could not read which step failed - " + ex.Message;
         }
     }
 
@@ -1713,6 +1716,8 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
         // A row count can be many requests; nobody is left to read the answer.
         _countCts?.Cancel();
         _failedStepsCts?.Cancel();
+        _failedStepsCts?.Dispose();
+        _failedStepsCts = null;
         FlowDiagram?.Detach();
     }
 

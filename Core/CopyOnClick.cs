@@ -148,7 +148,7 @@ public static class CopyOnClick
     {
         public CopyGlyph(UIElement element) : base(element) => IsHitTestVisible = false;
 
-        protected override void OnRender(System.Windows.Media.DrawingContext drawing)
+        protected override void OnRender(System.Windows.Media.DrawingContext drawingContext)
         {
             var element = (FrameworkElement)AdornedElement;
             var font = Application.Current?.TryFindResource("IconFont") as System.Windows.Media.FontFamily
@@ -164,7 +164,7 @@ public static class CopyOnClick
             var glyph = new System.Windows.Media.FormattedText("\uE8C8", System.Globalization.CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight, new System.Windows.Media.Typeface(font.Source), 10, brush,
                 System.Windows.Media.VisualTreeHelper.GetDpi(element).PixelsPerDip);
-            drawing.DrawText(glyph, new Point(width + 5, (element.ActualHeight - glyph.Height) / 2));
+            drawingContext.DrawText(glyph, new Point(width + 5, (element.ActualHeight - glyph.Height) / 2));
         }
 
         private static double Measure(TextBlock text) => new System.Windows.Media.FormattedText(

@@ -223,13 +223,10 @@ public static class ErdBuilder
         var names = tables.Select(t => t.LogicalName).Where(n => !People.Contains(n)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var suggested = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var table in tables.Where(t => !t.IsIntersect && names.Contains(t.LogicalName)))
-        {
-            if (options.IsOwn(table.LogicalName, table.IsCustom) || table.Columns.Any(c => options.IsOwn(c.LogicalName, c.IsCustom)))
-            {
-                suggested.Add(table.LogicalName);
-            }
-        }
+        suggested.UnionWith(tables
+            .Where(t => !t.IsIntersect && names.Contains(t.LogicalName))
+            .Where(t => options.IsOwn(t.LogicalName, t.IsCustom) || t.Columns.Any(c => options.IsOwn(c.LogicalName, c.IsCustom)))
+            .Select(t => t.LogicalName));
 
         foreach (var table in tables.Where(t => suggested.Contains(t.LogicalName)).ToList())
         {
@@ -266,7 +263,7 @@ public static class ErdBuilder
         string.Equals(title, logicalName, StringComparison.OrdinalIgnoreCase) ? null : logicalName;
 
     /// <summary>The primary key, then the primary name, then the rest by logical name.</summary>
-    private static IReadOnlyList<ErdRow> Rows(ErdTable table, ErdColumnDetail detail,
+    private static List<ErdRow> Rows(ErdTable table, ErdColumnDetail detail,
         Dictionary<(string Table, string Column), List<string>> drawn, HashSet<(string Table, string Column)> lines)
     {
         if (detail == ErdColumnDetail.None) return [];

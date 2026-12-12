@@ -174,6 +174,11 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         choice.Solution.FriendlyName.Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
         choice.Solution.UniqueName.Contains(filter, StringComparison.OrdinalIgnoreCase);
 
+    private static bool Matches(ErdTableChoice choice, string filter) =>
+        filter.Length == 0 ||
+        choice.Table.Label.Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
+        choice.Table.LogicalName.Contains(filter, StringComparison.OrdinalIgnoreCase);
+
     private bool _includePatches;
     /// <summary>Draws the tables of each ticked solution's patches with it.</summary>
     public bool IncludePatches
@@ -233,11 +238,6 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         }
     }
 
-    private static bool Matches(ErdTableChoice choice, string filter) =>
-        filter.Length == 0 ||
-        choice.Table.Label.Contains(filter, StringComparison.CurrentCultureIgnoreCase) ||
-        choice.Table.LogicalName.Contains(filter, StringComparison.OrdinalIgnoreCase);
-
     public bool HasTables => Tables.Count > 0;
 
     public string TablesLabel => Tables.Count == 0
@@ -264,7 +264,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
     /// The default solution's publisher counts only when it is drawn alone: beside real
     /// solutions, its prefix names whatever makers built outside them.
     /// </summary>
-    private IReadOnlyList<string> Prefixes()
+    private List<string> Prefixes()
     {
         var solutions = _drawn.All(s => s.IsDefaultSolution) ? _drawn : _drawn.Where(s => !s.IsDefaultSolution);
         return solutions.Select(s => s.PublisherPrefix).OfType<string>().Where(p => p.Length > 0)
@@ -297,7 +297,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         if (e.PropertyName != nameof(ErdTableChoice.IsChosen)) return;
 
         OnPropertyChanged(nameof(TablesLabel));
-        Relayout();
+        _ = RelayoutSoonAsync();
     }
 
     // ---------------------------------------------------------------- options
@@ -314,7 +314,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         get => _layout;
         set
         {
-            if (SetProperty(ref _layout, value)) Relayout();
+            if (SetProperty(ref _layout, value)) _ = RelayoutSoonAsync();
         }
     }
 
@@ -325,7 +325,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         get => _showStandalone;
         set
         {
-            if (SetProperty(ref _showStandalone, value)) Relayout();
+            if (SetProperty(ref _showStandalone, value)) _ = RelayoutSoonAsync();
         }
     }
 
@@ -336,7 +336,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         get => _showReferenceTables;
         set
         {
-            if (SetProperty(ref _showReferenceTables, value)) Relayout();
+            if (SetProperty(ref _showReferenceTables, value)) _ = RelayoutSoonAsync();
         }
     }
 
@@ -355,7 +355,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         get => _columns;
         set
         {
-            if (SetProperty(ref _columns, value)) Relayout();
+            if (SetProperty(ref _columns, value)) _ = RelayoutSoonAsync();
         }
     }
 
@@ -366,7 +366,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         get => _showOutsideTables;
         set
         {
-            if (SetProperty(ref _showOutsideTables, value)) Relayout();
+            if (SetProperty(ref _showOutsideTables, value)) _ = RelayoutSoonAsync();
         }
     }
 
@@ -377,7 +377,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         get => _showSystemRelationships;
         set
         {
-            if (SetProperty(ref _showSystemRelationships, value)) Relayout();
+            if (SetProperty(ref _showSystemRelationships, value)) _ = RelayoutSoonAsync();
         }
     }
 
@@ -388,7 +388,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         get => _showPeople;
         set
         {
-            if (SetProperty(ref _showPeople, value)) Relayout();
+            if (SetProperty(ref _showPeople, value)) _ = RelayoutSoonAsync();
         }
     }
 
@@ -627,10 +627,10 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
     // ---------------------------------------------------------------- layout
 
     /// <summary>Lays the diagram out again once ticking and choosing has settled for a moment.</summary>
-    private async void Relayout()
+    private async Task RelayoutSoonAsync()
     {
         var version = ++_layoutVersion;
-        await Task.Delay(150);
+        await Task.Delay(150, CancellationToken.None);
         // Nothing read yet: the options wait for the first Draw.
         if (version != _layoutVersion || IsBusy || Tables.Count == 0) return;
 
@@ -661,7 +661,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         var measure = Measure;
 
         var style = Layout;
-        var placed = await Task.Run(() => ErdLayout.Arrange(diagram, measure, title, caption, cts.Token, style), cts.Token);
+        var placed = await Task.Run(() => ErdLayout.Arrange(diagram, measure, title, caption, style, cts.Token), cts.Token);
         cts.Token.ThrowIfCancellationRequested();
 
         _diagram = diagram;
