@@ -52,6 +52,8 @@ public sealed partial class DataverseClient
             JsonHelper.GetDate(row, "createdon"));
     }
 
+    private const string TeamTypeColumn = "teamtype";
+
     private const string TeamSelect = "teamid,name,teamtype,azureactivedirectoryobjectid,membershiptype,isdefault,_businessunitid_value";
 
     /// <summary>The teams a user belongs to - business unit default teams included.</summary>
@@ -66,8 +68,8 @@ public sealed partial class DataverseClient
         return new TeamInfo(
             id,
             JsonHelper.GetString(row, "name") ?? Unnamed,
-            JsonHelper.GetInt(row, "teamtype"),
-            Label(row, "teamtype"),
+            JsonHelper.GetInt(row, TeamTypeColumn),
+            Label(row, TeamTypeColumn),
             Label(row, BusinessUnitColumn),
             ParseGuid(JsonHelper.GetString(row, "azureactivedirectoryobjectid")),
             JsonHelper.GetInt(row, "membershiptype"),
@@ -85,8 +87,8 @@ public sealed partial class DataverseClient
                 ? new TeamDetail(
                     id,
                     JsonHelper.GetString(row, "name") ?? Unnamed,
-                    JsonHelper.GetInt(row, "teamtype"),
-                    Label(row, "teamtype"),
+                    JsonHelper.GetInt(row, TeamTypeColumn),
+                    Label(row, TeamTypeColumn),
                     Label(row, BusinessUnitColumn),
                     ParseGuid(JsonHelper.GetString(row, "azureactivedirectoryobjectid")),
                     Label(row, "membershiptype"),
@@ -185,7 +187,8 @@ public sealed partial class DataverseClient
 
         var audit = JsonHelper.GetBool(value[0], "isauditenabled");
         var access = JsonHelper.GetBool(value[0], "isuseraccessauditenabled");
-        return audit == false || access == false ? false : audit is null || access is null ? null : true;
+        if (audit == false || access == false) return false;
+        return audit is null || access is null ? null : true;
     }
 
     // ---------------------------------------------------------------- security roles
@@ -314,7 +317,7 @@ public sealed partial class DataverseClient
 
     private static RoleHolder? ReadTeamHolder(JsonElement team, string? unit) =>
         Guid.TryParse(JsonHelper.GetString(team, "teamid"), out var id)
-            ? new RoleHolder(id, JsonHelper.GetString(team, "name") ?? Unnamed, true, unit, Label(team, "teamtype"))
+            ? new RoleHolder(id, JsonHelper.GetString(team, "name") ?? Unnamed, true, unit, Label(team, TeamTypeColumn))
             : null;
 
     /// <summary>The rows of an expanded collection on a row - none when it was not expanded.</summary>

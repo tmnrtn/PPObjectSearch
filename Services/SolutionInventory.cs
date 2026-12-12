@@ -21,16 +21,24 @@ public sealed class DocumentationScope
         {
             foreach (var item in components.GetValueOrDefault(solution.SolutionId) ?? [])
             {
-                if (seen.Add((item.ComponentType, item.ObjectId, item.ObjectId == Guid.Empty ? item.Name : string.Empty))) items.Add(item);
-
-                if (item.ObjectId == Guid.Empty) continue;
-                if (!_solutionsOf.TryGetValue(item.ObjectId, out var names)) _solutionsOf[item.ObjectId] = names = new List<string>();
-                if (!names.Contains(solution.UniqueName)) names.Add(solution.UniqueName);
+                if (seen.Add(Identity(item))) items.Add(item);
+                if (item.ObjectId != Guid.Empty) AddSolutionOf(item.ObjectId, solution.UniqueName);
             }
         }
 
         Items = items;
         ObjectIds = items.Where(i => i.ObjectId != Guid.Empty).Select(i => i.ObjectId).ToHashSet();
+    }
+
+    /// <summary>What makes a component the same one in two solutions: its type and id, or its name when it has no id.</summary>
+    private static (int, Guid, string) Identity(SolutionComponentItem item) =>
+        (item.ComponentType, item.ObjectId, item.ObjectId == Guid.Empty ? item.Name : string.Empty);
+
+    /// <summary>Notes that a solution holds a component, once per solution.</summary>
+    private void AddSolutionOf(Guid objectId, string uniqueName)
+    {
+        if (!_solutionsOf.TryGetValue(objectId, out var names)) _solutionsOf[objectId] = names = new List<string>();
+        if (!names.Contains(uniqueName)) names.Add(uniqueName);
     }
 
     /// <summary>One solution and its components.</summary>
@@ -78,6 +86,17 @@ internal sealed class SolutionInventory
     private const int EnvironmentVariableType = 380;
     private const int BusinessRuleCategory = 2;
     private const int CloudFlowCategory = 5;
+
+    private const string InventorySection = "Inventory";
+    private const string TableHeading = "Table";
+    private const string StateHeading = "State";
+    private const string PluginsArea = "Plug-ins";
+    private const string IntegrationsArea = "Integrations";
+    private const string DataVolumeArea = "Data volume";
+
+    // Run outcomes: column headings, and a cloud flow run's status.
+    private const string Succeeded = "Succeeded";
+    private const string Failed = "Failed";
 
     /// <summary>How far back execution volumes look. Cloud flow runs are kept about 28 days by default.</summary>
     public const int ExecutionWindowDays = 30;
@@ -179,7 +198,7 @@ internal sealed class SolutionInventory
         if (rules.Count > 0)
         {
             md.AppendLine().AppendLine("**Business rules per table**").AppendLine();
-            Markdown.Table(md, ["Table", "Business rules", "Active"], rules, numeric: [1, 2]);
+            Markdown.Table(md, [TableHeading, "Business rules", "Active"], rules, numeric: [1, 2]);
         }
 
         var definitions = processes.Where(p => p.Category != CloudFlowCategory)
@@ -187,7 +206,7 @@ internal sealed class SolutionInventory
         if (definitions.Count > 0)
         {
             md.AppendLine().AppendLine("**Workflows, business rules, actions and business process flows**").AppendLine();
-            Markdown.Table(md, WithSolution("Name", "Category", "Table", "State", "Mode", "Scope", "Starts on"),
+            Markdown.Table(md, WithSolution("Name", "Category", TableHeading, StateHeading, "Mode", "Scope", "Starts on"),
                 definitions.Select(p => WithSolution(p.Id, p.Name, p.CategoryLabel ?? string.Empty, p.Table ?? string.Empty,
                     p.IsActive ? "Active" : "Draft", p.Mode ?? string.Empty, p.Scope ?? string.Empty, p.Triggers)));
         }
@@ -196,20 +215,28 @@ internal sealed class SolutionInventory
         if (cloudFlows.Count > 0)
         {
             md.AppendLine().AppendLine("**Cloud flows**").AppendLine();
-            Markdown.Table(md, WithSolution("Name", "State", "Trigger", "Actions", "Connectors"),
-                cloudFlows.Select(f =>
-                {
-                    var design = flows.GetValueOrDefault(f.Id);
-                    return WithSolution(f.Id, f.Name, f.IsActive ? "On" : "Off",
-                        design is null ? "_definition not read_" : design.Triggers.Count > 0 ? design.Triggers[0].Summary : "none",
-                        design is null ? string.Empty : $"{design.ActionCount:N0}",
-                        string.Join(", ", ConnectorsOf(design)));
-                }));
+            Markdown.Table(md, WithSolution("Name", StateHeading, "Trigger", "Actions", "Connectors"),
+                cloudFlows.Select(f => CloudFlowRow(f, flows.GetValueOrDefault(f.Id))));
         }
 
         if (processes.Count == 0) md.AppendLine().AppendLine("_No processes in scope._");
-        pages.Add(new DocPage("Inventory", "Processes", md.ToString()));
+        pages.Add(new DocPage(InventorySection, "Processes", md.ToString()));
     }
+
+    /// <summary>A cloud flow's line in the Cloud flows table.</summary>
+    private string[] CloudFlowRow(ProcessInfo flow, FlowDesign? design) =>
+        WithSolution(flow.Id, flow.Name, flow.IsActive ? "On" : "Off",
+            TriggerSummary(design),
+            design is null ? string.Empty : $"{design.ActionCount:N0}",
+            string.Join(", ", ConnectorsOf(design)));
+
+    /// <summary>What starts the flow, so far as its definition was read.</summary>
+    private static string TriggerSummary(FlowDesign? design) => design switch
+    {
+        null => "_definition not read_",
+        { Triggers.Count: > 0 } => design.Triggers[0].Summary,
+        _ => "none"
+    };
 
     // ---------------------------------------------------------------- plug-ins
 
@@ -240,7 +267,7 @@ internal sealed class SolutionInventory
             types.Select(t => new[] { t.TypeName, t.Assembly ?? string.Empty, t.IsWorkflowActivity ? "Custom workflow activity" : "Plug-in" }));
 
         md.AppendLine().AppendLine("**Steps per table** - the steps the solutions hold, and every step of the classes above").AppendLine();
-        Markdown.Table(md, ["Table", "Steps", "Enabled", "Synchronous", "Asynchronous", "Messages"],
+        Markdown.Table(md, [TableHeading, "Steps", "Enabled", "Synchronous", "Asynchronous", "Messages"],
             steps.GroupBy(s => s.Table ?? "(any)").OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
                 .Select(g => new[]
                 {
@@ -253,15 +280,15 @@ internal sealed class SolutionInventory
             apis.Select(a => WithSolution(a.Id, a.UniqueName, a.DisplayName ?? string.Empty, a.Binding ?? string.Empty, a.BoundTable ?? string.Empty,
                 a.IsFunction ? "Yes" : "No", a.IsPrivate ? "Yes" : "No", a.Implementation ?? string.Empty)));
 
-        pages.Add(new DocPage("Inventory", "Plug-ins and custom APIs", md.ToString()));
+        pages.Add(new DocPage(InventorySection, "Plug-ins and custom APIs", md.ToString()));
 
-        Metric("Plug-ins", "Plug-in assemblies", assemblies.Count, string.Join(", ", assemblies.Select(a => a.Name)));
-        Metric("Plug-ins", "Plug-in classes", types.Count(t => !t.IsWorkflowActivity));
-        Metric("Plug-ins", "Custom workflow activities", types.Count(t => t.IsWorkflowActivity));
-        Metric("Plug-ins", "Plug-in steps (enabled / total)", $"{steps.Count(s => s.IsEnabled):N0} / {steps.Count:N0}",
+        Metric(PluginsArea, "Plug-in assemblies", assemblies.Count, string.Join(", ", assemblies.Select(a => a.Name)));
+        Metric(PluginsArea, "Plug-in classes", types.Count(t => !t.IsWorkflowActivity));
+        Metric(PluginsArea, "Custom workflow activities", types.Count(t => t.IsWorkflowActivity));
+        Metric(PluginsArea, "Plug-in steps (enabled / total)", $"{steps.Count(s => s.IsEnabled):N0} / {steps.Count:N0}",
             $"synchronous {steps.Count(s => !s.IsAsync):N0}, asynchronous {steps.Count(s => s.IsAsync):N0}; " +
             $"across {steps.Select(s => s.Table).Distinct().Count():N0} tables");
-        Metric("Plug-ins", "Custom APIs", apis.Count);
+        Metric(PluginsArea, "Custom APIs", apis.Count);
     }
 
     private static bool IsLogical(SolutionComponentItem item, string logicalName) =>
@@ -312,16 +339,16 @@ internal sealed class SolutionInventory
         md.AppendLine().AppendLine($"**Environment variables:** {variables:N0} definition(s).").AppendLine()
             .AppendLine("**Outbound calls from plug-in code** cannot be seen in metadata - review the plug-in source for HTTP and SDK calls.");
 
-        Metric("Integrations", "Service endpoints / webhooks", endpoints.Count,
+        Metric(IntegrationsArea, "Service endpoints / webhooks", endpoints.Count,
             string.Join(", ", endpoints.Select(e => $"{e.Name} ({e.Contract}, {endpointSteps.Count(s => s.HandlerId == e.Id && s.IsEnabled):N0} enabled steps)")));
-        Metric("Integrations", "Connection references", references.Count, string.Join(", ", references.Select(r => r.Connector).Distinct()));
-        Metric("Integrations", "Connectors used by cloud flows", usage.Count, string.Join(", ", usage.Select(u => $"{u.Connector} ({u.Flows:N0})")));
-        Metric("Integrations", "Custom connectors", connectors.Count);
-        Metric("Integrations", "Environment variables", variables);
+        Metric(IntegrationsArea, "Connection references", references.Count, string.Join(", ", references.Select(r => r.Connector).Distinct()));
+        Metric(IntegrationsArea, "Connectors used by cloud flows", usage.Count, string.Join(", ", usage.Select(u => $"{u.Connector} ({u.Flows:N0})")));
+        Metric(IntegrationsArea, "Custom connectors", connectors.Count);
+        Metric(IntegrationsArea, "Environment variables", variables);
 
         if (_environmentWide) await EnvironmentIntegrationsAsync(md, ct).ConfigureAwait(false);
 
-        pages.Add(new DocPage("Inventory", "Integrations", md.ToString()));
+        pages.Add(new DocPage(InventorySection, IntegrationsArea, md.ToString()));
     }
 
     private async Task EnvironmentIntegrationsAsync(StringBuilder md, CancellationToken ct)
@@ -338,22 +365,22 @@ internal sealed class SolutionInventory
 
         var sites = await _client.GetSharePointSitesAsync(ct).ConfigureAwait(false);
         md.AppendLine().AppendLine("**SharePoint sites** - document management").AppendLine();
-        Markdown.Table(md, ["Name", "Address", "State"], sites.Select(s => new[] { s.Name, s.Detail ?? string.Empty, s.State ?? string.Empty }));
+        Markdown.Table(md, ["Name", "Address", StateHeading], sites.Select(s => new[] { s.Name, s.Detail ?? string.Empty, s.State ?? string.Empty }));
 
         var profiles = await _client.GetEmailServerProfilesAsync(ct).ConfigureAwait(false);
         md.AppendLine().AppendLine("**Email server profiles**").AppendLine();
-        Markdown.Table(md, ["Name", "State"], profiles.Select(p => new[] { p.Name, p.State ?? string.Empty }));
+        Markdown.Table(md, ["Name", StateHeading], profiles.Select(p => new[] { p.Name, p.State ?? string.Empty }));
 
-        var mailboxes = await _client.AggregateAsync("mailbox", "mailboxes", "mailboxid",
-            ["incomingemaildeliverymethod", "outgoingemaildeliverymethod"], ct: ct).ConfigureAwait(false);
+        var mailboxes = await _client.AggregateAsync(new AggregateQuery("mailbox", "mailboxes", "mailboxid",
+            ["incomingemaildeliverymethod", "outgoingemaildeliverymethod"]), ct: ct).ConfigureAwait(false);
         md.AppendLine().AppendLine("**Mailboxes by delivery method**").AppendLine();
         Markdown.Table(md, ["Incoming", "Outgoing", "Mailboxes"],
             mailboxes.OrderByDescending(m => m.Count).Select(m => new[] { m.Labels[0], m.Labels[1], $"{m.Count:N0}" }), numeric: [2]);
 
         var enabled = theirs.Where(u => u.IsEnabled).ToList();
-        Metric("Integrations", "Application users (enabled, not Microsoft's)", enabled.Count, string.Join(", ", enabled.Select(u => u.Name)));
-        Metric("Integrations", "SharePoint sites", sites.Count);
-        Metric("Integrations", "Email server profiles", profiles.Count, $"{mailboxes.Sum(m => m.Count):N0} mailboxes");
+        Metric(IntegrationsArea, "Application users (enabled, not Microsoft's)", enabled.Count, string.Join(", ", enabled.Select(u => u.Name)));
+        Metric(IntegrationsArea, "SharePoint sites", sites.Count);
+        Metric(IntegrationsArea, "Email server profiles", profiles.Count, $"{mailboxes.Sum(m => m.Count):N0} mailboxes");
     }
 
     // ---------------------------------------------------------------- data volumes
@@ -382,14 +409,14 @@ internal sealed class SolutionInventory
             .AppendLine();
 
         md.AppendLine($"**Custom tables** - plus {intersects:N0} many-to-many intersect table(s)").AppendLine();
-        Markdown.Table(md, WithSolution("Table", "Display name", "Records", "Custom columns", "Ownership", "Audit", "Change tracking"),
+        Markdown.Table(md, WithSolution(TableHeading, "Display name", "Records", "Custom columns", "Ownership", "Audit", "Change tracking"),
             custom.OrderByDescending(r => Records(r.Table) ?? -1).ThenBy(r => r.Table.LogicalName)
                 .Select(r => WithSolution(r.Table.MetadataId, $"`{r.Table.LogicalName}`", r.Table.DisplayName ?? string.Empty, Shown(Records(r.Table)),
                     $"{r.ScopedColumns:N0}", r.Table.Ownership ?? string.Empty, r.Table.IsAuditEnabled ? "On" : "Off", r.Table.IsChangeTracked ? "On" : "Off")),
             numeric: [2, 3]);
 
         md.AppendLine().AppendLine("**Out-of-box tables** the solutions hold or add columns to - their records include data the solutions did not create").AppendLine();
-        Markdown.Table(md, ["Table", "Display name", "Columns added", "Records"],
+        Markdown.Table(md, [TableHeading, "Display name", "Columns added", "Records"],
             extended.OrderByDescending(r => r.ScopedColumns).ThenBy(r => r.Table.LogicalName)
                 .Select(r => new[] { $"`{r.Table.LogicalName}`", r.Table.DisplayName ?? string.Empty, $"{r.ScopedColumns:N0}", Shown(Records(r.Table)) }),
             numeric: [2, 3]);
@@ -400,13 +427,13 @@ internal sealed class SolutionInventory
         Metric("Tables", "Out-of-box tables extended", extended.Count, string.Join(", ", extended.Take(10).Select(r => r.Table.LogicalName)));
         Metric("Tables", "Custom columns", custom.Sum(r => r.ScopedColumns) + extended.Sum(r => r.ScopedColumns),
             $"{custom.Sum(r => r.ScopedColumns):N0} on custom tables, {extended.Sum(r => r.ScopedColumns):N0} on out-of-box tables");
-        Metric("Data volume", "Records in custom tables", custom.Sum(r => Records(r.Table) ?? 0));
-        Metric("Data volume", "Records in extended out-of-box tables", extended.Sum(r => Records(r.Table) ?? 0), "includes data these solutions did not create");
-        Metric("Data volume", "Largest tables", "-", string.Join(", ", largest.Select(r => $"{r.Table.LogicalName}: {Records(r.Table):N0}")));
+        Metric(DataVolumeArea, "Records in custom tables", custom.Sum(r => Records(r.Table) ?? 0));
+        Metric(DataVolumeArea, "Records in extended out-of-box tables", extended.Sum(r => Records(r.Table) ?? 0), "includes data these solutions did not create");
+        Metric(DataVolumeArea, "Largest tables", "-", string.Join(", ", largest.Select(r => $"{r.Table.LogicalName}: {Records(r.Table):N0}")));
 
         if (_environmentWide) await EnvironmentDataAsync(md, counts, ct).ConfigureAwait(false);
 
-        pages.Add(new DocPage("Inventory", "Data volumes", md.ToString()));
+        pages.Add(new DocPage(InventorySection, "Data volumes", md.ToString()));
     }
 
     /// <summary>A table's place in scope, and how many of its custom columns are the solutions'.</summary>
@@ -443,36 +470,36 @@ internal sealed class SolutionInventory
 
         var total = counts.Values.Sum();
         md.AppendLine($"**Records in every counted table:** {total:N0} across {counts.Count:N0} tables.").AppendLine();
-        Metric("Data volume", "Records in every table (environment)", total, $"{counts.Count:N0} tables counted; a snapshot that can be a day behind");
+        Metric(DataVolumeArea, "Records in every table (environment)", total, $"{counts.Count:N0} tables counted; a snapshot that can be a day behind");
 
         var files = new List<string[]>();
 
-        var notes = await _client.AggregateAsync("annotation", "annotations", "annotationid", [],
-            "<condition attribute='isdocument' operator='eq' value='1'/>", sumColumn: "filesize", ct: ct).ConfigureAwait(false);
+        var notes = await _client.AggregateAsync(new AggregateQuery("annotation", "annotations", "annotationid", [],
+            "<condition attribute='isdocument' operator='eq' value='1'/>", SumColumn: "filesize"), ct: ct).ConfigureAwait(false);
         files.Add(Attachments("Note attachments", notes));
 
         IReadOnlyList<AggregateRow> mime;
         try
         {
-            mime = await _client.AggregateAsync("activitymimeattachment", "activitymimeattachments", "activitymimeattachmentid", [],
-                sumColumn: "filesize", ct: ct).ConfigureAwait(false);
+            mime = await _client.AggregateAsync(new AggregateQuery("activitymimeattachment", "activitymimeattachments", "activitymimeattachmentid", [],
+                SumColumn: "filesize"), ct: ct).ConfigureAwait(false);
         }
         catch (DataverseException ex) when (!DataverseClient.IsAggregateLimit(ex))
         {
             // Not every version has createdon on email attachments; without a period nothing is halved.
-            mime = await _client.AggregateAsync("activitymimeattachment", "activitymimeattachments", "activitymimeattachmentid", [],
-                sumColumn: "filesize", dateColumn: null, ct: ct).ConfigureAwait(false);
+            mime = await _client.AggregateAsync(new AggregateQuery("activitymimeattachment", "activitymimeattachments", "activitymimeattachmentid", [],
+                SumColumn: "filesize", DateColumn: null), ct: ct).ConfigureAwait(false);
         }
         files.Add(Attachments("Email attachments", mime));
 
         md.AppendLine("**Attachments** stored in Dataverse").AppendLine();
         Markdown.Table(md, ["Kind", "Files", "MB"], files, numeric: [1, 2]);
-        foreach (var f in files) Metric("Data volume", f[0], $"{f[1]} files", $"{f[2]} MB");
+        foreach (var f in files) Metric(DataVolumeArea, f[0], $"{f[1]} files", $"{f[2]} MB");
 
         if (counts.TryGetValue("sharepointdocumentlocation", out var locations))
         {
             md.AppendLine().AppendLine($"**SharePoint document locations:** {locations:N0} - documents held in SharePoint, not Dataverse file storage.");
-            Metric("Data volume", "SharePoint document locations", locations, "documents held in SharePoint, not Dataverse file storage");
+            Metric(DataVolumeArea, "SharePoint document locations", locations, "documents held in SharePoint, not Dataverse file storage");
         }
     }
 
@@ -494,15 +521,15 @@ internal sealed class SolutionInventory
 
         IReadOnlyList<AggregateRow> runs = classic.Count == 0
             ? []
-            : await _client.AggregateAsync("asyncoperation", "asyncoperations", "asyncoperationid", ["workflowactivationid", "statuscode"],
-                "<condition attribute='operationtype' operator='eq' value='10'/>", from: since, ct: ct).ConfigureAwait(false);
+            : await _client.AggregateAsync(new AggregateQuery("asyncoperation", "asyncoperations", "asyncoperationid", ["workflowactivationid", "statuscode"],
+                "<condition attribute='operationtype' operator='eq' value='10'/>"), from: since, ct: ct).ConfigureAwait(false);
         var byProcess = runs.Where(r => classicIds.Contains(r.Keys[0]) || classicNames.Contains(r.Labels[0]))
             .GroupBy(r => r.Labels[0], StringComparer.CurrentCultureIgnoreCase)
             .Select(g => Outcomes(g.Key, g, succeeded: r => r.Keys[1] == "30", failed: r => r.Keys[1] == "31"))
             .OrderByDescending(o => o.Runs).ToList();
 
         md.AppendLine("**Classic workflow runs per process** - system jobs, so successful runs that were deleted are not counted").AppendLine();
-        Markdown.Table(md, ["Process", "Runs", "Succeeded", "Failed", "Waiting or other"], byProcess.Select(o => o.Cells), numeric: [1, 2, 3, 4]);
+        Markdown.Table(md, ["Process", "Runs", Succeeded, Failed, "Waiting or other"], byProcess.Select(o => o.Cells), numeric: [1, 2, 3, 4]);
         Metric("Execution volume", $"Classic workflow runs - last {ExecutionWindowDays} days", byProcess.Sum(o => o.Runs), $"{byProcess.Count:N0} processes ran");
 
         var flows = processes.Where(p => p.Category == CloudFlowCategory).ToDictionary(p => p.Id.ToString(), StringComparer.OrdinalIgnoreCase);
@@ -512,12 +539,12 @@ internal sealed class SolutionInventory
             var byFlow = flowRuns.Where(r => flows.ContainsKey(r.Keys[0]))
                 .GroupBy(r => r.Keys[0], StringComparer.OrdinalIgnoreCase)
                 .Select(g => Outcomes(flows[g.Key].Name, g,
-                    succeeded: r => r.Keys[1].Equals("Succeeded", StringComparison.OrdinalIgnoreCase),
-                    failed: r => r.Keys[1].Equals("Failed", StringComparison.OrdinalIgnoreCase)))
+                    succeeded: r => r.Keys[1].Equals(Succeeded, StringComparison.OrdinalIgnoreCase),
+                    failed: r => r.Keys[1].Equals(Failed, StringComparison.OrdinalIgnoreCase)))
                 .OrderByDescending(o => o.Runs).ToList();
 
             md.AppendLine().AppendLine("**Cloud flow runs per flow** - from the flowrun table, which holds solution-aware flows' runs for about 28 days").AppendLine();
-            Markdown.Table(md, ["Flow", "Runs", "Succeeded", "Failed", "Other"], byFlow.Select(o => o.Cells), numeric: [1, 2, 3, 4]);
+            Markdown.Table(md, ["Flow", "Runs", Succeeded, Failed, "Other"], byFlow.Select(o => o.Cells), numeric: [1, 2, 3, 4]);
             if (truncated) md.AppendLine().AppendLine($"_Only the first {DataverseClient.FlowRunScanLimit:N0} runs were read - these counts are a lower bound._");
 
             Metric("Execution volume", $"Cloud flow runs - last {ExecutionWindowDays} days", byFlow.Sum(o => o.Runs),
@@ -526,7 +553,7 @@ internal sealed class SolutionInventory
 
         if (_environmentWide)
         {
-            var jobs = await _client.AggregateAsync("asyncoperation", "asyncoperations", "asyncoperationid", ["operationtype", "statuscode"],
+            var jobs = await _client.AggregateAsync(new AggregateQuery("asyncoperation", "asyncoperations", "asyncoperationid", ["operationtype", "statuscode"]),
                 from: since, ct: ct).ConfigureAwait(false);
             var byType = jobs.GroupBy(j => j.Labels[0])
                 .Select(g => Outcomes(g.Key, g, succeeded: r => r.Keys[1] == "30", failed: r => r.Keys[1] == "31"))
@@ -534,12 +561,12 @@ internal sealed class SolutionInventory
 
             md.AppendLine().AppendLine("## Environment-wide").AppendLine()
                 .AppendLine("**System jobs by type** - a lower bound, since successful jobs are often deleted automatically").AppendLine();
-            Markdown.Table(md, ["Operation type", "Jobs", "Succeeded", "Failed", "Other"], byType.Select(o => o.Cells), numeric: [1, 2, 3, 4]);
+            Markdown.Table(md, ["Operation type", "Jobs", Succeeded, Failed, "Other"], byType.Select(o => o.Cells), numeric: [1, 2, 3, 4]);
             Metric("Execution volume", $"System jobs - last {ExecutionWindowDays} days (environment)", byType.Sum(o => o.Runs),
                 string.Join(", ", byType.Take(6).Select(o => $"{o.Cells[0]}: {o.Runs:N0}")));
         }
 
-        pages.Add(new DocPage("Inventory", "Execution volumes", md.ToString()));
+        pages.Add(new DocPage(InventorySection, "Execution volumes", md.ToString()));
     }
 
     private sealed record Outcome(long Runs, string[] Cells);

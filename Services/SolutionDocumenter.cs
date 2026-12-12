@@ -116,25 +116,28 @@ public sealed class SolutionDocumenter
         }
 
         var tables = items.Where(i => i.ComponentType == TableType).OrderBy(i => i.PrimaryLabel, StringComparer.CurrentCultureIgnoreCase).ToList();
-
-        if (options.Tables) await Section("tables", () => TablesAsync(tables, pages, ct)).ConfigureAwait(false);
-        if (options.Flows) await Section("cloud flows", () => FlowsAsync(items, pages, ct)).ConfigureAwait(false);
-        if (options.EnvironmentVariables) await Section("environment variables", () => VariablesAsync(items, pages, ct)).ConfigureAwait(false);
-        if (options.PluginSteps) await Section("plug-in steps", () => StepsAsync(items, pages, ct)).ConfigureAwait(false);
-        if (options.SecurityRoles) await Section("security roles", () => RolesAsync(items, tables, pages, ct)).ConfigureAwait(false);
-
         var inventory = new SolutionInventory(_client, scope, options.EnvironmentWide);
-        if (options.Processes) await Section("processes", () => inventory.ProcessesPageAsync(pages, ct)).ConfigureAwait(false);
-        if (options.PluginsAndApis) await Section("plug-ins and custom APIs", () => inventory.PluginsPageAsync(pages, ct)).ConfigureAwait(false);
-        if (options.Integrations) await Section("integrations", () => inventory.IntegrationsPageAsync(pages, ct)).ConfigureAwait(false);
-        if (options.DataVolumes) await Section("data volumes", () => inventory.DataVolumesPageAsync(pages, ct)).ConfigureAwait(false);
-        if (options.ExecutionVolumes) await Section("execution volumes", () => inventory.ExecutionVolumesPageAsync(pages, ct)).ConfigureAwait(false);
-
         string? dependencies = null;
-        if (options.Dependencies)
+
+        // In the order the pages come.
+        (bool Wanted, string Name, Func<Task> Build)[] sections =
+        [
+            (options.Tables, "tables", () => TablesAsync(tables, pages, ct)),
+            (options.Flows, "cloud flows", () => FlowsAsync(items, pages, ct)),
+            (options.EnvironmentVariables, "environment variables", () => VariablesAsync(items, pages, ct)),
+            (options.PluginSteps, "plug-in steps", () => StepsAsync(items, pages, ct)),
+            (options.SecurityRoles, "security roles", () => RolesAsync(items, tables, pages, ct)),
+            (options.Processes, "processes", () => inventory.ProcessesPageAsync(pages, ct)),
+            (options.PluginsAndApis, "plug-ins and custom APIs", () => inventory.PluginsPageAsync(pages, ct)),
+            (options.Integrations, "integrations", () => inventory.IntegrationsPageAsync(pages, ct)),
+            (options.DataVolumes, "data volumes", () => inventory.DataVolumesPageAsync(pages, ct)),
+            (options.ExecutionVolumes, "execution volumes", () => inventory.ExecutionVolumesPageAsync(pages, ct)),
+            (options.Dependencies, "dependencies", async () => dependencies = await DependenciesAsync(scope, ct).ConfigureAwait(false))
+        ];
+
+        foreach (var (_, name, build) in sections.Where(s => s.Wanted))
         {
-            await Section("dependencies", async () => dependencies = await DependenciesAsync(scope, ct).ConfigureAwait(false))
-                .ConfigureAwait(false);
+            await Section(name, build).ConfigureAwait(false);
         }
 
         var metrics = options.AnyInventory ? ScopeMetrics(scope, inventory.Metrics) : null;

@@ -150,8 +150,9 @@ public sealed partial class DataverseClient
                 ? string.Empty
                 : "<condition attribute='workflow' operator='in'>" + string.Concat(few.Select(id => $"<value>{id}</value>")) + "</condition>";
 
-            foreach (var group in await AggregateAsync("flowrun", "flowruns", "flowrunid", ["workflow"], scopeXml,
-                         from: from, to: to, dateColumn: "starttime", ct: ct).ConfigureAwait(false))
+            foreach (var group in await AggregateAsync(
+                         new AggregateQuery("flowrun", "flowruns", "flowrunid", ["workflow"], scopeXml, DateColumn: "starttime"),
+                         from: from, to: to, ct: ct).ConfigureAwait(false))
             {
                 if (Guid.TryParse(group.Keys[0], out var workflow)) runs[workflow] = runs.GetValueOrDefault(workflow) + (int)group.Count;
             }

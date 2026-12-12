@@ -16,6 +16,8 @@ public sealed partial class DataverseClient
     /// </summary>
     public const int DefaultMaxRecordsPerEntity = 5000;
 
+    private const string LogicalNameProperty = "LogicalName";
+
     /// <summary>
     /// Every table a person could sensibly compare. Private tables are internal plumbing, and a
     /// table with no entity set name has no row endpoint at all.
@@ -59,7 +61,7 @@ public sealed partial class DataverseClient
 
         await ForEachRowAsync(EnvironmentUrl + ApiPath + "EntityDefinitions?$select=LogicalName,MetadataId", null, row =>
         {
-            var logicalName = JsonHelper.GetString(row, "LogicalName");
+            var logicalName = JsonHelper.GetString(row, LogicalNameProperty);
             if (!string.IsNullOrWhiteSpace(logicalName) &&
                 Guid.TryParse(JsonHelper.GetString(row, "MetadataId"), out var id) && ids.Contains(id))
             {
@@ -73,7 +75,7 @@ public sealed partial class DataverseClient
     /// <param name="anyTable">Keep a private table, or one with no rows to read - its audit history is still there.</param>
     private static EntitySummary? ReadEntitySummary(JsonElement row, bool anyTable = false)
     {
-        var logicalName = JsonHelper.GetString(row, "LogicalName");
+        var logicalName = JsonHelper.GetString(row, LogicalNameProperty);
         if (string.IsNullOrWhiteSpace(logicalName)) return null;
         if (!anyTable && (JsonHelper.GetBool(row, "IsPrivate") ?? false)) return null;
 
@@ -129,7 +131,7 @@ public sealed partial class DataverseClient
     /// <summary>A column a comparison can read; null for one it cannot, or one derived from another.</summary>
     private static EntityColumn? ReadComparableColumn(JsonElement row)
     {
-        var name = JsonHelper.GetString(row, "LogicalName");
+        var name = JsonHelper.GetString(row, LogicalNameProperty);
         if (string.IsNullOrWhiteSpace(name)) return null;
 
         if (!(JsonHelper.GetBool(row, "IsValidForRead") ?? true)) return null;
@@ -171,7 +173,7 @@ public sealed partial class DataverseClient
 
             foreach (var row in JsonHelper.Rows(doc.RootElement))
             {
-                var name = JsonHelper.GetString(row, "LogicalName") ?? JsonHelper.GetString(row, "SchemaName");
+                var name = JsonHelper.GetString(row, LogicalNameProperty) ?? JsonHelper.GetString(row, "SchemaName");
                 if (string.IsNullOrWhiteSpace(name)) continue;
 
                 var attributes = row.TryGetProperty("KeyAttributes", out var array) &&

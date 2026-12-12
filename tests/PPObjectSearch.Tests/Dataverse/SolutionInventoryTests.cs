@@ -370,7 +370,8 @@ public class SolutionInventoryTests
                 ? FakeHttpHandler.Json(FakeHttpHandler.ErrorJson("AggregateQueryRecordLimit exceeded. Cannot perform this operation."), HttpStatusCode.BadRequest)
                 : FakeHttpHandler.Json($$"""{"value":[{"cnt":40000,"g0":10,"g0{{Formatted}}":"Workflow"}]}"""));
 
-        var rows = await Fakes.Dataverse(handler).AggregateAsync("asyncoperation", "asyncoperations", "asyncoperationid", ["operationtype"],
+        var rows = await Fakes.Dataverse(handler).AggregateAsync(
+            new AggregateQuery("asyncoperation", "asyncoperations", "asyncoperationid", ["operationtype"]),
             from: new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), to: new DateTimeOffset(2026, 1, 5, 0, 0, 0, TimeSpan.Zero));
 
         var row = Assert.Single(rows);
@@ -387,7 +388,7 @@ public class SolutionInventoryTests
         var handler = new FakeHttpHandler().OnError(HttpMethod.Get, "fetchXml", HttpStatusCode.BadRequest, "Aggregate queries are not supported");
 
         await Assert.ThrowsAsync<DataverseException>(() =>
-            Fakes.Dataverse(handler).AggregateAsync("flowrun", "flowruns", "flowrunid", ["status"], dateColumn: "starttime"));
+            Fakes.Dataverse(handler).AggregateAsync(new AggregateQuery("flowrun", "flowruns", "flowrunid", ["status"], DateColumn: "starttime")));
         Assert.Single(handler.Requests);
     }
 
