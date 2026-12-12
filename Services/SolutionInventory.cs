@@ -30,6 +30,12 @@ public sealed class DocumentationScope
         ObjectIds = items.Where(i => i.ObjectId != Guid.Empty).Select(i => i.ObjectId).ToHashSet();
     }
 
+    /// <summary>One solution and its components.</summary>
+    public DocumentationScope(SolutionInfo solution, IReadOnlyList<SolutionComponentItem> items)
+        : this([solution], new Dictionary<Guid, IReadOnlyList<SolutionComponentItem>> { [solution.SolutionId] = items })
+    {
+    }
+
     /// <summary>What makes a component the same one in two solutions: its type and id, or its name when it has no id.</summary>
     private static (int, Guid, string) Identity(SolutionComponentItem item) =>
         (item.ComponentType, item.ObjectId, item.ObjectId == Guid.Empty ? item.Name : string.Empty);
@@ -39,12 +45,6 @@ public sealed class DocumentationScope
     {
         if (!_solutionsOf.TryGetValue(objectId, out var names)) _solutionsOf[objectId] = names = new List<string>();
         if (!names.Contains(uniqueName)) names.Add(uniqueName);
-    }
-
-    /// <summary>One solution and its components.</summary>
-    public DocumentationScope(SolutionInfo solution, IReadOnlyList<SolutionComponentItem> items)
-        : this([solution], new Dictionary<Guid, IReadOnlyList<SolutionComponentItem>> { [solution.SolutionId] = items })
-    {
     }
 
     public IReadOnlyList<SolutionInfo> Solutions { get; }

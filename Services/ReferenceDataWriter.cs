@@ -531,18 +531,18 @@ public sealed class ReferenceDataWriter
     }
 
     /// <summary>A lookup empty in the source: a new row simply has no reference; an existing one has to be cleared to match.</summary>
-    private static void ClearLookup(Dictionary<string, object?> body, EntityColumn column, string? navigation, bool isCreate)
+    private static void ClearLookup(Dictionary<string, object?> body, EntityColumn column, string? navigationProperty, bool isCreate)
     {
         if (isCreate) return;
 
-        if (string.IsNullOrWhiteSpace(navigation))
+        if (string.IsNullOrWhiteSpace(navigationProperty))
         {
             throw new DataverseException(
                 $"'{column.LogicalName}' is empty in the source but the navigation property for it is " +
                 "not known, so it cannot be cleared in the target.");
         }
 
-        body[$"{navigation}@odata.bind"] = null;
+        body[$"{navigationProperty}@odata.bind"] = null;
     }
 
     private static string? NavigationOf(DataRecord? record, EntityColumn column) =>

@@ -52,18 +52,15 @@ public sealed class OllamaChatClient : IAiChatClient
     {
         var tools = _toolsRefused ? [] : request.Tools;
 
-        try
-        {
-            return await SendAsync(request, tools, onText, cancellationToken);
-        }
-        catch (ToolsNotSupportedException) when (tools.Count > 0)
-        {
-            _toolsRefused = true;
-            return await SendAsync(request, [], onText, cancellationToken);
-        }
+        if (await SendAsync(request, tools, onText, cancellationToken) is { } reply) return reply;
+
+        // The model takes no tools: ask again without them, and don't offer them again.
+        _toolsRefused = true;
+        return (await SendAsync(request, [], onText, cancellationToken))!;
     }
 
-    private async Task<AiReply> SendAsync(AiRequest request, IReadOnlyList<AiTool> tools, Action<string> onText, CancellationToken cancellationToken)
+    /// <summary>The reply; null when tools were offered and the model does not support them.</summary>
+    private async Task<AiReply?> SendAsync(AiRequest request, IReadOnlyList<AiTool> tools, Action<string> onText, CancellationToken cancellationToken)
     {
         var body = new JsonObject
         {
@@ -106,7 +103,7 @@ public sealed class OllamaChatClient : IAiChatClient
             if (!response.IsSuccessStatusCode)
             {
                 var error = ErrorMessage(await response.Content.ReadAsStringAsync(cancellationToken));
-                if (error?.Contains("does not support tools", StringComparison.OrdinalIgnoreCase) == true) throw new ToolsNotSupportedException();
+                if (tools.Count > 0 && error?.Contains("does not support tools", StringComparison.OrdinalIgnoreCase) == true) return null;
                 throw new AiException(StatusError((int)response.StatusCode, error));
             }
 
@@ -282,6 +279,4 @@ public sealed class OllamaChatClient : IAiChatClient
             return string.IsNullOrWhiteSpace(body) ? null : body.Trim();
         }
     }
-
-    private sealed class ToolsNotSupportedException : Exception;
 }

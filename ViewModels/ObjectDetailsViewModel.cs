@@ -1292,9 +1292,10 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
     /// </summary>
     private async Task LoadFailedStepsAsync(ProcessRun? run)
     {
-        _failedStepsCts?.Cancel();
-        _failedStepsCts?.Dispose();
+        var previous = _failedStepsCts;
         _failedStepsCts = null;
+        previous?.Cancel();
+        previous?.Dispose();
         FailedSteps = [];
         FailedStepsStatus = string.Empty;
         OnPropertyChanged(nameof(ShowsFailedSteps));
@@ -1715,8 +1716,6 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
         // A row count can be many requests; nobody is left to read the answer.
         _countCts?.Cancel();
         _failedStepsCts?.Cancel();
-        _failedStepsCts?.Dispose();
-        _failedStepsCts = null;
         FlowDiagram?.Detach();
     }
 
@@ -1726,6 +1725,8 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
         Detach();
         _countCts?.Dispose();
         _countCts = null;
+        _failedStepsCts?.Dispose();
+        _failedStepsCts = null;
         FlowDiagram?.Dispose();
         Telemetry?.Dispose();
     }

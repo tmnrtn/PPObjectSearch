@@ -394,9 +394,10 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
     /// </summary>
     private async Task ReadFailedStepsAsync(FailureSummaryRow? row)
     {
-        _stepsCts?.Cancel();
-        _stepsCts?.Dispose();
+        var previous = _stepsCts;
         _stepsCts = null;
+        previous?.Cancel();
+        previous?.Dispose();
         StepsNote = string.Empty;
 
         if (row is not { Source: FailureSource.CloudFlow } || _session.Client is not { } client) return;
@@ -770,8 +771,6 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
         _session.AppInsightsChanged -= OnAppInsightsChanged;
         _cts?.Cancel();
         _stepsCts?.Cancel();
-        _stepsCts?.Dispose();
-        _stepsCts = null;
     }
 
     public void Dispose()
@@ -779,6 +778,8 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
         Detach();
         _cts?.Dispose();
         _cts = null;
+        _stepsCts?.Dispose();
+        _stepsCts = null;
         _powerAutomate?.Dispose();
         _powerAutomate = null;
     }
