@@ -64,6 +64,20 @@
         <Style TargetType="DataGridRow" x:Key="CopyRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
             <Setter Property="Cursor" Value="Hand" />
         </Style>
+
+        <ContextMenu x:Key="OptionMenu" x:Shared="False">
+            <MenuItem Header="Copy value" CommandParameter="{Binding}"
+                      Command="{Binding Data.CopyOptionCommand, Source={StaticResource WindowProxy}}" />
+            <MenuItem Header="Copy label" CommandParameter="{Binding}"
+                      Command="{Binding Data.CopyOptionLabelCommand, Source={StaticResource WindowProxy}}" />
+            <Separator />
+            <MenuItem Header="Copy all options as a table"
+                      Command="{Binding Data.CopyOptionsCommand, Source={StaticResource WindowProxy}}" />
+        </ContextMenu>
+
+        <Style TargetType="DataGridRow" x:Key="OptionRow" BasedOn="{StaticResource CopyRow}">
+            <Setter Property="ContextMenu" Value="{StaticResource OptionMenu}" />
+        </Style>
     </local:ScreenView.Resources>
 
     <Border Style="{StaticResource WindowBody}">
@@ -1278,12 +1292,34 @@
                                     <ProgressBar DockPanel.Dock="Top" Style="{StaticResource BusyBar}"
                                                  Visibility="{Binding IsLoadingProperties, Converter={StaticResource BoolToVis}}" />
 
+                                    <!-- A choice column's options are what it is opened to see, so they get a
+                                         table of their own; the raw property rows are one click away. -->
+                                    <Border DockPanel.Dock="Top" Padding="12,6" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1"
+                                            Visibility="{Binding HasChildOptions, Converter={StaticResource BoolToVis}}">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource RowButton}" Content="Copy list"
+                                                    Command="{Binding CopyOptionsCommand}"
+                                                    ToolTip="Copy every option as a table - value, label and, for a status, its state - to paste into Excel or a document" />
+                                            <Border Style="{StaticResource Segmented}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Options"
+                                                                 core:Ui.Count="{Binding ChildOptions.Count, StringFormat=N0}"
+                                                                 IsChecked="{Binding ShowOptionsList}" />
+                                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="All properties"
+                                                                 core:Ui.Count="{Binding ChildProperties.Count, StringFormat=N0}"
+                                                                 IsChecked="{Binding ShowAllProperties}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DockPanel>
+                                    </Border>
+
                                     <Grid>
                                         <!-- A property is looked at in order to use it somewhere else, so
                                              a click on the row copies its value - see the code-behind. -->
                                         <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding ChildProperties}"
                                                   RowStyle="{StaticResource CopyRow}" IsReadOnly="True"
-                                                  PreviewMouseLeftButtonUp="OnPropertyClicked">
+                                                  PreviewMouseLeftButtonUp="OnPropertyClicked"
+                                                  Visibility="{Binding IsOptionsListVisible, Converter={StaticResource NotBoolToVis}}">
                                             <DataGrid.Columns>
                                                 <DataGridTextColumn Header="Property" Binding="{Binding Name}" Width="170"
                                                                     HeaderStyle="{StaticResource PaneFirstHeader}">
@@ -1295,6 +1331,61 @@
                                                 </DataGridTextColumn>
                                                 <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="*"
                                                                     ElementStyle="{StaticResource CellMonoFull}" />
+                                            </DataGrid.Columns>
+                                        </DataGrid>
+
+                                        <!-- One row per option. A click copies the value - the number a query
+                                             or a flow needs; the menu has the label and the whole list. A status
+                                             column's options sit under the state each one belongs to. -->
+                                        <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding ChildOptionsView}"
+                                                  RowStyle="{StaticResource OptionRow}" IsReadOnly="True"
+                                                  VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                                                  PreviewMouseLeftButtonUp="OnOptionClicked"
+                                                  AutomationProperties.Name="Options of the selected column"
+                                                  Visibility="{Binding IsOptionsListVisible, Converter={StaticResource BoolToVis}}">
+                                            <DataGrid.GroupStyle>
+                                                <GroupStyle>
+                                                    <GroupStyle.HeaderTemplate>
+                                                        <DataTemplate>
+                                                            <Border Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Border}"
+                                                                    BorderThickness="0,0,0,1" Height="28" Padding="12,0">
+                                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                                                    <TextBlock Text="{Binding ItemCount}" Foreground="{DynamicResource Muted}" Margin="10,0,0,0" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </GroupStyle.HeaderTemplate>
+                                                </GroupStyle>
+                                            </DataGrid.GroupStyle>
+                                            <DataGrid.Columns>
+                                                <DataGridTextColumn Header="Value" Binding="{Binding Value}" Width="100"
+                                                                    HeaderStyle="{StaticResource PaneFirstHeader}"
+                                                                    ElementStyle="{StaticResource CellMonoFullFirst}" />
+                                                <DataGridTemplateColumn Header="Label" Width="*" SortMemberPath="Label">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <DockPanel Margin="8,0" VerticalAlignment="Center">
+                                                                <!-- The colour the option is drawn in on a form or chart, where it has one. -->
+                                                                <Border DockPanel.Dock="Left" Width="10" Height="10" CornerRadius="2" Margin="0,0,7,0"
+                                                                        BorderBrush="{DynamicResource Border2}" BorderThickness="1"
+                                                                        Background="{Binding Color}" ToolTip="{Binding Color}"
+                                                                        Visibility="{Binding Color, Converter={StaticResource EmptyToCollapsed}}" />
+                                                                <ContentControl DockPanel.Dock="Right" Style="{StaticResource Chip}" Content="default"
+                                                                                Margin="7,0,0,0" ToolTip="The status a record takes when it is moved into this state"
+                                                                                Visibility="{Binding IsDefaultForState, Converter={StaticResource BoolToVis}}" />
+                                                                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                                                           ToolTip="{Binding Label}" />
+                                                            </DockPanel>
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
+                                                <DataGridTextColumn Header="Statuses" Binding="{Binding Statuses}" Width="*"
+                                                                    ElementStyle="{StaticResource CellMuted}"
+                                                                    Visibility="{Binding Data.ChildOptionsAreStates, Source={StaticResource WindowProxy}, Converter={StaticResource BoolToVis}}" />
+                                                <DataGridTextColumn Header="Description" Binding="{Binding Description}" Width="*"
+                                                                    ElementStyle="{StaticResource CellMuted}"
+                                                                    Visibility="{Binding Data.ChildOptionsHaveDescriptions, Source={StaticResource WindowProxy}, Converter={StaticResource BoolToVis}}" />
                                             </DataGrid.Columns>
                                         </DataGrid>
 

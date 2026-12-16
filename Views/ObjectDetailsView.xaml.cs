@@ -31,4 +31,18 @@ public partial class ObjectDetailsView : ScreenView
             viewModel.CopyPropertyCommand.Execute(property);
         }
     }
+
+    /// <summary>Copies the clicked option's value, as a click on a property row copies its value.</summary>
+    private void OnOptionClicked(object sender, MouseButtonEventArgs e)
+    {
+        var grid = (DataGrid)sender;
+
+        // Null for the header, a group heading or the space below the rows.
+        if (ItemsControl.ContainerFromElement(grid, (DependencyObject)e.OriginalSource) is not DataGridRow row) return;
+
+        if (DataContext is ObjectDetailsViewModel viewModel && row.Item is ChoiceOption option)
+        {
+            viewModel.CopyOptionCommand.Execute(option);
+        }
+    }
 }

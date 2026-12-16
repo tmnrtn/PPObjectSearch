@@ -198,6 +198,42 @@ public partial class ObjectDetailsTableTests
     }
 
     [Fact]
+    public async Task A_status_column_shows_its_options_grouped_by_state()
+    {
+        var details = Account(Table(h => h
+            .OnJson(HttpMethod.Get, "/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata", """
+                {"value":[{"OptionSet":{"Options":[{"Value":0,"Label":{"UserLocalizedLabel":{"Label":"Active"}},"DefaultStatus":1}]}}]}
+                """)
+            .OnJson(HttpMethod.Get, $"/Attributes({StatusColumn})", """
+                {"LogicalName":"statuscode","OptionSet":{"Options":[
+                  {"Value":1,"Label":{"UserLocalizedLabel":{"Label":"In Progress"}},"State":0},
+                  {"Value":2,"Label":{"UserLocalizedLabel":{"Label":"On Hold"}},"State":0}]}}
+                """)));
+        await details.LoadAsync();
+
+        details.SelectedChild = details.Children[2];
+        await Until(() => !details.IsLoadingProperties && details.HasChildOptions);
+
+        Assert.True(details.IsOptionsListVisible);
+        Assert.True(details.ChildOptionsAreStatuses);
+        var group = Assert.Single(details.ChildOptionsView.Groups!.Cast<System.Windows.Data.CollectionViewGroup>());
+        Assert.Equal("Active  (state 0)", group.Name);
+        Assert.Equal(2, group.ItemCount);
+        Assert.True(details.ChildOptions[0].IsDefaultForState);
+
+        details.ShowAllProperties = true;
+
+        Assert.False(details.IsOptionsListVisible);
+        Assert.False(details.ShowOptionsList);
+
+        details.SelectedChild = details.Children[0];
+        await Until(() => !details.IsLoadingProperties && details.ChildProperties.Count > 0);
+
+        Assert.False(details.HasChildOptions);
+        Assert.Empty(details.ChildOptionsView.GroupDescriptions);
+    }
+
+    [Fact]
     public async Task A_child_whose_properties_cannot_be_read_says_why()
     {
         var details = Account(Table(h => h.OnError(HttpMethod.Get, "/Attributes(", HttpStatusCode.InternalServerError, "Metadata unavailable")));
@@ -241,7 +277,7 @@ public partial class ObjectDetailsTableTests
 
         slowName.SetResult(FakeHttpHandler.Json("""{"LogicalName":"name"}"""));
         slowNumber.SetResult(FakeHttpHandler.Json(FakeHttpHandler.ErrorJson("late failure"), HttpStatusCode.BadRequest));
-        await Until(() => details.Children[0].Properties is not null);
+        await Until(() => details.Children[0].Details is not null);
 
         Assert.Contains(details.ChildProperties, p => p.Value == "statuscode");
         Assert.DoesNotContain(details.ChildProperties, p => p.Value == "name");

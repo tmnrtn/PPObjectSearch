@@ -315,7 +315,7 @@ public class DataverseClientTableChildrenTests
             .OnJson(HttpMethod.Get, $"Attributes({column})", "{\"LogicalName\":\"c\",\"AttributeType\":\"Picklist\"}");
         using var client = Fakes.Dataverse(handler);
 
-        var properties = await client.GetChildPropertiesAsync(Child(query));
+        var properties = (await client.GetChildDetailsAsync(Child(query))).Properties;
 
         Assert.Equal(new[] { Api + query, Api + query[..query.IndexOf('?')], Api + $"EntityDefinitions({TableId})/Attributes({column})" },
             handler.Requests.Select(r => r.Url));
@@ -329,7 +329,7 @@ public class DataverseClientTableChildrenTests
         var handler = new FakeHttpHandler().OnError(HttpMethod.Get, "systemforms(", HttpStatusCode.NotFound, "gone");
         using var client = Fakes.Dataverse(handler);
 
-        await Assert.ThrowsAsync<DataverseException>(() => client.GetChildPropertiesAsync(Child($"systemforms({Guid.NewGuid()})")));
+        await Assert.ThrowsAsync<DataverseException>(() => client.GetChildDetailsAsync(Child($"systemforms({Guid.NewGuid()})")));
         Assert.Single(handler.Requests);
     }
 
@@ -343,9 +343,118 @@ public class DataverseClientTableChildrenTests
             $"\"_ownerid_value\":\"o-1\",\"_ownerid_value{Formatted}\":\"Tom\",\"isdefault\":true}}");
         using var client = Fakes.Dataverse(handler);
 
-        var properties = await client.GetChildPropertiesAsync(Child("systemforms(x)"));
+        var properties = (await client.GetChildDetailsAsync(Child("systemforms(x)"))).Properties;
 
         Assert.Equal(FormMergedWithFormattedValues, properties.Select(p => $"{p.Name}={p.Value}"));
+    }
+
+    // ---- Choice options ----
+
+    private static string Option(int value, string label, string extra = "") =>
+        $"{{\"Value\":{value},\"Label\":{Label(label)}{extra}}}";
+
+    [Fact]
+    public async Task Status_column_options_are_grouped_by_state_and_named_from_the_state_column()
+    {
+        var column = Guid.NewGuid();
+        var query = $"EntityDefinitions({TableId})/Attributes({column})/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$expand=OptionSet";
+        var handler = new FakeHttpHandler()
+            .OnJson(HttpMethod.Get, "/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata", Page(
+                "{\"LogicalName\":\"statecode\",\"OptionSet\":{\"Options\":[" +
+                Option(0, "Active", ",\"DefaultStatus\":1") + "," + Option(1, "Resolved", ",\"DefaultStatus\":5") + "]}}"))
+            .OnJson(HttpMethod.Get, $"Attributes({column})",
+                "{\"LogicalName\":\"statuscode\",\"OptionSet\":{\"Options\":[" +
+                Option(5, "Problem Solved", ",\"State\":1,\"Color\":\"#00ff00\"") + "," +
+                Option(1, "In Progress", ",\"State\":0,\"Color\":\"not a colour\"") + "," +
+                Option(2, "On Hold", ",\"State\":0") + "]}}");
+        using var client = Fakes.Dataverse(handler);
+
+        var options = (await client.GetChildDetailsAsync(Child(query))).Options;
+
+        Assert.Equal(new[] { 1, 2, 5 }, options.Select(o => o.Value));
+        Assert.Equal(new[] { "Active  (state 0)", "Active  (state 0)", "Resolved  (state 1)" }, options.Select(o => o.StateGroup));
+        Assert.Equal(new[] { true, false, true }, options.Select(o => o.IsDefaultForState));
+        Assert.Equal(new[] { null, null, "#00ff00" }, options.Select(o => o.Color));
+        Assert.Equal(Api + $"EntityDefinitions({TableId})/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata?$select=LogicalName&$expand=OptionSet",
+            handler.Requests[1].Url);
+    }
+
+    [Fact]
+    public async Task State_column_options_list_their_statuses()
+    {
+        var column = Guid.NewGuid();
+        var query = $"EntityDefinitions({TableId})/Attributes({column})/Microsoft.Dynamics.CRM.StateAttributeMetadata?$expand=OptionSet";
+        var handler = new FakeHttpHandler()
+            .OnJson(HttpMethod.Get, "/Attributes/Microsoft.Dynamics.CRM.StatusAttributeMetadata", Page(
+                "{\"LogicalName\":\"statuscode\",\"OptionSet\":{\"Options\":[" +
+                Option(1, "In Progress", ",\"State\":0") + "," + Option(2, "On Hold", ",\"State\":0") + "," +
+                Option(5, "Problem Solved", ",\"State\":1") + "]}}"))
+            .OnJson(HttpMethod.Get, $"Attributes({column})",
+                "{\"OptionSet\":{\"Options\":[" + Option(0, "Active", ",\"DefaultStatus\":1") + "," +
+                Option(1, "Resolved", ",\"DefaultStatus\":5") + "]}}");
+        using var client = Fakes.Dataverse(handler);
+
+        var options = (await client.GetChildDetailsAsync(Child(query))).Options;
+
+        Assert.Equal(new[] { "In Progress (1), On Hold (2)", "Problem Solved (5)" }, options.Select(o => o.Statuses));
+    }
+
+    [Fact]
+    public async Task Status_options_keep_their_numbers_when_the_state_column_cannot_be_read()
+    {
+        var column = Guid.NewGuid();
+        var query = $"EntityDefinitions({TableId})/Attributes({column})/Microsoft.Dynamics.CRM.StatusAttributeMetadata?$expand=OptionSet";
+        var handler = new FakeHttpHandler()
+            .OnError(HttpMethod.Get, "/Attributes/Microsoft.Dynamics.CRM.StateAttributeMetadata", HttpStatusCode.Forbidden, "no")
+            .OnJson(HttpMethod.Get, $"Attributes({column})",
+                "{\"OptionSet\":{\"Options\":[" + Option(1, "In Progress", ",\"State\":0") + "]}}");
+        using var client = Fakes.Dataverse(handler);
+
+        var option = Assert.Single((await client.GetChildDetailsAsync(Child(query))).Options);
+
+        Assert.Equal("State 0", option.StateGroup);
+    }
+
+    [Fact]
+    public void Yes_no_options_are_read_from_their_named_options()
+    {
+        var json = "{\"OptionSet\":{\"TrueOption\":" + Option(1, "Yes") + ",\"FalseOption\":" + Option(0, "No") + "}}";
+
+        var options = ChoiceOptionReader.Read(JsonDocument.Parse(json).RootElement);
+
+        Assert.Equal(new[] { "0 No", "1 Yes" }, options.Select(o => $"{o.Value} {o.Label}"));
+    }
+
+    [Fact]
+    public void A_plain_choice_copies_as_value_and_label_columns()
+    {
+        var options = new[]
+        {
+            new ChoiceOption { Value = 1, Label = "Phone" },
+            new ChoiceOption { Value = 2, Label = "E-mail\tor\r\nletter" }
+        };
+
+        Assert.Equal("Value\tLabel\n1\tPhone\n2\tE-mail or letter\n".Replace("\n", Environment.NewLine),
+            ChoiceOptionList.ToTabSeparated(options));
+    }
+
+    [Fact]
+    public void Status_options_copy_with_their_state_and_description()
+    {
+        var options = new[]
+        {
+            new ChoiceOption { Value = 1, Label = "In Progress", State = 0, StateLabel = "Active", IsDefaultForState = true },
+            new ChoiceOption { Value = 2, Label = "On Hold", State = 0, StateLabel = "Active", Description = "Waiting" }
+        };
+
+        var lines = ChoiceOptionList.ToTabSeparated(options).Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Equal(new[]
+        {
+            "Value\tLabel\tState\tState label\tDefault for state\tDescription",
+            "1\tIn Progress\t0\tActive\tYes\t",
+            "2\tOn Hold\t0\tActive\t\tWaiting"
+        }, lines);
     }
 
     // ---- RecordProperties.Flatten ----
