@@ -4,6 +4,7 @@
                   xmlns:core="clr-namespace:PPObjectSearch.Core"
                   xmlns:local="clr-namespace:PPObjectSearch.Views"
                   xmlns:models="clr-namespace:PPObjectSearch.Models"
+                  xmlns:services="clr-namespace:PPObjectSearch.Services"
                   xmlns:vm="clr-namespace:PPObjectSearch.ViewModels"
                   ScreenTitle="{Binding Title}"
                   WindowHeight="800"
@@ -1787,6 +1788,627 @@
 
                                     <ProgressBar Style="{StaticResource BusyBar}" VerticalAlignment="Top"
                                                  Visibility="{Binding IsLoadingDetails, Converter={StaticResource BoolToVis}}" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <Border Grid.Row="3" Style="{StaticResource StatusBar}">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding ShowingSummary}" Style="{StaticResource StatusCount}"
+                                           VerticalAlignment="Center" Margin="12,0,0,0" />
+                                <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}" Foreground="{DynamicResource Muted}"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <!-- ============================================================ plug-ins -->
+                <!-- As the Plug-in Registration Tool lists them: assembly, type, step, image - or by table or message. -->
+                <TabItem Header="Plug-ins" Tag="{x:Static vm:AdminTab.Plugins}" core:Ui.Count="{Binding Plugins.CountAll, StringFormat=N0}">
+                    <TabItem.Resources>
+                        <!-- A label and a value on one line of a detail pane. -->
+                        <Style TargetType="DockPanel" x:Key="DetailRow">
+                            <Setter Property="LastChildFill" Value="True" />
+                        </Style>
+                        <Style TargetType="TextBlock" x:Key="RowKey" BasedOn="{StaticResource DetailKey}">
+                            <Setter Property="Width" Value="128" />
+                            <Setter Property="DockPanel.Dock" Value="Left" />
+                        </Style>
+
+                        <!-- Column names as chips: filtering columns, image columns. -->
+                        <DataTemplate x:Key="ColumnChip">
+                            <ContentControl Style="{StaticResource Chip}" Margin="0,0,4,4" Content="{Binding}"
+                                            core:CopyOnClick.IsEnabled="True" core:CopyOnClick.Text="{Binding}" />
+                        </DataTemplate>
+
+                        <DataTemplate DataType="{x:Type vm:PluginStepDetail}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Step.Name}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                                           core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                <TextBlock Text="{Binding Step.Description}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Visibility="{Binding Step.Description, Converter={StaticResource EmptyToCollapsed}}" />
+                                <WrapPanel Margin="0,8,0,4">
+                                    <ContentControl Style="{StaticResource Chip}" Margin="0,0,4,4" Content="{Binding Step.StageShown}" />
+                                    <ContentControl Margin="0,0,4,4" Content="{Binding Step.ModeShown}">
+                                        <ContentControl.Style>
+                                            <Style TargetType="ContentControl" BasedOn="{StaticResource Chip}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Step.IsAsync}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource BlueSoft}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource BlueSoft}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource Blue}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ContentControl.Style>
+                                    </ContentControl>
+                                    <ContentControl Margin="0,0,4,4" Content="{Binding Step.StateLabel}">
+                                        <ContentControl.Style>
+                                            <Style TargetType="ContentControl" BasedOn="{StaticResource ChipGreen}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Step.IsEnabled}" Value="False">
+                                                        <Setter Property="Background" Value="{DynamicResource Surface2}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ContentControl.Style>
+                                    </ContentControl>
+                                    <ContentControl Style="{StaticResource Chip}" Margin="0,0,4,4" Foreground="{DynamicResource Muted}">
+                                        <ContentControl.Content>
+                                            <TextBlock Text="{Binding Step.IsManaged, Converter={StaticResource YesNo}, StringFormat=Managed: {0}}" />
+                                        </ContentControl.Content>
+                                    </ContentControl>
+                                </WrapPanel>
+
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Message" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Step.Message, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Primary table" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Step.TableShown}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}" Visibility="{Binding Step.SecondaryTable, Converter={StaticResource EmptyToCollapsed}}">
+                                    <TextBlock Text="Secondary table" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Step.SecondaryTable}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Stage" Style="{StaticResource RowKey}"
+                                               ToolTip="Pre-validation runs outside the transaction, Pre-operation inside it before the change is saved, Post-operation after." />
+                                    <TextBlock Text="{Binding Step.StageShown}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Execution mode" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Step.ModeShown}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Execution order" Style="{StaticResource RowKey}"
+                                               ToolTip="The step's rank: of the steps in the same stage on the same message and table, lower runs first." />
+                                    <TextBlock Text="{Binding Step.Rank, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Deployment" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Step.Deployment, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="{Binding HandlerKindShown}" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding HandlerShown}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}" Visibility="{Binding Assembly, Converter={StaticResource EmptyToCollapsed}}">
+                                    <TextBlock Text="Assembly" Style="{StaticResource RowKey}" />
+                                    <TextBlock Style="{StaticResource DetailValue}">
+                                        <Run Text="{Binding Assembly.Name, Mode=OneWay}" />
+                                        <Run Text="{Binding Assembly.Version, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
+                                    </TextBlock>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Run in user's context" Style="{StaticResource RowKey}"
+                                               ToolTip="Who the step runs as: the user who made the change, or the user it impersonates." />
+                                    <TextBlock core:CopyOnClick.IsEnabled="False">
+                                        <Hyperlink Command="{Binding DataContext.Plugins.ShowUserCommand, RelativeSource={RelativeSource AncestorType=local:ScreenView}}"
+                                                   ToolTip="Show this user on the Users tab">
+                                            <Run Text="{Binding Step.ImpersonatingUser, Mode=OneWay}" />
+                                        </Hyperlink>
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource DetailValue}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Step.ImpersonatingUserId}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="Calling user">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource DetailValue}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Step.ImpersonatingUserId}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}" Visibility="{Binding Step.IsAsync, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="Delete when done" Style="{StaticResource RowKey}"
+                                               ToolTip="Whether the system job of a successful run is deleted (asynchronous steps only)." />
+                                    <TextBlock Text="{Binding Step.AsyncAutoDelete, Converter={StaticResource YesNo}}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Secure configuration" Style="{StaticResource RowKey}"
+                                               ToolTip="Only system administrators can read a step's secure configuration; it is not shown here." />
+                                    <TextBlock Text="{Binding Step.HasSecureConfiguration, Converter={StaticResource YesNo}, StringFormat=Set: {0}}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Created" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Step.CreatedOn, StringFormat={}{0:yyyy-MM-dd HH:mm}, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Modified" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Step.ModifiedOn, StringFormat={}{0:yyyy-MM-dd HH:mm}, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Step id" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Step.Id}" Style="{StaticResource DetailValue}" FontFamily="{StaticResource MonoFont}" />
+                                </DockPanel>
+
+                                <TextBlock Text="Filtering columns" Style="{StaticResource SectionHeading}" Margin="0,10,0,6" />
+                                <Border Style="{StaticResource Banner}" Margin="0,0,0,6" Visibility="{Binding Step.RunsOnEveryColumn, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock TextWrapping="Wrap"
+                                               Text="None chosen: this step runs whenever the row is saved, whichever columns changed." />
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding Step.FilteringColumns}" ItemTemplate="{StaticResource ColumnChip}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                                <TextBlock Text="Not used by this message." Foreground="{DynamicResource Faint}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding Step.FiltersOnColumns}" Value="False" />
+                                                        <Condition Binding="{Binding Step.FilteringColumns.Count}" Value="0" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <StackPanel Visibility="{Binding Step.Configuration, Converter={StaticResource EmptyToCollapsed}}">
+                                    <TextBlock Text="Unsecure configuration" Style="{StaticResource SectionHeading}" Margin="0,10,0,6" />
+                                    <TextBox Style="{StaticResource CodeBox}" Text="{Binding Step.Configuration, Mode=OneWay}" MaxHeight="180"
+                                             TextWrapping="Wrap" BorderThickness="1" BorderBrush="{DynamicResource Border}"
+                                             AutomationProperties.Name="Unsecure configuration" />
+                                </StackPanel>
+
+                                <TextBlock Style="{StaticResource SectionHeading}" Margin="0,10,0,6">
+                                    <Run Text="Images" />
+                                    <Run Text="{Binding Images.Count, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
+                                </TextBlock>
+                                <TextBlock Text="No images: the plug-in gets only what the message carries." Foreground="{DynamicResource Faint}" TextWrapping="Wrap"
+                                           Visibility="{Binding HasImages, Converter={StaticResource NotBoolToVis}}" />
+                                <ItemsControl ItemsSource="{Binding Images}" Focusable="False" Visibility="{Binding HasImages, Converter={StaticResource BoolToVis}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="4" Padding="10,8" Margin="0,0,0,6">
+                                                <StackPanel>
+                                                    <DockPanel>
+                                                        <ContentControl DockPanel.Dock="Right" Style="{StaticResource Chip}" Content="{Binding ImageTypeShown}" />
+                                                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left">
+                                                            <Run Text="{Binding Name, Mode=OneWay}" />
+                                                            <Run Text="{Binding EntityAlias, Mode=OneWay, StringFormat=alias {0}}" FontWeight="Normal" Foreground="{DynamicResource Muted}" />
+                                                        </TextBlock>
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding MessagePropertyName, StringFormat=Message property: {0}}" FontSize="11" Foreground="{DynamicResource Muted}"
+                                                               Margin="0,2,0,6" Visibility="{Binding MessagePropertyName, Converter={StaticResource EmptyToCollapsed}}" />
+                                                    <TextBlock Text="All columns - every column of the row is read for this image." FontSize="11" Foreground="{DynamicResource Amber}"
+                                                               TextWrapping="Wrap" Visibility="{Binding HasAllColumns, Converter={StaticResource BoolToVis}}" />
+                                                    <ItemsControl ItemsSource="{Binding Columns}" ItemTemplate="{StaticResource ColumnChip}" Focusable="False">
+                                                        <ItemsControl.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <WrapPanel />
+                                                            </ItemsPanelTemplate>
+                                                        </ItemsControl.ItemsPanel>
+                                                    </ItemsControl>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="{x:Type vm:PluginImageDetail}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Image.Name}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                                           core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                <WrapPanel Margin="0,8,0,4">
+                                    <ContentControl Style="{StaticResource Chip}" Margin="0,0,4,4" Content="{Binding Image.ImageTypeShown}" />
+                                </WrapPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Step" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Step.Name, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Entity alias" Style="{StaticResource RowKey}"
+                                               ToolTip="The key the plug-in reads the image by, in PreEntityImages or PostEntityImages." />
+                                    <TextBlock Text="{Binding Image.EntityAlias, TargetNullValue=—}" Style="{StaticResource DetailValue}" FontFamily="{StaticResource MonoFont}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Message property" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Image.MessagePropertyName, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Managed" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Image.IsManaged, Converter={StaticResource YesNo}}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Image id" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Image.Id}" Style="{StaticResource DetailValue}" FontFamily="{StaticResource MonoFont}" />
+                                </DockPanel>
+
+                                <TextBlock Text="Columns" Style="{StaticResource SectionHeading}" Margin="0,10,0,6" />
+                                <Border Style="{StaticResource Banner}" Margin="0,0,0,6" Visibility="{Binding Image.HasAllColumns, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock TextWrapping="Wrap" Text="All columns: every column of the row is read for this image, which costs time on every run." />
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding Image.Columns}" ItemTemplate="{StaticResource ColumnChip}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="{x:Type vm:PluginAssemblyDetail}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Assembly.Name}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                                           core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                <TextBlock Text="{Binding Assembly.Description}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Visibility="{Binding Assembly.Description, Converter={StaticResource EmptyToCollapsed}}" />
+                                <WrapPanel Margin="0,8,0,4">
+                                    <ContentControl Style="{StaticResource Chip}" Margin="0,0,4,4" Content="{Binding Assembly.Isolation}"
+                                                    Visibility="{Binding Assembly.Isolation, Converter={StaticResource EmptyToCollapsed}}" />
+                                    <ContentControl Style="{StaticResource Chip}" Margin="0,0,4,4" Content="{Binding Assembly.ManagedLabel}" Foreground="{DynamicResource Muted}" />
+                                    <ContentControl Style="{StaticResource Chip}" Margin="0,0,4,4" Content="Microsoft" Foreground="{DynamicResource Muted}"
+                                                    Visibility="{Binding Assembly.IsMicrosoft, Converter={StaticResource BoolToVis}}" />
+                                </WrapPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Version" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Assembly.Version, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Culture" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Assembly.Culture, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Public key token" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Assembly.PublicKeyToken, TargetNullValue=—}" Style="{StaticResource DetailValue}" FontFamily="{StaticResource MonoFont}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Isolation mode" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Assembly.Isolation, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Location" Style="{StaticResource RowKey}" ToolTip="Where the assembly is stored: the database, disk or the GAC." />
+                                    <TextBlock Text="{Binding Assembly.Source, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}" Visibility="{Binding Assembly.Package, Converter={StaticResource EmptyToCollapsed}}">
+                                    <TextBlock Text="Package" Style="{StaticResource RowKey}" ToolTip="The plug-in package (dependent assembly) it was deployed in." />
+                                    <TextBlock Text="{Binding Assembly.Package}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Types" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding TypeCount, StringFormat=N0}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Steps" Style="{StaticResource RowKey}" />
+                                    <TextBlock Style="{StaticResource DetailValue}">
+                                        <Run Text="{Binding StepCount, Mode=OneWay, StringFormat=N0}" />
+                                        <Run Text="{Binding DisabledCount, Mode=OneWay, StringFormat=({0:N0} disabled)}" Foreground="{DynamicResource Muted}" />
+                                    </TextBlock>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Created" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Assembly.CreatedOn, StringFormat={}{0:yyyy-MM-dd HH:mm}, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Modified" Style="{StaticResource RowKey}" ToolTip="Changes when a new build of the assembly is registered." />
+                                    <TextBlock Text="{Binding Assembly.ModifiedOn, StringFormat={}{0:yyyy-MM-dd HH:mm}, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Assembly id" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Assembly.Id}" Style="{StaticResource DetailValue}" FontFamily="{StaticResource MonoFont}" />
+                                </DockPanel>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="{x:Type vm:PluginTypeDetail}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Type.TypeName}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                                           core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                <TextBlock Text="{Binding Type.Description}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Visibility="{Binding Type.Description, Converter={StaticResource EmptyToCollapsed}}" />
+                                <WrapPanel Margin="0,8,0,4">
+                                    <ContentControl Style="{StaticResource Chip}" Margin="0,0,4,4" Content="{Binding Type.Kind}" />
+                                </WrapPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Assembly" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Type.Assembly, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}" Visibility="{Binding Type.ShownFriendlyName, Converter={StaticResource EmptyToCollapsed}}">
+                                    <TextBlock Text="Friendly name" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Type.ShownFriendlyName}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}" Visibility="{Binding Type.WorkflowActivityGroup, Converter={StaticResource EmptyToCollapsed}}">
+                                    <TextBlock Text="Workflow group" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Type.WorkflowActivityGroup}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Steps" Style="{StaticResource RowKey}" />
+                                    <TextBlock Style="{StaticResource DetailValue}">
+                                        <Run Text="{Binding StepCount, Mode=OneWay, StringFormat=N0}" />
+                                        <Run Text="{Binding DisabledCount, Mode=OneWay, StringFormat=({0:N0} disabled)}" Foreground="{DynamicResource Muted}" />
+                                    </TextBlock>
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Type id" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Type.Id}" Style="{StaticResource DetailValue}" FontFamily="{StaticResource MonoFont}" />
+                                </DockPanel>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="{x:Type vm:PluginEndpointDetail}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Endpoint.Name}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                                           core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                <TextBlock Text="{Binding Endpoint.Description}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           Visibility="{Binding Endpoint.Description, Converter={StaticResource EmptyToCollapsed}}" />
+                                <WrapPanel Margin="0,8,0,4">
+                                    <ContentControl Style="{StaticResource Chip}" Margin="0,0,4,4" Content="{Binding Endpoint.Contract}"
+                                                    Visibility="{Binding Endpoint.Contract, Converter={StaticResource EmptyToCollapsed}}" />
+                                </WrapPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Posts to" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Endpoint.Target, TargetNullValue=—}" Style="{StaticResource DetailValue}" FontFamily="{StaticResource MonoFont}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Message format" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Endpoint.Format, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Authentication" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Endpoint.Auth, TargetNullValue=—}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Steps" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding StepCount, StringFormat=N0}" Style="{StaticResource DetailValue}" />
+                                </DockPanel>
+                                <DockPanel Style="{StaticResource DetailRow}">
+                                    <TextBlock Text="Endpoint id" Style="{StaticResource RowKey}" />
+                                    <TextBlock Text="{Binding Endpoint.Id}" Style="{StaticResource DetailValue}" FontFamily="{StaticResource MonoFont}" />
+                                </DockPanel>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate DataType="{x:Type vm:PluginGroupDetail}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding KindLabel}" Foreground="{DynamicResource Muted}" FontSize="11" />
+                                <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                                           core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                <TextBlock Text="Expand it to see the steps in the order they run: stage, then execution order." Foreground="{DynamicResource Faint}"
+                                           TextWrapping="Wrap" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </TabItem.Resources>
+
+                    <Grid DataContext="{Binding Plugins}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="2" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="16,10,16,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Style="{StaticResource Segmented}" ToolTip="How the tree is arranged">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Assembly" GroupName="PluginGrouping"
+                                                 ToolTip="Assembly, plug-in type, step, image - as the Plug-in Registration Tool lists them"
+                                                 IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Assembly}" />
+                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Table" GroupName="PluginGrouping"
+                                                 ToolTip="Everything that runs on each table, by message, in the order it runs"
+                                                 IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Table}" />
+                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Message" GroupName="PluginGrouping"
+                                                 ToolTip="Each message, by table, in the order its steps run"
+                                                 IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Message}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Style="{StaticResource Segmented}" Margin="12,0,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="All" GroupName="PluginState"
+                                                 core:Ui.Count="{Binding CountAll, StringFormat=N0}"
+                                                 IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=All}" />
+                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Enabled" GroupName="PluginState"
+                                                 core:Ui.Count="{Binding CountEnabled, StringFormat=N0}"
+                                                 IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Enabled}" />
+                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Disabled" GroupName="PluginState"
+                                                 core:Ui.Count="{Binding CountDisabled, StringFormat=N0}"
+                                                 IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Disabled}" />
+                                </StackPanel>
+                            </Border>
+
+                            <CheckBox Grid.Column="2" Content="Microsoft's" IsChecked="{Binding ShowMicrosoft}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                      ToolTip="Show Dataverse's and Microsoft's own assemblies and steps too - thousands, in most environments" />
+
+                            <TextBox AutomationProperties.Name="Step, message, table, column, type or assembly" Grid.Column="3" Height="30" Margin="12,0,0,0"
+                                     core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Step, message, table, column, type or assembly"
+                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
+
+                            <StackPanel Grid.Column="4" Orientation="Horizontal">
+                                <Button AutomationProperties.Name="Expand all" Style="{StaticResource IconButton}" Content="&#xE8A9;" Margin="8,0,0,0"
+                                        Command="{Binding ExpandAllCommand}" ToolTip="Expand all - down to the steps" />
+                                <Button AutomationProperties.Name="Collapse all" Style="{StaticResource IconButton}" Content="&#xE8AA;" Margin="4,0,0,0"
+                                        Command="{Binding CollapseAllCommand}" ToolTip="Collapse all" />
+                                <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="4,0,0,0"
+                                        Command="{Binding RefreshCommand}" ToolTip="Refresh - read the assemblies, steps and images again" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
+                        <ProgressBar Grid.Row="1" Style="{StaticResource BusyBar}"
+                                     Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MinWidth="440" />
+                                <ColumnDefinition Width="500" MinWidth="360" />
+                            </Grid.ColumnDefinitions>
+
+                            <TreeView ItemsSource="{Binding Roots}" BorderThickness="0" Padding="8,6" Background="Transparent"
+                                      AutomationProperties.Name="Plug-in registrations"
+                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                      TreeViewItem.Selected="OnPluginNodeSelected">
+                                <TreeView.ItemContainerStyle>
+                                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                                    </Style>
+                                </TreeView.ItemContainerStyle>
+                                <TreeView.ItemTemplate>
+                                    <HierarchicalDataTemplate DataType="{x:Type services:PluginTreeNode}" ItemsSource="{Binding Children}">
+                                        <StackPanel Orientation="Horizontal" Margin="0,2" ToolTip="{Binding Subtitle}">
+                                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Margin="0,0,7,0"
+                                                       Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Assembly}">
+                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Endpoint}">
+                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Table}">
+                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsDisabled}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <ContentControl Margin="8,0,0,0" Content="Disabled" Foreground="{DynamicResource Muted}"
+                                                            Style="{StaticResource Chip}" Visibility="{Binding IsDisabled, Converter={StaticResource BoolToVis}}" />
+                                            <ContentControl Margin="8,0,0,0" Content="Async" Visibility="{Binding IsAsync, Converter={StaticResource BoolToVis}}">
+                                                <ContentControl.Style>
+                                                    <Style TargetType="ContentControl" BasedOn="{StaticResource Chip}">
+                                                        <Setter Property="Background" Value="{DynamicResource BlueSoft}" />
+                                                        <Setter Property="BorderBrush" Value="{DynamicResource BlueSoft}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource Blue}" />
+                                                    </Style>
+                                                </ContentControl.Style>
+                                            </ContentControl>
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Amber}" Visibility="{Binding IsWarning, Converter={StaticResource BoolToVis}}"
+                                                       ToolTip="Runs on every column, or images every column" />
+                                            <TextBlock Text="{Binding Subtitle}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Muted}" />
+                                            <TextBlock Text="{Binding CountShown}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Faint}" />
+                                        </StackPanel>
+                                    </HierarchicalDataTemplate>
+                                </TreeView.ItemTemplate>
+                            </TreeView>
+                            <TextBlock Text="No plug-in registrations match. Try the Microsoft's box, or clear the search."
+                                       VerticalAlignment="Top" IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyDetail}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding Roots.Count}" Value="0" />
+                                                    <Condition Binding="{Binding IsBusy}" Value="False" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <!-- The selected node -->
+                            <!-- Drag the pane's left edge to resize it. -->
+                            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                                          Background="Transparent" Panel.ZIndex="1" ResizeDirection="Columns"
+                                          ToolTip="Drag to resize" />
+                            <Border Grid.Column="1" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0">
+                                <Grid>
+                                    <TextBlock Text="Select an assembly, plug-in type, step or image to see how it is registered: a step's message, stage, mode, execution order, filtering columns and images.">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyDetail}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Detail}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+
+                                    <DockPanel Visibility="{Binding Detail, Converter={StaticResource EmptyToCollapsed}}">
+                                        <Border DockPanel.Dock="Top" Style="{StaticResource PaneHeading}" BorderThickness="0,0,0,1">
+                                            <DockPanel VerticalAlignment="Center">
+                                                <!-- The trace log and App Insights for it, in its details. -->
+                                                <Button DockPanel.Dock="Right" Command="{Binding OpenDetailsCommand}" Content="Open details →"
+                                                        ToolTip="Open it in its details window: solutions, layers, dependencies and the plug-in trace log">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource RowButton}">
+                                                            <Style.Triggers>
+                                                                <Trigger Property="IsEnabled" Value="False">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                                <TextBlock Text="{Binding SelectedNode.Kind}" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </Border>
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                            <ContentControl Content="{Binding Detail}" Margin="16,14,16,14" Focusable="False" />
+                                        </ScrollViewer>
+                                    </DockPanel>
                                 </Grid>
                             </Border>
                         </Grid>
