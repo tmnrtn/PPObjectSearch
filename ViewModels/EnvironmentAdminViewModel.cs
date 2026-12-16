@@ -15,7 +15,8 @@ public enum AdminTab
     Teams,
     Roles,
     Mailboxes,
-    Queues
+    Queues,
+    Plugins
 }
 
 public enum UserStatusFilter { All, Enabled, Disabled }
@@ -44,12 +45,13 @@ public sealed record AdminLocation(AdminTab Tab, Guid? Id, string? Label)
     internal static string TabName(AdminTab tab) => tab switch
     {
         AdminTab.Roles => "Security roles",
+        AdminTab.Plugins => "Plug-ins",
         _ => tab.ToString()
     };
 }
 
 /// <summary>
-/// Users, teams, security roles, mailboxes and queues in one environment. Read-only: each tab
+/// Users, teams, security roles, mailboxes, queues and plug-in registrations in one environment. Read-only: each tab
 /// reads the first time it is opened, and links between them - a user's role, a team's members,
 /// a queue's mailbox - move to the other tab with that row selected.
 /// </summary>
@@ -72,6 +74,7 @@ public sealed class EnvironmentAdminViewModel : ObservableObject, IDisposable
         Roles = new AdminRolesViewModel(this, client);
         Mailboxes = new AdminMailboxesViewModel(this, client);
         Queues = new AdminQueuesViewModel(this, client);
+        Plugins = new AdminPluginsViewModel(this, client);
         _selectedTab = tab;
 
         BackCommand = new AsyncRelayCommand(_ => GoAsync(_back, _forward), _ => CanGoBack);
@@ -133,7 +136,7 @@ public sealed class EnvironmentAdminViewModel : ObservableObject, IDisposable
     public EnvironmentSessionViewModel Session { get; }
     public string Title => $"Environment admin — {Session.Title}";
 
-    /// <summary>The tab showing - users, teams, roles, mailboxes or queues - as the filters leave it, to a CSV file.</summary>
+    /// <summary>The tab showing - users, teams, roles, mailboxes, queues or plug-in steps - as the filters leave it, to a CSV file.</summary>
     public RelayCommand ExportCsvCommand => _exportCsvCommand ??= new RelayCommand(_ => ExportCsv());
     private RelayCommand? _exportCsvCommand;
 
@@ -166,6 +169,7 @@ public sealed class EnvironmentAdminViewModel : ObservableObject, IDisposable
     public AdminRolesViewModel Roles { get; }
     public AdminMailboxesViewModel Mailboxes { get; }
     public AdminQueuesViewModel Queues { get; }
+    public AdminPluginsViewModel Plugins { get; }
 
     private AdminTab _selectedTab;
     public AdminTab SelectedTab
@@ -183,6 +187,7 @@ public sealed class EnvironmentAdminViewModel : ObservableObject, IDisposable
         AdminTab.Teams => Teams,
         AdminTab.Roles => Roles,
         AdminTab.Mailboxes => Mailboxes,
+        AdminTab.Plugins => Plugins,
         _ => Queues
     };
 

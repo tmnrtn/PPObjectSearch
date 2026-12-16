@@ -202,6 +202,7 @@ public sealed class CommandPaletteViewModel : ObservableObject
             new() { Title = "Security roles", Group = admin, Command = session.EnvironmentAdminCommand, Parameter = "Roles" },
             new() { Title = "Mailboxes", Group = admin, Command = session.EnvironmentAdminCommand, Parameter = "Mailboxes" },
             new() { Title = "Queues", Group = admin, Command = session.EnvironmentAdminCommand, Parameter = "Queues" },
+            new() { Title = "Plug-ins", Group = admin, Detail = "assemblies, steps and images, as the Plug-in Registration Tool lists them", Command = session.EnvironmentAdminCommand, Parameter = "Plugins" },
 
             new() { Title = "Entra team sync…", Group = env, Detail = "writes", Command = session.EntraTeamSyncCommand },
             new() { Title = "Queue membership sync…", Group = env, Detail = "writes", Command = session.QueueSyncCommand },

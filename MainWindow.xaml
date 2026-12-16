@@ -347,7 +347,7 @@
                             </Button>
                         </UniformGrid>
 
-                        <!-- Read-only: who is here, what they can do, and how mail reaches them. -->
+                        <!-- Read-only: who is here, what they can do, how mail reaches them, and what plug-ins run. -->
                         <TextBlock Text="ADMIN" Style="{StaticResource SidebarGroup}" />
                         <UniformGrid Columns="2">
                             <Button Style="{StaticResource SidebarLeft}" Command="{Binding EnvironmentAdminCommand}" CommandParameter="Users"
@@ -379,13 +379,22 @@
                                 </StackPanel>
                             </Button>
                         </UniformGrid>
-                        <Button Style="{StaticResource SidebarAction}" Command="{Binding EnvironmentAdminCommand}" CommandParameter="Queues"
-                                ToolTip="Owner, email settings, mailbox and members">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource SidebarGlyph}" Text="&#xE8FD;" />
-                                <TextBlock Text="Queues" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </Button>
+                        <UniformGrid Columns="2">
+                            <Button Style="{StaticResource SidebarLeft}" Command="{Binding EnvironmentAdminCommand}" CommandParameter="Queues"
+                                    ToolTip="Owner, email settings, mailbox and members">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource SidebarGlyph}" Text="&#xE8FD;" />
+                                    <TextBlock Text="Queues" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource SidebarRight}" Command="{Binding EnvironmentAdminCommand}" CommandParameter="Plugins"
+                                    ToolTip="Plug-in assemblies, steps and images, as the Plug-in Registration Tool lists them">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource SidebarGlyph}" Text="&#xE943;" />
+                                    <TextBlock Text="Plug-ins" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Button>
+                        </UniformGrid>
 
                         <!-- The environment's only tools that change it: each previews and asks first. -->
                         <StackPanel Orientation="Horizontal">

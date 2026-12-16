@@ -132,7 +132,8 @@ straight into the maker portal.
   across environments, with column-level audit gaps, link sync state and the search index. See
   [Table settings](#table-settings).
 - **Environment admin** (in the sidebar, under the selected environment) — read-only views of
-  users, teams, security roles, mailboxes and queues. See [Environment admin](#environment-admin).
+  users, teams, security roles, mailboxes, queues and plug-in registrations. See
+  [Environment admin](#environment-admin).
 - **Changes** (in the sidebar, under the selected environment, tagged WRITES) — sync an Entra group team with its Entra (RBAC)
   group, and make a queue's members match a team's. Every change is previewed and confirmed first,
   under the same production guard.
@@ -486,14 +487,14 @@ the environment simply reads as unknown and is guarded.
 
 ## Environment admin
 
-**Users**, **Teams**, **Security roles**, **Mailboxes** and **Queues** in the sidebar, under the
-selected environment, open one window with a tab for each. It only reads. Each tab reads the first
+**Users**, **Teams**, **Security roles**, **Mailboxes**, **Queues** and **Plug-ins** in the sidebar,
+under the selected environment, open one window with a tab for each. It only reads. Each tab reads the first
 time it is opened, and links move between them: a user's role opens it on the Security roles tab,
 a user's team on the Teams tab, a team's member on the Users tab, a role's holder on the Users or
 Teams tab, a queue's mailbox on the Mailboxes tab, a mailbox's owner on the Users or Queues tab. **Back** and
 **Forward** (Alt+Left / Alt+Right, or the mouse's back and forward buttons) retrace those links.
-**Export ▾** in the header saves the tab showing - users, teams, roles, mailboxes or queues, as
-its filters leave it - as CSV.
+**Export ▾** in the header saves the tab showing - users, teams, roles, mailboxes, queues or
+plug-in steps, as its filters leave it - as CSV.
 
 - **Users** — every user, searchable by name, email, UPN, title, Entra object id, an
   application user's app (client) id or user id, filtered by user type (application user, or the
@@ -550,6 +551,22 @@ its filters leave it - as CSV.
 - **Queues** — public or private, active by default. A queue shows its owner, business unit, item
   count, email settings (which email it converts, unsolicited email, delivery, approval), its
   mailbox's approval and test result, and its members.
+- **Plug-ins** — plug-in assemblies, their types, steps and images, as the Plug-in Registration
+  Tool lists them, with webhooks and Service Bus or Event Hub endpoints and their steps after
+  them. **Table** and **Message** rearrange the tree to show everything that runs on each table
+  (or message), in the order it runs: stage, then execution order. Dataverse's and Microsoft's own
+  assemblies and steps are hidden until **Microsoft's** is ticked; **Enabled** and **Disabled**
+  narrow the steps, and the search finds a step by name, message, table, filtering or image
+  column, plug-in type or assembly. A step shows its message, primary and secondary table, stage,
+  execution mode and order, deployment, what handles it, who it runs as (a link to the user on the
+  Users tab, or the calling user), whether a successful async job is deleted, whether it has a
+  secure configuration (the value itself is not shown), its unsecure configuration, its filtering
+  columns and its images - each with its type, entity alias, message property and columns. An
+  Update step with no filtering columns, which runs on every save, and an image of every column
+  are marked with a warning. An assembly shows its version, culture, public key token, isolation
+  mode, location and package; a type its assembly, friendly name and workflow activity group.
+  **Open details →** opens an assembly, type or step in its details window, with the plug-in trace
+  log. Export saves the steps shown, one row each, with their images.
 
 ### Security lookup
 

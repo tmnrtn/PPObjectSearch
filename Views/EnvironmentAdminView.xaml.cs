@@ -4,7 +4,7 @@ using PPObjectSearch.ViewModels;
 
 namespace PPObjectSearch.Views;
 
-/// <summary>Users, teams, security roles, mailboxes and queues in one environment - see the XAML.</summary>
+/// <summary>Users, teams, security roles, mailboxes, queues and plug-ins in one environment - see the XAML.</summary>
 public partial class EnvironmentAdminView : ScreenView
 {
     public EnvironmentAdminView()
@@ -15,6 +15,12 @@ public partial class EnvironmentAdminView : ScreenView
     private EnvironmentAdminViewModel? ViewModel => DataContext as EnvironmentAdminViewModel;
 
     protected override void OnScreenClosed() => ViewModel?.Dispose();
+
+    /// <summary>A plug-in node selected from code - a link, Back, a search - scrolls into view.</summary>
+    private void OnPluginNodeSelected(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is System.Windows.Controls.TreeViewItem item) item.BringIntoView();
+    }
 
     /// <summary>Alt+Left and Alt+Right, as in a browser. Alt makes the key arrive as a system key.</summary>
     protected override void OnPreviewKeyDown(KeyEventArgs e)
