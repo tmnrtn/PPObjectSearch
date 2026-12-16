@@ -59,6 +59,10 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
             p => ShowLayerChanges(p as ComponentLayer ?? SelectedLayer),
             p => (p as ComponentLayer ?? SelectedLayer) is not null);
         CopyPropertyCommand = new RelayCommand(p => CopyProperty(p as ComponentProperty));
+        CopyOptionCommand = new RelayCommand(p => CopyOption(p as ChoiceOption, label: false));
+        CopyOptionLabelCommand = new RelayCommand(p => CopyOption(p as ChoiceOption, label: true));
+        CopyOptionsCommand = new RelayCommand(_ => CopyOptions(), _ => ChildOptions.Count > 0);
+        ChildOptionsView = new System.Windows.Data.ListCollectionView(ChildOptions);
         CopyIdCommand = new RelayCommand(_ => CopyId(), _ => item.ObjectId != Guid.Empty);
 
         // The tab headers carry counts, which follow the collections as they load.
@@ -1599,6 +1603,14 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
     public RelayCommand ViewLayerChangesCommand { get; }
     public RelayCommand CopyPropertyCommand { get; }
 
+    /// <summary>Copies one option's value - the number a query, a script or a flow needs.</summary>
+    public RelayCommand CopyOptionCommand { get; }
+
+    public RelayCommand CopyOptionLabelCommand { get; }
+
+    /// <summary>Copies every option of the selected choice column as a tab-separated table.</summary>
+    public RelayCommand CopyOptionsCommand { get; }
+
     public ObservableCollection<ContainingSolution> Solutions { get; } = new();
     public ObservableCollection<DependencyRef> Dependents { get; } = new();
 
@@ -1618,6 +1630,52 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
 
     /// <summary>Every property of the selected child, fetched the first time it is selected.</summary>
     public ObservableCollection<ComponentProperty> ChildProperties { get; } = new();
+
+    /// <summary>The selected child's options, when it is a choice, status, state or yes/no column.</summary>
+    public ObservableCollection<ChoiceOption> ChildOptions { get; } = new();
+
+    /// <summary>
+    /// <see cref="ChildOptions"/> as the grid shows them - a status column's options grouped under
+    /// the state each one belongs to, since which statuses go with which state is the question.
+    /// </summary>
+    public System.Windows.Data.ListCollectionView ChildOptionsView { get; }
+
+    public bool HasChildOptions => ChildOptions.Count > 0;
+
+    /// <summary>A state column's options list the statuses that belong to each state.</summary>
+    public bool ChildOptionsAreStates => ChoiceOptionList.AreStates(ChildOptions);
+
+    public bool ChildOptionsAreStatuses => ChoiceOptionList.AreStatuses(ChildOptions);
+
+    /// <summary>Few options are given a description; the column only shows when one has.</summary>
+    public bool ChildOptionsHaveDescriptions => ChildOptions.Any(o => o.Description is not null);
+
+    private bool _preferAllProperties;
+
+    /// <summary>
+    /// The options table is shown in place of the property rows for a choice column; this flips
+    /// it back. The choice is kept while moving between columns, as the filter box is.
+    /// </summary>
+    public bool ShowAllProperties
+    {
+        get => _preferAllProperties;
+        set
+        {
+            if (!SetProperty(ref _preferAllProperties, value)) return;
+
+            OnPropertyChanged(nameof(ShowOptionsList));
+            OnPropertyChanged(nameof(IsOptionsListVisible));
+        }
+    }
+
+    /// <summary>The other half of the Options / All properties switch, for its second button.</summary>
+    public bool ShowOptionsList
+    {
+        get => !_preferAllProperties;
+        set => ShowAllProperties = !value;
+    }
+
+    public bool IsOptionsListVisible => HasChildOptions && !_preferAllProperties;
 
     /// <summary>Only a table has child components; every other type hides the whole section.</summary>
     public bool IsTable => Item.ComponentType == TableComponentType;
@@ -1994,6 +2052,7 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
         ChildGroups.Clear();
         Children.Clear();
         ChildProperties.Clear();
+        ShowChildOptions([]);
 
         _selectedChildGroup = null;
         OnPropertyChanged(nameof(SelectedChildGroup));
@@ -2037,6 +2096,7 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
         var request = ++_propertyRequest;
 
         ChildProperties.Clear();
+        ShowChildOptions([]);
 
         if (child is null)
         {
@@ -2045,14 +2105,14 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
             return;
         }
 
-        if (child.Properties is null)
+        if (child.Details is null)
         {
             IsLoadingProperties = true;
             ChildStatus = "Loading properties…";
 
             try
             {
-                child.Properties = await _client.GetChildPropertiesAsync(child, CancellationToken.None);
+                child.Details = await _client.GetChildDetailsAsync(child, CancellationToken.None);
             }
             catch (Exception ex)
             {
@@ -2069,7 +2129,8 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
             IsLoadingProperties = false;
         }
 
-        foreach (var property in child.Properties) ChildProperties.Add(property);
+        foreach (var property in child.Details.Properties) ChildProperties.Add(property);
+        ShowChildOptions(child.Details.Options);
 
         ChildStatus = ChildProperties.Count == 0
             ? "Dataverse returned no properties for this component."
@@ -2088,6 +2149,51 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
         Status = ClipboardText.TryCopy(property.Value, out var failure)
             ? $"Copied {property.Name}: {Shorten(property.Value)}"
             : $"Could not copy {property.Name} - the clipboard is held by another application ({failure}).";
+    }
+
+    private void ShowChildOptions(IReadOnlyList<ChoiceOption> options)
+    {
+        ChildOptions.Clear();
+        foreach (var option in options) ChildOptions.Add(option);
+
+        ChildOptionsView.GroupDescriptions.Clear();
+        if (ChoiceOptionList.AreStatuses(options))
+        {
+            ChildOptionsView.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription(nameof(ChoiceOption.StateGroup)));
+        }
+
+        OnPropertyChanged(nameof(HasChildOptions));
+        OnPropertyChanged(nameof(ChildOptionsAreStates));
+        OnPropertyChanged(nameof(ChildOptionsAreStatuses));
+        OnPropertyChanged(nameof(ChildOptionsHaveDescriptions));
+        OnPropertyChanged(nameof(IsOptionsListVisible));
+        CopyOptionsCommand.RaiseCanExecuteChanged();
+    }
+
+    private void CopyOption(ChoiceOption? option, bool label)
+    {
+        if (option is null) return;
+
+        var text = label ? option.Label : option.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        Status = ClipboardText.TryCopy(text, out var failure)
+            ? $"Copied {text}" + (label ? $"  ({option.Value})" : $"  ({option.Label})")
+            : $"Could not copy {option.Label} - the clipboard is held by another application ({failure}).";
+    }
+
+    /// <summary>
+    /// The whole option list as a table with a header row, so it pastes into Excel, a ticket or a
+    /// wiki page as rows and columns rather than one long line per option.
+    /// </summary>
+    private void CopyOptions()
+    {
+        if (ChildOptions.Count == 0) return;
+
+        var name = SelectedChild?.PrimaryLabel ?? "this column";
+
+        Status = ClipboardText.TryCopy(ChoiceOptionList.ToTabSeparated(ChildOptions), out var failure)
+            ? $"Copied {ChildOptions.Count} options of {name} as a table - paste into Excel or a document."
+            : $"Could not copy the options of {name} - the clipboard is held by another application ({failure}).";
     }
 
     /// <summary>A form's XML went to the clipboard whole; the status bar only needs to say so.</summary>

@@ -265,11 +265,12 @@ public sealed partial class DataverseClient
     }
 
     /// <summary>
-    /// Every property of one child, read from its own record. A column's query names a concrete
-    /// metadata type it may turn out not to have, so the cast and its expansion are dropped in
-    /// turn rather than failing - the base type still answers most of the question.
+    /// Every property of one child, read from its own record, and a choice column's options. A
+    /// column's query names a concrete metadata type it may turn out not to have, so the cast and
+    /// its expansion are dropped in turn rather than failing - the base type still answers most of
+    /// the question.
     /// </summary>
-    public async Task<IReadOnlyList<ComponentProperty>> GetChildPropertiesAsync(
+    public async Task<ChildDetails> GetChildDetailsAsync(
         TableChild child,
         CancellationToken ct = default)
     {
@@ -284,7 +285,15 @@ public sealed partial class DataverseClient
                 using var doc = await GetJsonAsync(EnvironmentUrl + ApiPath + queries[i], ct, Annotations.Formatted)
                     .ConfigureAwait(false);
 
-                return RecordProperties.Flatten(doc.RootElement);
+                var properties = RecordProperties.Flatten(doc.RootElement);
+                var options = ChoiceOptionReader.Read(doc.RootElement);
+
+                if (child.Kind == TableChildKind.Column)
+                {
+                    options = await AddStateDetailsAsync(child.PropertiesQuery, options, ct).ConfigureAwait(false);
+                }
+
+                return new ChildDetails(properties, options);
             }
             catch (DataverseException) when (i + 1 < queries.Count)
             {
@@ -292,7 +301,47 @@ public sealed partial class DataverseClient
             }
         }
 
-        return Array.Empty<ComponentProperty>();
+        return ChildDetails.Empty;
+    }
+
+    /// <summary>
+    /// A status option only carries the number of its state, and a state option the number of its
+    /// default status - which says little until both ends are named. The table's other column of
+    /// the pair is read for its labels; if it cannot be, the numbers are still shown.
+    /// </summary>
+    private async Task<IReadOnlyList<ChoiceOption>> AddStateDetailsAsync(
+        string propertiesQuery,
+        IReadOnlyList<ChoiceOption> options,
+        CancellationToken ct)
+    {
+        var statuses = ChoiceOptionList.AreStatuses(options);
+        if (!statuses && !ChoiceOptionList.AreStates(options)) return options;
+
+        var attributes = propertiesQuery.IndexOf("/Attributes(", StringComparison.Ordinal);
+        if (attributes < 0) return options;
+
+        var type = statuses ? "StateAttributeMetadata" : "StatusAttributeMetadata";
+        var url = EnvironmentUrl + ApiPath + propertiesQuery[..attributes] +
+                  $"/Attributes/Microsoft.Dynamics.CRM.{type}?$select=LogicalName&$expand=OptionSet";
+
+        IReadOnlyList<ChoiceOption> pair;
+
+        try
+        {
+            using var doc = await GetJsonAsync(url, ct).ConfigureAwait(false);
+
+            pair = doc.RootElement.TryGetProperty("value", out var rows) && rows.ValueKind == JsonValueKind.Array
+                ? rows.EnumerateArray().Select(ChoiceOptionReader.Read).FirstOrDefault(o => o.Count > 0) ?? []
+                : [];
+        }
+        catch (DataverseException)
+        {
+            return options;
+        }
+
+        return statuses
+            ? ChoiceOptionReader.WithStateLabels(options, pair)
+            : ChoiceOptionReader.WithStatuses(options, pair);
     }
 
     /// <summary>The same query with its expansion, then its type cast, taken off.</summary>
@@ -414,6 +463,89 @@ public sealed partial class DataverseClient
 
     private static string? Join(string? first, string second) =>
         string.IsNullOrWhiteSpace(first) ? second : $"{first}, {second}";
+}
+
+/// <summary>
+/// Reads a choice column's options out of its expanded option set, one <see cref="ChoiceOption"/>
+/// per option - the same facts <see cref="RecordProperties"/> packs onto one line, kept apart so
+/// they can be shown and copied as a table.
+/// </summary>
+internal static partial class ChoiceOptionReader
+{
+    public static IReadOnlyList<ChoiceOption> Read(JsonElement column)
+    {
+        if (column.ValueKind != JsonValueKind.Object ||
+            !column.TryGetProperty("OptionSet", out var set) ||
+            set.ValueKind != JsonValueKind.Object)
+        {
+            return [];
+        }
+
+        var options = new List<ChoiceOption>();
+
+        if (set.TryGetProperty("Options", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            options.AddRange(list.EnumerateArray().Select(ReadOption).OfType<ChoiceOption>());
+        }
+
+        // A yes/no column's option set has its two options by name instead of in a list.
+        if (options.Count == 0)
+        {
+            foreach (var name in new[] { "FalseOption", "TrueOption" })
+            {
+                if (set.TryGetProperty(name, out var single) && ReadOption(single) is { } option) options.Add(option);
+            }
+        }
+
+        // A status column reads best grouped by the state each status belongs to. The sort is
+        // stable, so the order within a state stays the one the option set gives.
+        return ChoiceOptionList.AreStatuses(options)
+            ? options.OrderBy(o => o.State ?? int.MaxValue).ToList()
+            : options;
+    }
+
+    private static ChoiceOption? ReadOption(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object) return null;
+        if (!element.TryGetProperty("Value", out var raw) || !raw.TryGetInt32(out var value)) return null;
+
+        var label = element.TryGetProperty("Label", out var l) ? RecordProperties.LabelText(l) : null;
+        var description = element.TryGetProperty("Description", out var d) ? RecordProperties.LabelText(d) : null;
+        var color = JsonHelper.GetString(element, "Color");
+
+        return new ChoiceOption
+        {
+            Value = value,
+            Label = string.IsNullOrWhiteSpace(label) ? "(unlabelled)" : label,
+            Description = string.IsNullOrWhiteSpace(description) ? null : description,
+            Color = color is not null && HexColour().IsMatch(color) ? color : null,
+            State = JsonHelper.GetInt(element, "State"),
+            DefaultStatus = JsonHelper.GetInt(element, "DefaultStatus")
+        };
+    }
+
+    /// <summary>Names each status option's state, and marks the status a state defaults to.</summary>
+    public static IReadOnlyList<ChoiceOption> WithStateLabels(IReadOnlyList<ChoiceOption> statuses, IReadOnlyList<ChoiceOption> states)
+    {
+        var byValue = states.GroupBy(s => s.Value).ToDictionary(g => g.Key, g => g.First());
+
+        return statuses.Select(status =>
+        {
+            if (status.State is not { } state || !byValue.TryGetValue(state, out var owner)) return status;
+
+            return status with { StateLabel = owner.Label, IsDefaultForState = owner.DefaultStatus == status.Value };
+        }).ToList();
+    }
+
+    /// <summary>Lists, against each state option, the status options that belong to it.</summary>
+    public static IReadOnlyList<ChoiceOption> WithStatuses(IReadOnlyList<ChoiceOption> states, IReadOnlyList<ChoiceOption> statuses) =>
+        states.Select(state => state with
+        {
+            Statuses = string.Join(", ", statuses.Where(s => s.State == state.Value).Select(s => $"{s.Label} ({s.Value})"))
+        }).ToList();
+
+    [System.Text.RegularExpressions.GeneratedRegex("^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$")]
+    private static partial System.Text.RegularExpressions.Regex HexColour();
 }
 
 /// <summary>
