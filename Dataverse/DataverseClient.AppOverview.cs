@@ -735,10 +735,49 @@ public sealed partial class DataverseClient
                 component = component is null ? parent : $"{component} ({parent})";
             }
 
-            issues.Add([severity, JsonHelper.GetString(issue, "Message"), component]);
+            var message = JsonHelper.GetString(issue, "Message");
+            issues.Add([severity, string.IsNullOrWhiteSpace(message) ? RequiredMessage(issue) : message, component]);
         }
 
         return issues;
+    }
+
+    /// <summary>
+    /// What an issue with no message says: the component needs others the app does not include,
+    /// listed from its RequiredComponents - else its error code.
+    /// </summary>
+    internal static string RequiredMessage(JsonElement issue)
+    {
+        var required = issue.TryGetProperty("RequiredComponents", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Select(RequiredName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+            : [];
+
+        if (required.Count > 0)
+        {
+            const int Listed = 8;
+            var names = string.Join(", ", required.Take(Listed)) + (required.Count > Listed ? $" and {required.Count - Listed:N0} more" : string.Empty);
+            return $"Needs {(required.Count == 1 ? "a component" : $"{required.Count:N0} components")} the app does not include: {names}";
+        }
+
+        return JsonHelper.GetInt(issue, "CRMErrorCode") is { } code and not 0
+            ? $"The app checker gave no message (error code 0x{code:X8})"
+            : "The app checker gave no message";
+    }
+
+    /// <summary>"Table ect_offence", "View Active cases (incident)" - a required component by type and name.</summary>
+    private static string? RequiredName(JsonElement component)
+    {
+        var name = JsonHelper.GetString(component, "DisplayName") is { Length: > 0 } display
+            ? display
+            : JsonHelper.GetString(component, "SchemaName") is { Length: > 0 } schema ? schema : JsonHelper.GetString(component, "ComponentId");
+        if (name is null) return null;
+
+        if (JsonHelper.GetString(component, "ParentEntityName") is { Length: > 0 } parent && !parent.Equals(name, StringComparison.OrdinalIgnoreCase))
+        {
+            name = $"{name} ({parent})";
+        }
+
+        return JsonHelper.GetInt(component, "ComponentType") is { } type and not 0 ? $"{ComponentTypes.GetName(type)} {name}" : name;
     }
 
     /// <summary>The app checker's issues and this tab's own - an app turned off, sitemap items no role shows or that open tables the app lacks.</summary>
