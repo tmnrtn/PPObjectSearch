@@ -11,13 +11,17 @@ public sealed partial class DataverseClient
 {
     private const string LookupLogicalName = "Microsoft.Dynamics.CRM.lookuplogicalname";
 
-    /// <summary>The five lists at once; each is every row, Microsoft's included.</summary>
+    /// <summary>
+    /// The five lists at once; each is every row, Microsoft's included. An environment with
+    /// Dynamics 365 apps holds tens of thousands of steps, so this is the slow read - the Plug-ins
+    /// tab makes it only when Microsoft's are asked for.
+    /// </summary>
     public async Task<PluginRegistrationSet> GetPluginRegistrationsAsync(CancellationToken ct = default)
     {
         var assemblies = ReadPluginAssembliesAsync(ct);
-        var types = ReadPluginTypesAsync(ct);
-        var steps = ReadPluginStepsAsync(ct);
-        var images = ReadPluginStepImagesAsync(ct);
+        var types = ReadPluginTypesAsync(null, ct);
+        var steps = ReadPluginStepsAsync(null, ct);
+        var images = ReadPluginStepImagesAsync(null, ct);
         var endpoints = ReadServiceEndpointRegistrationsAsync(ct);
 
         return new PluginRegistrationSet(
@@ -27,6 +31,59 @@ public sealed partial class DataverseClient
             await images.ConfigureAwait(false),
             await endpoints.ConfigureAwait(false));
     }
+
+    /// <summary>
+    /// Only what is not Microsoft's: the assemblies (a few hundred at most, read whole), then the
+    /// types in those that are not Microsoft's, the steps those types and the service endpoints
+    /// handle, and those steps' images - each read by id, so Dataverse's own thousands are never
+    /// paged through. A step whose handler is not among them is not read.
+    /// </summary>
+    public async Task<PluginRegistrationSet> GetCustomPluginRegistrationsAsync(CancellationToken ct = default)
+    {
+        var endpointsTask = ReadServiceEndpointRegistrationsAsync(ct);
+        var assemblies = (await ReadPluginAssembliesAsync(ct).ConfigureAwait(false)).Where(a => !a.IsMicrosoft).ToList();
+
+        var types = await ReadByLookupAsync(ReadPluginTypesAsync, "_pluginassemblyid_value", assemblies.Select(a => a.Id), ct)
+            .ConfigureAwait(false);
+        types = types.Where(t => t.CustomizationLevel != 0).ToList();
+        var endpoints = await endpointsTask.ConfigureAwait(false);
+
+        var handlers = types.Select(t => t.Id).Concat(endpoints.Select(e => e.Id));
+        var steps = await ReadByLookupAsync(ReadPluginStepsAsync, "_eventhandler_value", handlers, ct).ConfigureAwait(false);
+        var images = await ReadByLookupAsync(ReadPluginStepImagesAsync, "_sdkmessageprocessingstepid_value", steps.Select(s => s.Id), ct)
+            .ConfigureAwait(false);
+
+        return new PluginRegistrationSet(assemblies, types, steps, images, endpoints);
+    }
+
+    /// <summary>
+    /// The rows whose lookup is one of these ids, four requests at a time. Fifteen ids to a request
+    /// keeps the longest of these URLs (the step read's) a plain GET, under the length past which it
+    /// would have to go as a $batch.
+    /// </summary>
+    private static async Task<List<T>> ReadByLookupAsync<T>(
+        Func<string?, CancellationToken, Task<IReadOnlyList<T>>> read, string lookup, IEnumerable<Guid> ids, CancellationToken ct)
+    {
+        using var gate = new SemaphoreSlim(4);
+
+        var chunks = ids.Distinct().Chunk(15).Select(async chunk =>
+        {
+            await gate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                return await read(Uri.EscapeDataString(OrFilter(lookup, chunk)), ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        });
+
+        return (await Task.WhenAll(chunks).ConfigureAwait(false)).SelectMany(rows => rows).ToList();
+    }
+
+    /// <summary>"&amp;$filter=…" when there is a filter.</summary>
+    private static string FilterPart(string? filter) => filter is null ? string.Empty : "&$filter=" + filter;
 
     private Task<IReadOnlyList<PluginAssemblyRegistration>> ReadPluginAssembliesAsync(CancellationToken ct) =>
         ReadRowsAsync(
@@ -50,11 +107,11 @@ public sealed partial class DataverseClient
                     JsonHelper.GetDate(row, "modifiedon"))
                 : null, ct);
 
-    private Task<IReadOnlyList<PluginTypeRegistration>> ReadPluginTypesAsync(CancellationToken ct) =>
+    private Task<IReadOnlyList<PluginTypeRegistration>> ReadPluginTypesAsync(string? filter, CancellationToken ct) =>
         ReadRowsAsync(
             EnvironmentUrl + ApiPath +
             "plugintypes?$select=plugintypeid,typename,friendlyname,description,isworkflowactivity,workflowactivitygroupname," +
-            "customizationlevel,_pluginassemblyid_value&$orderby=typename",
+            "customizationlevel,_pluginassemblyid_value&$orderby=typename" + FilterPart(filter),
             row => Guid.TryParse(JsonHelper.GetString(row, "plugintypeid"), out var id)
                 ? new PluginTypeRegistration(
                     id,
@@ -68,13 +125,13 @@ public sealed partial class DataverseClient
                     JsonHelper.GetInt(row, "customizationlevel"))
                 : null, ct);
 
-    private Task<IReadOnlyList<PluginStepRegistration>> ReadPluginStepsAsync(CancellationToken ct) =>
+    private Task<IReadOnlyList<PluginStepRegistration>> ReadPluginStepsAsync(string? filter, CancellationToken ct) =>
         ReadRowsAsync(
             EnvironmentUrl + ApiPath +
             "sdkmessageprocessingsteps?$select=sdkmessageprocessingstepid,name,description,stage,mode,rank,statecode,filteringattributes," +
             "supporteddeployment,asyncautodelete,configuration,ismanaged,customizationlevel,createdon,modifiedon," +
             "_sdkmessageid_value,_eventhandler_value,_impersonatinguserid_value,_sdkmessageprocessingstepsecureconfigid_value" +
-            "&$expand=sdkmessagefilterid($select=primaryobjecttypecode,secondaryobjecttypecode)",
+            "&$expand=sdkmessagefilterid($select=primaryobjecttypecode,secondaryobjecttypecode)" + FilterPart(filter),
             ReadStep, ct, Annotations.All);
 
     private static PluginStepRegistration? ReadStep(JsonElement row)
@@ -111,11 +168,11 @@ public sealed partial class DataverseClient
             JsonHelper.GetDate(row, "modifiedon"));
     }
 
-    private Task<IReadOnlyList<PluginStepImageRegistration>> ReadPluginStepImagesAsync(CancellationToken ct) =>
+    private Task<IReadOnlyList<PluginStepImageRegistration>> ReadPluginStepImagesAsync(string? filter, CancellationToken ct) =>
         ReadRowsAsync(
             EnvironmentUrl + ApiPath +
             "sdkmessageprocessingstepimages?$select=sdkmessageprocessingstepimageid,name,entityalias,imagetype,attributes," +
-            "messagepropertyname,ismanaged,_sdkmessageprocessingstepid_value",
+            "messagepropertyname,ismanaged,_sdkmessageprocessingstepid_value" + FilterPart(filter),
             row => Guid.TryParse(JsonHelper.GetString(row, "sdkmessageprocessingstepimageid"), out var id) &&
                    Guid.TryParse(JsonHelper.GetString(row, "_sdkmessageprocessingstepid_value"), out var step)
                 ? new PluginStepImageRegistration(

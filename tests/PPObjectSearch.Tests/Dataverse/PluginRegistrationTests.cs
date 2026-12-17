@@ -29,10 +29,13 @@ public class PluginRegistrationTests
     internal static readonly Guid Webhook = Guid.Parse("95000000-0000-0000-0000-000000000001");
     internal static readonly Guid Integration = Guid.Parse("11111111-0000-0000-0000-000000000001");
 
-    private static string Value(params object[] rows) => JsonSerializer.Serialize(new { value = rows });
-
-    internal static FakeHttpHandler Handler() => new FakeHttpHandler()
-        .OnJson(HttpMethod.Get, "pluginassemblies?", Value(
+    /// <summary>
+    /// Every registration, served as Dataverse would: a request with a $filter gets only the rows
+    /// whose lookup it names, so the quick read is tested against what it really asks for. Until
+    /// <paramref name="hold"/> completes, the assemblies are not answered.
+    /// </summary>
+    internal static FakeHttpHandler Handler(Task? hold = null) => new FakeHttpHandler()
+        .Serve("pluginassemblies?", "pluginassemblyid", hold,
             new Dictionary<string, object?>
             {
                 ["pluginassemblyid"] = ContosoAssembly, ["name"] = "Contoso.Plugins", ["version"] = "1.2.0.0", ["culture"] = "neutral",
@@ -43,12 +46,12 @@ public class PluginRegistrationTests
             new Dictionary<string, object?>
             {
                 ["pluginassemblyid"] = MicrosoftAssembly, ["name"] = "Microsoft.Crm.ObjectModel", ["customizationlevel"] = 0, ["ismanaged"] = true
-            }))
-        .OnJson(HttpMethod.Get, "plugintypes?", Value(
+            })
+        .Serve("plugintypes?", "_pluginassemblyid_value", null,
             Type(AccountPlugin, "Contoso.Plugins.AccountPlugin", ContosoAssembly, "Contoso.Plugins"),
             Type(ContactPlugin, "Contoso.Plugins.ContactPlugin", ContosoAssembly, "Contoso.Plugins"),
-            Type(MicrosoftType, "Microsoft.Crm.ObjectModel.Thing", MicrosoftAssembly, "Microsoft.Crm.ObjectModel")))
-        .OnJson(HttpMethod.Get, "sdkmessageprocessingsteps?", Value(
+            Type(MicrosoftType, "Microsoft.Crm.ObjectModel.Thing", MicrosoftAssembly, "Microsoft.Crm.ObjectModel"))
+        .Serve("sdkmessageprocessingsteps?", "_eventhandler_value", null,
             Step(UpdateAccount, "Contoso.Plugins.AccountPlugin: Update of account", "Update", "account", 40, "Post-operation", mode: 1,
                 rank: 1, handler: AccountPlugin, filtering: "name,accountnumber", impersonating: Integration),
             Step(CreateAccount, "Contoso.Plugins.AccountPlugin: Create of account", "Create", "account", 20, "Pre-operation", mode: 0,
@@ -58,20 +61,20 @@ public class PluginRegistrationTests
             Step(SystemStep, "ObjectModel step", "Update", "account", 30, "Main Operation", mode: 0, rank: 0, handler: MicrosoftType,
                 level: 0),
             Step(WebhookStep, "Webhook: Update of account", "Update", "account", 40, "Post-operation", mode: 1, rank: 5,
-                handler: Webhook, handlerKind: "serviceendpoint")))
-        .OnJson(HttpMethod.Get, "sdkmessageprocessingstepimages?", Value(
+                handler: Webhook, handlerKind: "serviceendpoint"))
+        .Serve("sdkmessageprocessingstepimages?", "_sdkmessageprocessingstepid_value", null,
             new Dictionary<string, object?>
             {
                 ["sdkmessageprocessingstepimageid"] = PreImage, ["name"] = "PreImage", ["entityalias"] = "pre",
                 ["imagetype"] = 0, ["imagetype" + Fv] = "PreImage", ["attributes"] = "name,ownerid",
                 ["messagepropertyname"] = "Target", ["_sdkmessageprocessingstepid_value"] = UpdateAccount
-            }))
-        .OnJson(HttpMethod.Get, "serviceendpoints?", Value(
+            })
+        .Serve("serviceendpoints?", "serviceendpointid", null,
             new Dictionary<string, object?>
             {
                 ["serviceendpointid"] = Webhook, ["name"] = "Orders webhook", ["contract"] = 8, ["contract" + Fv] = "Webhook",
                 ["url"] = "https://contoso.example/hook"
-            }));
+            });
 
     private static Dictionary<string, object?> Type(Guid id, string name, Guid assembly, string assemblyName) => new()
     {
@@ -118,6 +121,74 @@ public class PluginRegistrationTests
         // The step request asks for the handler's table, which only comes with every annotation.
         var stepRequest = handler.Requests.Single(r => r.Url.Contains("sdkmessageprocessingsteps?"));
         Assert.Contains("$expand=sdkmessagefilterid", stepRequest.Url);
+    }
+
+    [Fact]
+    public async Task The_quick_read_asks_only_for_what_is_not_microsofts()
+    {
+        var handler = Handler();
+        var set = await Fakes.Dataverse(handler).GetCustomPluginRegistrationsAsync();
+
+        Assert.Equal([ContosoAssembly], set.Assemblies.Select(a => a.Id));
+        Assert.Equal([AccountPlugin, ContactPlugin], set.Types.Select(t => t.Id).Order());
+        Assert.Equal([UpdateAccount, CreateAccount, UpdateContact, WebhookStep], set.Steps.Select(s => s.Id).Order());
+        Assert.Equal(PreImage, Assert.Single(set.Images).Id);
+        Assert.Equal(Webhook, Assert.Single(set.Endpoints).Id);
+
+        // Types by the custom assembly, steps by those types and the endpoint, images by those steps - never the lot.
+        var urls = handler.Requests.Select(r => r.Url).ToList();
+        var types = Assert.Single(urls, u => u.Contains("plugintypes?"));
+        Assert.Contains($"_pluginassemblyid_value eq {ContosoAssembly}", types);
+        Assert.DoesNotContain(MicrosoftAssembly.ToString(), types);
+
+        var steps = Assert.Single(urls, u => u.Contains("sdkmessageprocessingsteps?"));
+        Assert.Contains($"_eventhandler_value eq {AccountPlugin}", steps);
+        Assert.Contains($"_eventhandler_value eq {Webhook}", steps);
+        Assert.DoesNotContain(MicrosoftType.ToString(), steps);
+
+        Assert.Contains($"_sdkmessageprocessingstepid_value eq {UpdateAccount}", Assert.Single(urls, u => u.Contains("sdkmessageprocessingstepimages?")));
+    }
+
+    [Fact]
+    public async Task The_quick_read_asks_fifteen_ids_to_a_request_each_a_plain_get()
+    {
+        var assemblies = Enumerable.Range(1, 30).Select(i => new Dictionary<string, object?>
+        {
+            ["pluginassemblyid"] = Guid.NewGuid(), ["name"] = $"Contoso.Plugins{i}", ["customizationlevel"] = 1
+        }).ToArray();
+        var handler = new FakeHttpHandler()
+            .Serve("pluginassemblies?", "pluginassemblyid", null, assemblies)
+            .Serve("plugintypes?", "_pluginassemblyid_value", null)
+            .Serve("serviceendpoints?", "serviceendpointid", null);
+
+        var set = await Fakes.Dataverse(handler).GetCustomPluginRegistrationsAsync();
+
+        Assert.Equal(30, set.Assemblies.Count);
+        Assert.Equal(2, handler.Requests.Count(r => r.Url.Contains("plugintypes?")));
+        Assert.All(handler.Requests, r => Assert.Equal(HttpMethod.Get, r.Method));
+        // Nothing handles a step, so no step or image is asked for.
+        Assert.DoesNotContain(handler.Requests, r => r.Url.Contains("sdkmessageprocessingstep"));
+    }
+
+    [Fact]
+    public async Task Fifteen_handlers_still_fit_a_step_read_in_a_plain_get()
+    {
+        var types = Enumerable.Range(1, 15).Select(i => new Dictionary<string, object?>
+        {
+            ["plugintypeid"] = Guid.NewGuid(), ["typename"] = $"Contoso.Plugin{i}", ["_pluginassemblyid_value"] = ContosoAssembly
+        }).ToArray();
+        var handler = new FakeHttpHandler()
+            .Serve("pluginassemblies?", "pluginassemblyid", null,
+                new Dictionary<string, object?> { ["pluginassemblyid"] = ContosoAssembly, ["name"] = "Contoso.Plugins", ["customizationlevel"] = 1 })
+            .Serve("plugintypes?", "_pluginassemblyid_value", null, types)
+            .Serve("serviceendpoints?", "serviceendpointid", null)
+            .Serve("sdkmessageprocessingsteps?", "_eventhandler_value", null);
+
+        await Fakes.Dataverse(handler).GetCustomPluginRegistrationsAsync();
+
+        var steps = Assert.Single(handler.Requests, r => r.Url.Contains("sdkmessageprocessingsteps?"));
+        Assert.Equal(HttpMethod.Get, steps.Method);
+        Assert.InRange(steps.Uri.AbsoluteUri.Length, 1, 1800);
     }
 
     [Fact]
@@ -305,4 +376,21 @@ public class PluginRegistrationTests
         Assert.True(tree.Find(UpdateContact)!.IsDisabled);
         Assert.True(tree.Find(UpdateAccount)!.IsAsync);
     }
+}
+
+internal static class PluginRegistrationServing
+{
+    /// <summary>Rows for one table: all of them, or with a $filter only those whose <paramref name="lookup"/> it names.</summary>
+    public static FakeHttpHandler Serve(this FakeHttpHandler handler, string urlContains, string lookup, Task? hold,
+        params Dictionary<string, object?>[] rows) =>
+        handler.OnAsync(HttpMethod.Get, urlContains, async request =>
+        {
+            if (hold is not null) await hold;
+            var url = request.Url;
+            var served = url.Contains("$filter=", StringComparison.Ordinal)
+                ? rows.Where(row => row.TryGetValue(lookup, out var id) && id is not null &&
+                                    url.Contains(id.ToString()!, StringComparison.OrdinalIgnoreCase))
+                : rows;
+            return FakeHttpHandler.Json(JsonSerializer.Serialize(new { value = served }));
+        });
 }
