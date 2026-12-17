@@ -82,6 +82,30 @@ public class OverviewPartTests
     }
 
     [Fact]
+    public void A_user_dims_the_items_they_lack_privileges_for_and_groups_left_empty()
+    {
+        static OverviewTreeLine Item(string text, params string[] privileges) =>
+            new(2, text, null) { Needs = privileges.Select(p => new OverviewNeed("Read on " + p[7..], p)).ToList() };
+
+        var part = Assert.IsType<OverviewTreePart>(OverviewPart.From(new OverviewTable
+        {
+            Title = "Navigation (sitemap)", Columns = ["Navigation", "Opens"], Rows = [], AppRoles = ["Sales Manager"],
+            Tree = [new(0, "Sales", null), new(1, "Customers", null), Item("Accounts", "prvReadAccount"), Item("Home"),
+                    new(1, "Service", null), Item("Cases", "prvReadIncident")]
+        }));
+
+        var status = part.Apply("Ada", new UserPrivileges(new HashSet<string>(["prvreadaccount"], StringComparer.OrdinalIgnoreCase), ["Basic User"]));
+
+        Assert.Equal([false, false, false, false, true, true], part.Lines.Select(l => l.IsHiddenForUser));
+        Assert.Equal("Hidden for Ada - no Read on Incident", part.Lines[5].UserNote);
+        Assert.Equal("Ada sees 2 of 3 items. They hold none of the roles the app is shared with, so it is not in their list of apps.", status);
+
+        Assert.Equal(string.Empty, part.Apply(null, null));
+        Assert.All(part.Lines, l => Assert.False(l.IsHiddenForUser));
+        Assert.All(part.Lines, l => Assert.Null(l.UserNote));
+    }
+
+    [Fact]
     public void Other_parts_are_grids_with_the_count_beside_the_title()
     {
         var part = Assert.IsType<OverviewGridPart>(OverviewPart.From(new OverviewTable

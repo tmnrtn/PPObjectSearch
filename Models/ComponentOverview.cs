@@ -6,8 +6,30 @@ public sealed record OverviewProperty(string Label, string? Value)
     public string Shown => string.IsNullOrWhiteSpace(Value) ? "—" : Value;
 }
 
+/// <summary>What a note under a sitemap line says: a rule on the item, who it is hidden from, a problem, or a classic setting.</summary>
+public enum OverviewNoteKind
+{
+    Rule,
+    Hidden,
+    Problem,
+    Classic
+}
+
+/// <summary>A note under a line of a tree on the Overview tab.</summary>
+public sealed record OverviewNote(OverviewNoteKind Kind, string Text);
+
+/// <summary>A privilege a sitemap item needs before it shows: as people read it, and its name among a role's privileges.</summary>
+public sealed record OverviewNeed(string Text, string PrivilegeName);
+
 /// <summary>One line of a tree on the Overview tab: a sitemap's area (0), group (1) or item (2), and what it opens.</summary>
-public sealed record OverviewTreeLine(int Depth, string Text, string? Opens);
+public sealed record OverviewTreeLine(int Depth, string Text, string? Opens)
+{
+    /// <summary>Why the line shows or not, and anything wrong with it.</summary>
+    public IReadOnlyList<OverviewNote> Notes { get; init; } = [];
+
+    /// <summary>Every privilege the item needs to show - Read on its table, and any its sitemap entry lists.</summary>
+    public IReadOnlyList<OverviewNeed> Needs { get; init; } = [];
+}
 
 /// <summary>A list on the Overview tab - a model-driven app's tables, a custom API's parameters...</summary>
 public sealed class OverviewTable
@@ -30,6 +52,9 @@ public sealed class OverviewTable
 
     /// <summary>A sitemap: drawn as an indented tree.</summary>
     public IReadOnlyList<OverviewTreeLine>? Tree { get; init; }
+
+    /// <summary>A sitemap's app: the roles it is shared with, by name - to say whether a user can open it at all.</summary>
+    public IReadOnlyList<string>? AppRoles { get; init; }
 
     public int Count => Steps?.Count ?? Privileges?.Count ?? OtherPrivileges?.Count ?? Tree?.Count(l => l.Depth == 2) ?? Rows.Count;
 

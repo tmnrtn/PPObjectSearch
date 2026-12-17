@@ -120,6 +120,9 @@ public enum PrivilegeDepth
 /// <summary>One privilege a role grants, and its depth.</summary>
 public sealed record RolePrivilege(Guid PrivilegeId, string Name, PrivilegeDepth Depth);
 
+/// <summary>The privileges a user holds at any depth through all their roles, by name, and those roles' names.</summary>
+public sealed record UserPrivileges(IReadOnlySet<string> Privileges, IReadOnlyList<string> Roles);
+
 /// <summary>Who holds a role: a user or a team, in the business unit of the role copy they hold.</summary>
 public sealed record RoleHolder(Guid Id, string Name, bool IsTeam, string? BusinessUnit, string? Detail)
 {

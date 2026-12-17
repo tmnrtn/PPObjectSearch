@@ -569,7 +569,16 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
 
             foreach (var property in overview.Properties) OverviewProperties.Add(property);
 
-            foreach (var table in overview.Tables) OverviewSections.Add(OverviewPart.From(table));
+            foreach (var table in overview.Tables)
+            {
+                var part = OverviewPart.From(table);
+                if (part is OverviewTreePart tree && Kind == ObjectKind.ModelDrivenApp)
+                {
+                    tree.Preview = new SitemapPreview(tree, ct => _client.GetUsersAsync(ct), (id, ct) => _client.GetUserPrivilegesAsync(id, ct));
+                }
+
+                OverviewSections.Add(part);
+            }
 
             OverviewStatus = overview.Problems.Count == 0 ? string.Empty : "Some parts could not be read - " + string.Join("; ", overview.Problems);
             problems.AddRange(overview.Problems.Select(p => "overview " + p));
@@ -611,10 +620,13 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
         }
     }
 
-    /// <summary>A canvas app in the player, beside the maker portal's edit link.</summary>
-    public string? PlayUrl => Kind == ObjectKind.CanvasApp
-        ? MakerPortalLinkBuilder.BuildPlayUrl(_environmentId, Item.ObjectId, _client.Cloud)
-        : null;
+    /// <summary>An app in the player - a canvas app's, or a model-driven app in the environment - beside the maker portal's edit link.</summary>
+    public string? PlayUrl => Kind switch
+    {
+        ObjectKind.CanvasApp => MakerPortalLinkBuilder.BuildPlayUrl(_environmentId, Item.ObjectId, _client.Cloud),
+        ObjectKind.ModelDrivenApp => $"{_client.EnvironmentUrl}/main.aspx?appid={Item.ObjectId}",
+        _ => null
+    };
 
     public bool HasPlayUrl => PlayUrl is not null;
 
