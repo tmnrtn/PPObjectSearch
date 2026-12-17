@@ -488,6 +488,8 @@
                                                         ToolTip="What this user can do to each table, in Security lookup: the widest depth any of their roles grants, directly or through a team" />
                                                 <Button Style="{StaticResource SmallButton}" Content="Owned records" Margin="6,0,0,0" Command="{Binding OwnedRecordsCommand}"
                                                         ToolTip="Count the records this user owns, table by table - not those owned by their teams" />
+                                                <Button Style="{StaticResource SmallButton}" Content="Open in Power Apps" Margin="6,0,0,0" Command="{Binding OpenRecordCommand}"
+                                                        ToolTip="The user's record in the environment, in your browser - Manage Roles there assigns their security roles" />
                                             </StackPanel>
                                         </StackPanel>
 
@@ -905,6 +907,8 @@
                                                 <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                                     <Button Style="{StaticResource SmallButton}" Content="Owned records" Command="{Binding OwnedRecordsCommand}"
                                                             ToolTip="Count the records this team owns, table by table" />
+                                                    <Button Style="{StaticResource SmallButton}" Content="Open in Power Apps" Margin="6,0,0,0" Command="{Binding OpenRecordCommand}"
+                                                            ToolTip="The team's record in the environment, in your browser - Manage Roles there assigns its security roles" />
                                                 </StackPanel>
                                             </StackPanel>
                                         </ScrollViewer>

@@ -525,6 +525,9 @@ plug-in steps, as its filters leave it - as CSV.
   membership type, whether it is a business unit's default team, and then its members (with
   their status), the security roles every member holds through it, and its field security
   profiles. An Entra group team opens straight in Entra team sync.
+- **Open in Power Apps** (on a selected user or team) opens their record in the environment, in
+  the browser, where **Manage Roles** assigns their security roles - Environment admin itself
+  only reads.
 - **Owned records…** (on a selected user or team) counts the rows that user or team owns, in
   every table with an owner, in a window of its own: the tables they own rows in, largest first,
   each opening in Table data filtered to those rows, and exportable to CSV. Only rows owned

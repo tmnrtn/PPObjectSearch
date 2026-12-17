@@ -383,6 +383,7 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
         EffectiveAccessCommand = new RelayCommand(
             _ => { if (SelectedUser is { } user) Owner.Session.OpenSecurityLookup(user); },
             _ => SelectedUser is not null);
+        OpenRecordCommand = new RelayCommand(_ => Owner.Session.OpenUrl(SelectedUserUrl), _ => SelectedUser is not null);
         ClearLicensesCommand = new RelayCommand(_ => ClearLicenseChoices());
     }
 
@@ -394,6 +395,12 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
 
     /// <summary>A group team the user is in, opened in Entra team sync - which writes, so it asks there first.</summary>
     public RelayCommand EntraTeamSyncCommand { get; }
+
+    /// <summary>The selected user's record in the environment, where Manage Roles assigns their security roles.</summary>
+    public RelayCommand OpenRecordCommand { get; }
+
+    internal string? SelectedUserUrl =>
+        SelectedUser is { } user ? TableDataViewModel.RecordUrl(Client.EnvironmentUrl, "systemuser", user.SystemUserId) : null;
 
     public ObservableCollection<UserInfo> Items { get; } = new();
     public ListCollectionView View { get; }
@@ -755,6 +762,7 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
             ShowMailboxCommand.RaiseCanExecuteChanged();
             OwnedRecordsCommand.RaiseCanExecuteChanged();
             EffectiveAccessCommand.RaiseCanExecuteChanged();
+            OpenRecordCommand.RaiseCanExecuteChanged();
             Owner.Work.Track(LoadDetailsAsync(value));
             ShowLicensesFor(value);
             ShowGroupsFor(value);
@@ -1213,6 +1221,7 @@ public sealed class AdminTeamsViewModel : AdminPaneViewModel
         EntraTeamSyncCommand = new RelayCommand(
             _ => { if (SelectedTeam is { IsEntraGroupTeam: true } team) Owner.Session.ShowEntraTeamSync(team.TeamId); },
             _ => SelectedTeam is { IsEntraGroupTeam: true });
+        OpenRecordCommand = new RelayCommand(_ => Owner.Session.OpenUrl(SelectedTeamUrl), _ => SelectedTeam is not null);
     }
 
     public ObservableCollection<TeamDetail> Items { get; } = new();
@@ -1227,6 +1236,12 @@ public sealed class AdminTeamsViewModel : AdminPaneViewModel
 
     /// <summary>The selected group team, opened in Entra team sync - which writes, so it asks there first.</summary>
     public RelayCommand EntraTeamSyncCommand { get; }
+
+    /// <summary>The selected team's record in the environment, where Manage Roles assigns its security roles.</summary>
+    public RelayCommand OpenRecordCommand { get; }
+
+    internal string? SelectedTeamUrl =>
+        SelectedTeam is { } team ? TableDataViewModel.RecordUrl(Client.EnvironmentUrl, "team", team.TeamId) : null;
 
     private TeamTypeFilter _typeFilter;
     public TeamTypeFilter TypeFilter
@@ -1329,6 +1344,7 @@ public sealed class AdminTeamsViewModel : AdminPaneViewModel
             ShowQueueCommand.RaiseCanExecuteChanged();
             OwnedRecordsCommand.RaiseCanExecuteChanged();
             EntraTeamSyncCommand.RaiseCanExecuteChanged();
+            OpenRecordCommand.RaiseCanExecuteChanged();
             Owner.Work.Track(LoadDetailsAsync(value));
         }
     }
