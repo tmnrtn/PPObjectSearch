@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Data;
@@ -30,8 +31,8 @@ public abstract class OverviewPart : ObservableObject
         { OtherPrivileges: { } other } => new OverviewOtherPrivilegesPart { Title = table.Title, Count = table.Count, Note = table.Note, Rows = other },
         { Tree: { } tree } => new OverviewTreePart
         {
-            Title = table.Title, Count = table.Count, Note = table.Note,
-            Lines = tree.Select(l => new OverviewTreeRow(l.Text, l.Opens, l.Depth, new Thickness(12 + l.Depth * 20, 3, 12, 3))).ToList()
+            Title = table.Title, Count = table.Count, Note = table.Note, AppRoles = table.AppRoles,
+            Lines = tree.Select(l => new OverviewTreeRow(l)).ToList()
         },
         _ => new OverviewGridPart { Title = table.Title, Count = table.Count, Note = table.Note, Rows = Grid(table) }
     };
@@ -120,17 +121,216 @@ public sealed class OverviewStepsPart : OverviewPart
     }
 }
 
-/// <summary>One line of a sitemap: an area, a group or an item, and what the item opens.</summary>
-public sealed record OverviewTreeRow(string Text, string? Opens, int Depth, Thickness Margin)
+/// <summary>
+/// One line of a sitemap: an area, a group or an item, what the item opens, notes on why it shows,
+/// and - once a user is picked - whether it shows for them.
+/// </summary>
+public sealed class OverviewTreeRow : ObservableObject
 {
+    public OverviewTreeRow(OverviewTreeLine line)
+    {
+        Text = line.Text;
+        Opens = line.Opens;
+        Depth = line.Depth;
+        Notes = line.Notes;
+        Needs = line.Needs;
+        Margin = new Thickness(12 + line.Depth * 20, 3, 12, 3);
+    }
+
+    public string Text { get; }
+    public string? Opens { get; }
+    public int Depth { get; }
+    public Thickness Margin { get; }
+    public IReadOnlyList<OverviewNote> Notes { get; }
+    public IReadOnlyList<OverviewNeed> Needs { get; }
+
     public bool IsArea => Depth == 0;
     public bool IsGroup => Depth == 1;
+    public bool HasNotes => Notes.Count > 0;
+
+    private bool _isHiddenForUser;
+    /// <summary>The picked user would not see it: dimmed.</summary>
+    public bool IsHiddenForUser
+    {
+        get => _isHiddenForUser;
+        set => SetProperty(ref _isHiddenForUser, value);
+    }
+
+    private string? _userNote;
+    /// <summary>Why the picked user would not see the item.</summary>
+    public string? UserNote
+    {
+        get => _userNote;
+        set => SetProperty(ref _userNote, value);
+    }
 }
 
 /// <summary>A sitemap as an indented tree, top to bottom as the app's navigation shows it.</summary>
 public sealed class OverviewTreePart : OverviewPart
 {
     public required IReadOnlyList<OverviewTreeRow> Lines { get; init; }
+
+    /// <summary>The roles the app is shared with, by name; null when they could not be read.</summary>
+    public IReadOnlyList<string>? AppRoles { get; init; }
+
+    private SitemapPreview? _preview;
+    /// <summary>Picking a user to see the sitemap as them - set where there is an environment to ask.</summary>
+    public SitemapPreview? Preview
+    {
+        get => _preview;
+        set
+        {
+            if (SetProperty(ref _preview, value)) OnPropertyChanged(nameof(HasPreview));
+        }
+    }
+
+    public bool HasPreview => Preview is not null;
+
+    /// <summary>
+    /// Dims what a user would not see - an item they lack a privilege for, a group or area with
+    /// nothing left in it - and says what they see; no user clears it.
+    /// </summary>
+    public string Apply(string? userName, UserPrivileges? user)
+    {
+        if (userName is null || user is null)
+        {
+            foreach (var line in Lines)
+            {
+                line.IsHiddenForUser = false;
+                line.UserNote = null;
+            }
+            return string.Empty;
+        }
+
+        foreach (var line in Lines.Where(l => l.Depth == 2))
+        {
+            var missing = line.Needs.Where(n => !user.Privileges.Contains(n.PrivilegeName)).Select(n => n.Text).ToList();
+            line.IsHiddenForUser = missing.Count > 0;
+            line.UserNote = missing.Count > 0 ? $"Hidden for {userName} - no {SitemapReader.JoinAnd(missing)}" : null;
+        }
+
+        // A group shows only with an item in it, and an area only with a group.
+        for (var depth = 1; depth >= 0; depth--)
+        {
+            for (var i = 0; i < Lines.Count; i++)
+            {
+                if (Lines[i].Depth != depth) continue;
+                var children = Lines.Skip(i + 1).TakeWhile(l => l.Depth > depth).Where(l => l.Depth == depth + 1).ToList();
+                Lines[i].IsHiddenForUser = children.Count > 0 && children.All(c => c.IsHiddenForUser);
+            }
+        }
+
+        var items = Lines.Where(l => l.Depth == 2).ToList();
+        var status = $"{userName} sees {items.Count(l => !l.IsHiddenForUser):N0} of {items.Count:N0} items.";
+
+        if (user.Roles.Contains("System Administrator", StringComparer.OrdinalIgnoreCase))
+        {
+            status += " As a System Administrator they can open every app.";
+        }
+        else if (AppRoles is { } appRoles && !user.Roles.Intersect(appRoles, StringComparer.OrdinalIgnoreCase).Any())
+        {
+            status += " They hold none of the roles the app is shared with, so it is not in their list of apps.";
+        }
+
+        return status;
+    }
+}
+
+/// <summary>Picks a user and shows the sitemap as they would see it, from every role they hold.</summary>
+public sealed class SitemapPreview : ObservableObject
+{
+    private readonly OverviewTreePart _part;
+    private readonly Func<CancellationToken, Task<IReadOnlyList<UserInfo>>> _readUsers;
+    private readonly Func<Guid, CancellationToken, Task<UserPrivileges>> _readPrivileges;
+    private bool _usersRead;
+
+    public SitemapPreview(
+        OverviewTreePart part,
+        Func<CancellationToken, Task<IReadOnlyList<UserInfo>>> readUsers,
+        Func<Guid, CancellationToken, Task<UserPrivileges>> readPrivileges)
+    {
+        _part = part;
+        _readUsers = readUsers;
+        _readPrivileges = readPrivileges;
+        StartCommand = new AsyncRelayCommand(_ => StartAsync());
+        ShowCommand = new AsyncRelayCommand(_ => ShowAsync(), _ => SelectedUser is not null);
+        ClearCommand = new RelayCommand(_ => Clear());
+    }
+
+    public ObservableCollection<UserInfo> Users { get; } = new();
+
+    private UserInfo? _selectedUser;
+    public UserInfo? SelectedUser
+    {
+        get => _selectedUser;
+        set
+        {
+            if (SetProperty(ref _selectedUser, value)) ShowCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    private bool _isOpen;
+    /// <summary>The user picker is showing.</summary>
+    public bool IsOpen
+    {
+        get => _isOpen;
+        private set => SetProperty(ref _isOpen, value);
+    }
+
+    private string _status = string.Empty;
+    public string Status
+    {
+        get => _status;
+        private set => SetProperty(ref _status, value);
+    }
+
+    public AsyncRelayCommand StartCommand { get; }
+    public AsyncRelayCommand ShowCommand { get; }
+    public RelayCommand ClearCommand { get; }
+
+    /// <summary>Opens the picker, reading the enabled users the first time.</summary>
+    internal async Task StartAsync()
+    {
+        IsOpen = true;
+        if (_usersRead) return;
+
+        Status = "Reading users…";
+        try
+        {
+            foreach (var user in (await _readUsers(CancellationToken.None)).Where(u => !u.IsDisabled)) Users.Add(user);
+            _usersRead = true;
+            Status = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Status = "Could not read the users - " + ex.Message;
+        }
+    }
+
+    internal async Task ShowAsync()
+    {
+        if (SelectedUser is not { } user) return;
+
+        Status = $"Reading {user.FullName}'s roles…";
+        try
+        {
+            var privileges = await _readPrivileges(user.SystemUserId, CancellationToken.None);
+            Status = _part.Apply(user.FullName, privileges);
+        }
+        catch (Exception ex)
+        {
+            _part.Apply(null, null);
+            Status = $"Could not read {user.FullName}'s roles - " + ex.Message;
+        }
+    }
+
+    private void Clear()
+    {
+        _part.Apply(null, null);
+        SelectedUser = null;
+        IsOpen = false;
+        Status = string.Empty;
+    }
 }
 
 /// <summary>A role's other privileges - Export to Excel, Bulk delete - with each one's reach as a pill.</summary>

@@ -31,28 +31,6 @@ public class ComponentOverviewTests
     }
 
     [Fact]
-    public void A_sitemap_reads_as_area_group_item_and_target()
-    {
-        const string xml = """
-            <SiteMap>
-              <Area Id="sales"><Titles><Title LCID="1033" Title="Sales" /></Titles>
-                <Group Id="customers" Title="Customers">
-                  <SubArea Id="accounts" Entity="account" Title="Accounts" />
-                  <SubArea Id="portal" Url="/WebResources/new_portal.html"><Titles><Title LCID="1033" Title="Portal" /></Titles></SubArea>
-                </Group>
-              </Area>
-            </SiteMap>
-            """;
-
-        var rows = DataverseClient.SitemapOutline(xml);
-
-        Assert.Equal(2, rows.Count);
-        Assert.Equal(["Sales", "Customers", "Accounts", "Table: account"], rows[0]);
-        Assert.Equal(["Sales", "Customers", "Portal", "/WebResources/new_portal.html"], rows[1]);
-        Assert.Empty(DataverseClient.SitemapOutline("<not xml"));
-    }
-
-    [Fact]
     public async Task A_custom_api_shows_its_shape_and_parameters()
     {
         var handler = new FakeHttpHandler()

@@ -900,7 +900,7 @@ parts they are made of.
 | Type | Overview |
 | --- | --- |
 | Canvas app | Owner, type, version, last published and commit message; the connectors and connection references it uses; who it is shared with, and their role |
-| Model-driven app | Version, published date, navigation; its sitemap as an indented tree of areas, groups and what each item opens; the tables, forms, views, dashboards, charts and business process flows in the app, named and grouped by kind; its security roles |
+| Model-driven app | Version, published date, status, navigation, default and featured, icon and welcome page; checks from Dataverse's app checker and the tab's own; its sitemap, with why each item shows (below); each table with the forms, views and charts chosen for it - or All where none is - and whether the sitemap opens it; dashboards, business process flows and custom pages; its security roles and how many sitemap items each shows; its modern commands, app settings and app-wide scripts |
 | Copilot Studio agent | Language, authentication, access, last published; its topics, knowledge sources and actions; the channels set up in its configuration, and the flows its topics and actions call |
 | Custom API | Function or action, binding and bound table, plug-in type, run privilege; request parameters and response properties |
 | Security role | Its privilege matrix by table, and its other privileges |
@@ -912,7 +912,22 @@ A part that cannot be read is named at the top of the tab rather than left empty
 
 A canvas app's sharing is not in Dataverse: it is read from the Power Apps API, which shows it only
 to the app's owners and co-owners and to environment admins - the tab says so for anyone else.
-**Play app** opens a canvas app in the player rather than the studio, and **Open in Environment
+A model-driven app's sitemap is titled as the app titles it - an item with no title of its own takes
+its table's plural name - and names the dashboards it opens. Under each item it says why the item
+shows or not:
+
+- the privileges the item's sitemap entry asks for, besides Read on its table;
+- which of the roles the app is shared with would not show it on their own, and what they lack -
+  a person's roles add up, so this is a guide;
+- an item that opens a table the app does not include, or that no role of the app shows, also as
+  a check;
+- the classic settings the entry carries (Client, SKUs, AvailableOffline...).
+
+**See it as a user…** picks a user and dims what they would not see, from every role they hold
+directly and through their teams, with groups and areas left empty dimmed too.
+
+**Play app** opens a canvas app in the player rather than the studio, or a model-driven app in the
+environment, and **Open in Environment
 admin** opens a security role in the [Environment admin](#environment-admin) role view, with its
 users, teams and business units.
 

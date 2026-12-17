@@ -198,7 +198,7 @@
                             ToolTip="Who changed it and how - each audited change, where Dataverse auditing records it"
                             Visibility="{Binding HasAuditHistory, Converter={StaticResource BoolToVis}}" />
                     <Button Content="Play app" Margin="0,0,8,0" Command="{Binding PlayCommand}"
-                            ToolTip="Open the app to run it, rather than in the studio"
+                            ToolTip="Open the app to run it, rather than in the designer"
                             Visibility="{Binding HasPlayUrl, Converter={StaticResource BoolToVis}}" />
                     <Button Content="Open in Environment admin" Margin="0,0,8,0" Command="{Binding ShowRoleInAdminCommand}"
                             ToolTip="The role's users, teams and business units, in the Environment admin role view"
@@ -422,34 +422,81 @@
                                             </Grid>
                                         </DataTemplate>
 
-                                        <!-- A sitemap: areas SemiBold, groups Muted, items with what they open beside them. -->
+                                        <!-- A sitemap: areas SemiBold, groups Muted, items with what they open beside them, and
+                                             notes under an item - its rules in Blue, roles it is hidden from in Muted, problems in Amber,
+                                             classic settings in Faint. A picked user dims what they would not see. -->
                                         <DataTemplate DataType="{x:Type vm:OverviewTreePart}">
                                             <!-- Up to 900 wide, from the left. -->
                                             <Grid Margin="0,16,0,0">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="900" /></Grid.ColumnDefinitions>
                                                 <StackPanel>
                                                     <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PartHeading}" />
+                                                    <!-- See it as a user: a link until asked, then the user picker. -->
+                                                    <StackPanel Margin="0,0,0,8" Visibility="{Binding HasPreview, Converter={StaticResource BoolToVis}}">
+                                                        <Button Style="{StaticResource LinkButton}" Content="See it as a user…" HorizontalAlignment="Left"
+                                                                Command="{Binding Preview.StartCommand}"
+                                                                ToolTip="Pick a user to dim what they would not see, from every role they hold - directly and through their teams"
+                                                                Visibility="{Binding Preview.IsOpen, Converter={StaticResource NotBoolToVis}}" />
+                                                        <StackPanel Orientation="Horizontal" Visibility="{Binding Preview.IsOpen, Converter={StaticResource BoolToVis}}">
+                                                            <ComboBox Width="320" Height="28" IsEditable="True" IsTextSearchEnabled="True"
+                                                                      core:Ui.InlineLabel="User" AutomationProperties.Name="User"
+                                                                      ItemsSource="{Binding Preview.Users}" SelectedItem="{Binding Preview.SelectedUser}" DisplayMemberPath="FullName" />
+                                                            <Button Style="{StaticResource PrimaryButton}" Content="Show" Height="28" Padding="14,0" Margin="8,0,0,0"
+                                                                    Command="{Binding Preview.ShowCommand}" />
+                                                            <Button Style="{StaticResource LinkButton}" Content="Clear" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                                    Command="{Binding Preview.ClearCommand}" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Preview.Status}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                                                   Visibility="{Binding Preview.Status, Converter={StaticResource EmptyToCollapsed}}" />
+                                                    </StackPanel>
                                                     <Border BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="4" Padding="0,6">
                                                         <ItemsControl ItemsSource="{Binding Lines}" Focusable="False" Grid.IsSharedSizeScope="True"
                                                                       AutomationProperties.Name="{Binding Heading}">
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate>
-                                                                    <Grid Margin="{Binding Margin}">
-                                                                        <Grid.ColumnDefinitions>
-                                                                            <ColumnDefinition Width="Auto" SharedSizeGroup="SitemapText" MinWidth="260" />
-                                                                            <ColumnDefinition Width="*" />
-                                                                        </Grid.ColumnDefinitions>
-                                                                        <TextBlock x:Name="Text" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
-                                                                        <TextBlock Grid.Column="1" Text="{Binding Opens}" Style="{StaticResource Mono}" FontSize="11"
-                                                                                   Foreground="{DynamicResource Muted}" Margin="16,0,0,0" TextTrimming="CharacterEllipsis"
-                                                                                   ToolTip="{Binding Opens}" VerticalAlignment="Center" />
-                                                                    </Grid>
+                                                                    <StackPanel Margin="{Binding Margin}">
+                                                                        <Grid x:Name="Line">
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="Auto" SharedSizeGroup="SitemapText" MinWidth="260" />
+                                                                                <ColumnDefinition Width="*" />
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <TextBlock x:Name="Text" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                                                            <TextBlock Grid.Column="1" Text="{Binding Opens}" Style="{StaticResource Mono}" FontSize="11"
+                                                                                       Foreground="{DynamicResource Muted}" Margin="16,0,0,0" TextTrimming="CharacterEllipsis"
+                                                                                       ToolTip="{Binding Opens}" VerticalAlignment="Center" />
+                                                                        </Grid>
+                                                                        <ItemsControl ItemsSource="{Binding Notes}" Focusable="False" Margin="12,1,0,1"
+                                                                                      Visibility="{Binding HasNotes, Converter={StaticResource BoolToVis}}">
+                                                                            <ItemsControl.ItemTemplate>
+                                                                                <DataTemplate>
+                                                                                    <TextBlock x:Name="Note" Text="{Binding Text}" FontSize="11" TextWrapping="Wrap"
+                                                                                               Foreground="{DynamicResource Muted}" />
+                                                                                    <DataTemplate.Triggers>
+                                                                                        <DataTrigger Binding="{Binding Kind}" Value="{x:Static models:OverviewNoteKind.Rule}">
+                                                                                            <Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Blue}" />
+                                                                                        </DataTrigger>
+                                                                                        <DataTrigger Binding="{Binding Kind}" Value="{x:Static models:OverviewNoteKind.Problem}">
+                                                                                            <Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Amber}" />
+                                                                                        </DataTrigger>
+                                                                                        <DataTrigger Binding="{Binding Kind}" Value="{x:Static models:OverviewNoteKind.Classic}">
+                                                                                            <Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Faint}" />
+                                                                                        </DataTrigger>
+                                                                                    </DataTemplate.Triggers>
+                                                                                </DataTemplate>
+                                                                            </ItemsControl.ItemTemplate>
+                                                                        </ItemsControl>
+                                                                        <TextBlock Text="{Binding UserNote}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource Amber}" Margin="12,1,0,1"
+                                                                                   Visibility="{Binding UserNote, Converter={StaticResource EmptyToCollapsed}}" />
+                                                                    </StackPanel>
                                                                     <DataTemplate.Triggers>
                                                                         <DataTrigger Binding="{Binding IsArea}" Value="True">
                                                                             <Setter TargetName="Text" Property="FontWeight" Value="SemiBold" />
                                                                         </DataTrigger>
                                                                         <DataTrigger Binding="{Binding IsGroup}" Value="True">
                                                                             <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Muted}" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsHiddenForUser}" Value="True">
+                                                                            <Setter TargetName="Line" Property="Opacity" Value="0.4" />
                                                                         </DataTrigger>
                                                                     </DataTemplate.Triggers>
                                                                 </DataTemplate>
