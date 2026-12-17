@@ -49,7 +49,7 @@ public class EnvironmentAdminPluginsTests
         Assert.False(plugins.ShowMicrosoft);
         Assert.Equal(["Contoso.Plugins", "Orders webhook"], plugins.Roots.Select(r => r.Title));
         Assert.Equal((4, 3, 1), (plugins.CountAll, plugins.CountEnabled, plugins.CountDisabled));
-        Assert.Equal("Showing 4 of 4 steps · Microsoft's hidden", plugins.ShowingSummary);
+        Assert.Equal("Showing 4 steps · Microsoft's hidden", plugins.ShowingSummary);
         Assert.StartsWith("Read 4 steps", plugins.Status);
 
         // Microsoft's are read the first time they are asked for.
