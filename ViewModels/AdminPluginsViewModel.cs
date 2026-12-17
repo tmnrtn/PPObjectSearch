@@ -98,17 +98,30 @@ public sealed class AdminPluginsViewModel : AdminPaneViewModel
     }
 
     private bool _showMicrosoft;
-    /// <summary>Dataverse's and Microsoft's own assemblies and steps - thousands, in most environments.</summary>
+    /// <summary>
+    /// Dataverse's and Microsoft's own assemblies and steps - thousands, in most environments. They
+    /// are only read the first time this is ticked; until then the tab reads just the rest.
+    /// </summary>
     public bool ShowMicrosoft
     {
         get => _showMicrosoft;
         set
         {
             if (!SetProperty(ref _showMicrosoft, value)) return;
+            if (value && !_hasMicrosofts)
+            {
+                // A read already running sees the box and reads them all when it is done.
+                if (!IsBusy) Owner.Work.Track(ReloadAsync());
+                return;
+            }
+
             RaiseCounts();
             ApplyFilter();
         }
     }
+
+    /// <summary>Whether what is loaded includes Microsoft's - read whole - or only the rest.</summary>
+    private bool _hasMicrosofts;
 
     private PluginStepStateFilter _stateFilter;
     public PluginStepStateFilter StateFilter
@@ -215,12 +228,27 @@ public sealed class AdminPluginsViewModel : AdminPaneViewModel
     protected override int Count => _index.Set.Steps.Count;
     protected override string Noun => "steps";
 
+    /// <summary>
+    /// The registrations that are not Microsoft's, read by id - quick; or, once Microsoft's are
+    /// asked for, every one, which pages through tens of thousands of rows in a Dynamics 365
+    /// environment. Refresh reads whichever is showing.
+    /// </summary>
     protected override async Task LoadCoreAsync()
     {
-        Status = "Reading plug-in assemblies, types, steps and images…";
-        var set = await Client.GetPluginRegistrationsAsync();
+        bool all;
+        PluginRegistrationSet set;
+        do
+        {
+            // Ticked while the quick read ran: that read is not enough, so read them all.
+            all = ShowMicrosoft;
+            Status = all
+                ? "Reading every plug-in assembly, type, step and image, Microsoft's included - this can take a while…"
+                : "Reading plug-in assemblies, types, steps and images…";
+            set = all ? await Client.GetPluginRegistrationsAsync() : await Client.GetCustomPluginRegistrationsAsync();
+        } while (ShowMicrosoft && !all);
 
         _index = new PluginRegistrationIndex(set);
+        _hasMicrosofts = all;
         RaiseCounts();
         ApplyFilter();
     }

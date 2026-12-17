@@ -13,7 +13,7 @@ namespace PPObjectSearch.Tests.Admin;
 /// </summary>
 public class EnvironmentAdminPluginsTests
 {
-    private static FakeHttpHandler WithUsers() => Handler()
+    private static FakeHttpHandler WithUsers(Task? hold = null) => Handler(hold)
         .OnJson(HttpMethod.Get, "systemusers?", JsonSerializer.Serialize(new
         {
             value = new[]
@@ -49,10 +49,56 @@ public class EnvironmentAdminPluginsTests
         Assert.False(plugins.ShowMicrosoft);
         Assert.Equal(["Contoso.Plugins", "Orders webhook"], plugins.Roots.Select(r => r.Title));
         Assert.Equal((4, 3, 1), (plugins.CountAll, plugins.CountEnabled, plugins.CountDisabled));
-        Assert.Equal("Showing 4 of 5 steps · Microsoft's hidden", plugins.ShowingSummary);
-        Assert.StartsWith("Read 5 steps", plugins.Status);
+        Assert.Equal("Showing 4 of 4 steps · Microsoft's hidden", plugins.ShowingSummary);
+        Assert.StartsWith("Read 4 steps", plugins.Status);
+
+        // Microsoft's are read the first time they are asked for.
+        plugins.ShowMicrosoft = true;
+        await Settle(admin);
+        Assert.Equal(5, plugins.CountAll);
+        Assert.Contains(plugins.Roots, r => r.Title == "Microsoft.Crm.ObjectModel");
+    });
+
+    [Fact]
+    public void Microsofts_are_read_whole_once_and_only_when_asked_for() => AdminUiThread.Run(async () =>
+    {
+        var handler = WithUsers();
+        var admin = Admin(handler);
+        var plugins = admin.Plugins;
+        int FullStepReads() => handler.Requests.Count(r => r.Url.Contains("sdkmessageprocessingsteps?") && !r.Url.Contains("$filter="));
+
+        await admin.LoadAsync();
+        Assert.Equal(0, FullStepReads());
 
         plugins.ShowMicrosoft = true;
+        await Settle(admin);
+        plugins.ShowMicrosoft = false;
+        plugins.ShowMicrosoft = true;
+        await Settle(admin);
+
+        Assert.Equal(1, FullStepReads());
+        Assert.Contains(plugins.Roots, r => r.Title == "Microsoft.Crm.ObjectModel");
+
+        // Unticked, the steps already read are hidden, not read again.
+        plugins.ShowMicrosoft = false;
+        Assert.Equal(4, plugins.CountAll);
+        Assert.Equal(1, FullStepReads());
+    });
+
+    [Fact]
+    public void Ticking_microsofts_while_the_quick_read_runs_reads_them_all() => AdminUiThread.Run(async () =>
+    {
+        var hold = new TaskCompletionSource();
+        var admin = Admin(WithUsers(hold.Task));
+        var plugins = admin.Plugins;
+
+        var load = admin.LoadAsync();
+        Assert.True(plugins.IsBusy);
+        plugins.ShowMicrosoft = true;
+        hold.SetResult();
+        await load;
+        await Settle(admin);
+
         Assert.Equal(5, plugins.CountAll);
         Assert.Contains(plugins.Roots, r => r.Title == "Microsoft.Crm.ObjectModel");
     });
@@ -157,6 +203,9 @@ public class EnvironmentAdminPluginsTests
         var admin = Admin();
         await admin.LoadAsync();
         var plugins = admin.Plugins;
+        plugins.ShowMicrosoft = true;
+        await Settle(admin);
+        plugins.ShowMicrosoft = false;
         plugins.SearchText = "contact";
         plugins.StateFilter = PluginStepStateFilter.Disabled;
 

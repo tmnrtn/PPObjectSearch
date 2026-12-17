@@ -555,7 +555,9 @@ plug-in steps, as its filters leave it - as CSV.
   Tool lists them, with webhooks and Service Bus or Event Hub endpoints and their steps after
   them. **Table** and **Message** rearrange the tree to show everything that runs on each table
   (or message), in the order it runs: stage, then execution order. Dataverse's and Microsoft's own
-  assemblies and steps are hidden until **Microsoft's** is ticked; **Enabled** and **Disabled**
+  assemblies and steps are hidden until **Microsoft's** is ticked, and are only read then: the tab
+  opens by reading just the other assemblies and their types, steps and images, which is quick, while
+  Microsoft's run to tens of thousands of rows where Dynamics 365 apps are installed. **Enabled** and **Disabled**
   narrow the steps, and the search finds a step by name, message, table, filtering or image
   column, plug-in type or assembly. A step shows its message, primary and secondary table, stage,
   execution mode and order, deployment, what handles it, who it runs as (a link to the user on the
