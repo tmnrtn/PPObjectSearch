@@ -682,10 +682,7 @@ public sealed partial class DataverseClient
             .ToList();
         if (columnIds.Count == 0) return Array.Empty<IReadOnlyList<string?>>();
 
-        using var solution = await GetOneAsync("solutions?$select=solutionid&$filter=uniquename eq 'Default'", ct).ConfigureAwait(false);
-        var defaultId = solution.RootElement.TryGetProperty(ValueProperty, out var found) && found.GetArrayLength() > 0
-            ? JsonHelper.GetString(found[0], "solutionid")
-            : null;
+        var defaultId = await GetDefaultSolutionIdAsync(ct).ConfigureAwait(false);
 
         var named = new Dictionary<Guid, IReadOnlyList<string?>>();
         if (defaultId is not null)

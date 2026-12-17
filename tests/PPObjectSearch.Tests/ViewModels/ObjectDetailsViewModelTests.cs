@@ -3,6 +3,7 @@ using System.Net.Http;
 using PPObjectSearch.Core;
 using PPObjectSearch.Dataverse;
 using PPObjectSearch.Models;
+using PPObjectSearch.Tests.Dataverse;
 using PPObjectSearch.Tests.Infrastructure;
 using PPObjectSearch.ViewModels;
 using static PPObjectSearch.Tests.ViewModels.DetailsHarness;
@@ -64,6 +65,40 @@ public class ObjectDetailsViewModelTests
         Assert.False(details.IsBusy);
         Assert.Contains(nameof(ObjectDetailsViewModel.SolutionsTabCount), changed);
         Assert.Contains(nameof(ObjectDetailsViewModel.DependencyCount), changed);
+    }
+
+    [Fact]
+    public async Task Dependencies_outside_the_solution_are_named_from_the_environment_and_open()
+    {
+        var handler = new FakeHttpHandler()
+            .WithDefaultSolution()
+            .OnJson(HttpMethod.Get, "msdyn_solutioncomponentsummaries?", ComponentLookupTests.Summaries)
+            .OnJson(HttpMethod.Get, "RetrieveRequiredComponents(", $$"""
+                {"value":[
+                  {"requiredcomponentobjectid":"{{ComponentLookupTests.Column}}","requiredcomponenttype":2},
+                  {"requiredcomponentobjectid":"{{ComponentLookupTests.PluginType}}","requiredcomponenttype":90},
+                  {"requiredcomponentobjectid":"{{FormId}}","requiredcomponenttype":60}
+                ]}
+                """)
+            .Quiet();
+        var known = new Dictionary<Guid, SolutionComponentItem>
+        {
+            [FormId] = new() { Name = "main_form", DisplayName = "Main form", ComponentType = 60, ComponentTypeName = "System Form", ObjectId = FormId }
+        };
+        var details = Details(handler, Item(92), session: Session(), known: known);
+
+        await details.LoadAsync();
+
+        var names = details.Required.ToDictionary(d => d.ObjectId);
+        Assert.Equal("Case Party Count (ect_caseparty)", names[ComponentLookupTests.Column].DisplayName);
+        Assert.Equal("DVSA.ECT.Plugins.CaseParty.CalculateCasePartyCount", names[ComponentLookupTests.PluginType].DisplayName);
+        Assert.True(names[ComponentLookupTests.PluginType].IsOutside);
+        Assert.True(details.OpenDependencyCommand.CanExecute(names[ComponentLookupTests.PluginType]));
+
+        // The loaded one is named from the list, not looked up again.
+        Assert.Equal("Main form", names[FormId].DisplayName);
+        Assert.False(names[FormId].IsOutside);
+        Assert.DoesNotContain(handler.Requests, r => r.Url.Contains("msdyn_solutioncomponentsummaries") && r.Url.Contains(FormId.ToString()));
     }
 
     [Fact]

@@ -9,7 +9,8 @@ public sealed class DependencyNode
     public required Guid ObjectId { get; init; }
     public required int ComponentType { get; init; }
     public required string TypeName { get; init; }
-    public required string Name { get; init; }
+    /// <summary>Set again once the walk is done, for a component outside the solution that could be named then.</summary>
+    public required string Name { get; set; }
 
     /// <summary>Steps from the component the walk started at.</summary>
     public required int Level { get; init; }
