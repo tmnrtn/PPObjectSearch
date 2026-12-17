@@ -266,6 +266,39 @@ public class ModelDrivenAppOverviewTests
     }
 
     [Fact]
+    public void A_checker_issue_without_a_message_lists_the_components_it_needs_or_gives_its_code()
+    {
+        using var doc = JsonDocument.Parse("""
+            {"AppValidationResponse":{"ValidationIssueList":[
+              {"ErrorType":"Warning","Message":"","DisplayName":"Site Map","RequiredComponents":[
+                {"ComponentType":1,"DisplayName":"Offence","SchemaName":"ect_offence"},
+                {"ComponentType":1,"DisplayName":"Offence","SchemaName":"ect_offence"},
+                {"ComponentType":26,"SchemaName":"ect_activecases","ParentEntityName":"incident"}]},
+              {"ErrorType":"Warning","DisplayName":"Workspace 1","RequiredComponents":[{"ComponentType":60,"DisplayName":"Case main"}]},
+              {"ErrorType":"Warning","DisplayName":"Appointment","CRMErrorCode":-2147155966},
+              {"ErrorType":"Warning","DisplayName":"Role main form"}]}}
+            """);
+
+        Assert.Equal(
+        [
+            ["Warning", "Needs 2 components the app does not include: Table Offence, View ect_activecases (incident)", "Site Map"],
+            ["Warning", "Needs a component the app does not include: Form Case main", "Workspace 1"],
+            ["Warning", "The app checker gave no message (error code 0x80050002)", "Appointment"],
+            ["Warning", "The app checker gave no message", "Role main form"]
+        ], DataverseClient.CheckerIssues(doc.RootElement));
+    }
+
+    [Fact]
+    public void A_long_list_of_needed_components_is_cut_short()
+    {
+        var required = string.Join(",", Enumerable.Range(1, 11).Select(i => $$"""{"ComponentType":1,"DisplayName":"T{{i}}"}"""));
+        using var doc = JsonDocument.Parse($$"""{"RequiredComponents":[{{required}}]}""");
+
+        Assert.Equal("Needs 11 components the app does not include: Table T1, Table T2, Table T3, Table T4, Table T5, Table T6, Table T7, Table T8 and 3 more",
+            DataverseClient.RequiredMessage(doc.RootElement));
+    }
+
+    [Fact]
     public void Without_a_table_s_metadata_its_privilege_is_guessed_and_an_org_owned_table_has_no_assign()
     {
         var entries = SitemapReader.Read("""
