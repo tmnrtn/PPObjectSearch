@@ -67,7 +67,7 @@
                          AutomationProperties.Name="Counting"
                          Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
 
-            <TabControl Grid.Row="2" Margin="0,6,0,0">
+            <TabControl x:Name="Tabs" Grid.Row="2" Margin="0,6,0,0">
                 <!-- The rows it owns, table by table. -->
                 <TabItem Header="Records" core:Ui.Count="{Binding Rows.Count, StringFormat=N0}"
                          ToolTip="The rows it owns, table by table">
@@ -143,8 +143,8 @@
 
                 <!-- What breaks or needs a new owner when it goes: flows, connections, connection
                      references, steps that run as it, apps, teams it administers. -->
-                <TabItem Header="Flows &amp; connections" core:Ui.Count="{Binding Dependents.Count, StringFormat=N0}"
-                         ToolTip="The flows, connections, connection references, plug-in steps and apps that depend on it">
+                <TabItem Header="Depends on them" core:Ui.Count="{Binding Dependents.Count, StringFormat=N0}"
+                         ToolTip="The flows, connections, connection references, plug-in steps, apps and teams that depend on them">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -157,6 +157,7 @@
                         </StackPanel>
                         <DataGrid Grid.Row="1" ItemsSource="{Binding Dependents}" IsReadOnly="True" SelectionMode="Single"
                                   AutomationProperties.Name="What depends on them"
+                                  PreviewKeyDown="OnDependentsKeyDown" MouseDoubleClick="OnDependentsDoubleClick"
                                   BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Kind" Width="150" Binding="{Binding Kind}"
@@ -224,7 +225,19 @@
 
             <Border Grid.Row="3" Style="{StaticResource StatusBar}">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource StatusCount}" Text="{Binding Rows.Count, StringFormat={}{0:N0} tables}" />
+                    <!-- The count of the tab showing: tables counted, or what depends on them. -->
+                    <TextBlock DockPanel.Dock="Right">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource StatusCount}">
+                                <Setter Property="Text" Value="{Binding Rows.Count, StringFormat={}{0:N0} tables}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SelectedIndex, ElementName=Tabs}" Value="1">
+                                        <Setter Property="Text" Value="{Binding Dependents.Count, StringFormat={}{0:N0} dependents}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <Grid>
                         <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}" Style="{StaticResource StatusText}"
                                    Visibility="{Binding IsBusy, Converter={StaticResource NotBoolToVis}}" />
