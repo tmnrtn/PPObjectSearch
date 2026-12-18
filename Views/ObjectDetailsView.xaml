@@ -71,7 +71,8 @@
             <MenuItem Header="Copy label" CommandParameter="{Binding}"
                       Command="{Binding Data.CopyOptionLabelCommand, Source={StaticResource WindowProxy}}" />
             <Separator />
-            <MenuItem Header="Copy all options as a table"
+            <MenuItem Header="Copy table"
+                      ToolTip="Every option as a table - value, label and, for a status, its state - to paste into Excel or a document"
                       Command="{Binding Data.CopyOptionsCommand, Source={StaticResource WindowProxy}}" />
         </ContextMenu>
 
@@ -1350,7 +1351,7 @@
                                     <Border DockPanel.Dock="Top" Padding="12,6" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1"
                                             Visibility="{Binding HasChildOptions, Converter={StaticResource BoolToVis}}">
                                         <DockPanel>
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource RowButton}" Content="Copy list"
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource RowButton}" Content="Copy table"
                                                     Command="{Binding CopyOptionsCommand}"
                                                     ToolTip="Copy every option as a table - value, label and, for a status, its state - to paste into Excel or a document" />
                                             <Border Style="{StaticResource Segmented}">
