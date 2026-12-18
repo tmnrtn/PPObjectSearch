@@ -29,7 +29,7 @@ public enum QueueTypeFilter { All, Public, Private }
 public enum TeamTypeFilter { All, Owner, Access, Entra }
 
 /// <summary>What the selected user's pane lists below their properties.</summary>
-public enum UserDetailView { Roles, Teams, FieldSecurity, Licenses, Groups }
+public enum UserDetailView { Access, Membership, Licenses }
 
 /// <summary>What the selected team's pane lists below its properties.</summary>
 public enum TeamDetailView { Members, Roles, FieldSecurity }
@@ -385,6 +385,8 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
             _ => SelectedUser is not null);
         OpenRecordCommand = new RelayCommand(_ => Owner.Session.OpenUrl(SelectedUserUrl), _ => SelectedUser is not null);
         ClearLicensesCommand = new RelayCommand(_ => ClearLicenseChoices());
+        RoleAssignments.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AccessCount));
+        FieldProfiles.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AccessCount));
     }
 
     /// <summary>
@@ -393,7 +395,7 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
     /// </summary>
     public RelayCommand EffectiveAccessCommand { get; }
 
-    /// <summary>A group team the user is in, opened in Entra team sync - which writes, so it asks there first.</summary>
+    /// <summary>A group team the user is in, selected under Membership, opened in Entra team sync - which writes, so it asks there first.</summary>
     public RelayCommand EntraTeamSyncCommand { get; }
 
     /// <summary>The selected user's record in the environment, where Manage Roles assigns their security roles.</summary>
@@ -690,20 +692,21 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
     }
 
     private UserDetailView _detailView;
-    /// <summary>Security roles, Teams, Field security, Licences or Entra groups, below the user's properties.</summary>
+    /// <summary>Access (roles and field security), Membership (teams and Entra groups) or Licences, below the user's properties.</summary>
     public UserDetailView DetailView
     {
         get => _detailView;
         set
         {
             if (!SetProperty(ref _detailView, value)) return;
-            OnPropertyChanged(nameof(IsRolesView));
+            OnPropertyChanged(nameof(IsAccessView));
+            OnPropertyChanged(nameof(ShowsTeamSync));
             EnsureLicenses();
             EnsureGroups();
         }
     }
 
-    public bool IsRolesView => DetailView == UserDetailView.Roles;
+    public bool IsAccessView => DetailView == UserDetailView.Access;
 
     protected override async Task LoadCoreAsync()
     {
@@ -770,6 +773,23 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
     }
 
     public ObservableCollection<TeamInfo> Teams { get; } = new();
+
+    private TeamInfo? _selectedMembershipTeam;
+    /// <summary>The team selected under Membership: a group team gets the pane's one write, Entra team sync, at its foot.</summary>
+    public TeamInfo? SelectedMembershipTeam
+    {
+        get => _selectedMembershipTeam;
+        set
+        {
+            if (SetProperty(ref _selectedMembershipTeam, value)) OnPropertyChanged(nameof(ShowsTeamSync));
+        }
+    }
+
+    /// <summary>The WRITES footer shows: a group team is selected, on the Membership tab.</summary>
+    public bool ShowsTeamSync => DetailView == UserDetailView.Membership && SelectedMembershipTeam is { IsEntraGroupTeam: true };
+
+    /// <summary>The Access tab's count: roles and field security profiles together.</summary>
+    public int AccessCount => RoleAssignments.Count + FieldProfiles.Count;
 
     /// <summary>Direct roles first, then each team's, by name.</summary>
     public ObservableCollection<RoleAssignment> RoleAssignments { get; } = new();
@@ -1012,7 +1032,7 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
         p => Owner.Work.Track(ShowTeamAsync((p as EntraUserGroup)?.Team)), p => p is EntraUserGroup { Team: not null });
     private RelayCommand? _showGroupTeamCommand;
 
-    /// <summary>The user whose groups are on show or being read; null until the Entra groups view is opened for them.</summary>
+    /// <summary>The user whose groups are on show or being read; null until the Membership view is opened for them.</summary>
     private Guid? _groupsFor;
     private int _groupRequest;
 
@@ -1028,10 +1048,10 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
         if (user is not null) EnsureGroups();
     }
 
-    /// <summary>Like licences, groups come from Microsoft Graph - so they are read only once their view is opened.</summary>
+    /// <summary>Like licences, groups come from Microsoft Graph - so they are read only once Membership is opened.</summary>
     private void EnsureGroups()
     {
-        if (DetailView != UserDetailView.Groups || SelectedUser is not { } user || _groupsFor == user.SystemUserId) return;
+        if (DetailView != UserDetailView.Membership || SelectedUser is not { } user || _groupsFor == user.SystemUserId) return;
 
         _groupsFor = user.SystemUserId;
         Owner.Work.Track(LoadGroupsAsync(user, ++_groupRequest));

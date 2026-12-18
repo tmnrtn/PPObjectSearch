@@ -245,13 +245,13 @@ public class EnvironmentAdminNavigationTests
     }
 
     [Fact]
-    public void The_users_pane_can_show_teams_instead_of_roles()
+    public void The_users_pane_can_show_membership_instead_of_access()
     {
         var admin = Admin(Handler());
 
-        admin.Users.DetailView = UserDetailView.FieldSecurity;
+        admin.Users.DetailView = UserDetailView.Membership;
 
-        Assert.False(admin.Users.IsRolesView);
+        Assert.False(admin.Users.IsAccessView);
     }
 
     // ---------------------------------------------------------------- roles

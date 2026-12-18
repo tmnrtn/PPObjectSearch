@@ -390,6 +390,7 @@
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="*" />
+                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
 
                                         <StackPanel Grid.Row="0" Margin="16,14,16,10">
@@ -493,125 +494,57 @@
                                             </StackPanel>
                                         </StackPanel>
 
-                                        <!-- Security roles | Teams: one list at a time, at full height. -->
+                                        <!-- Access | Membership | Licences: one at a time, at full height. -->
                                         <Border Grid.Row="1" Padding="16,8" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,1">
                                             <DockPanel>
                                                 <Border Style="{StaticResource Segmented}">
                                                     <StackPanel Orientation="Horizontal">
-                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Security roles" GroupName="UserDetail"
-                                                                     core:Ui.Count="{Binding RoleAssignments.Count}"
-                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Roles}" />
-                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Teams" GroupName="UserDetail"
+                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Access" GroupName="UserDetail"
+                                                                     core:Ui.Count="{Binding AccessCount}"
+                                                                     ToolTip="Security roles and field security profiles: the user's own, and those through their teams."
+                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Access}" />
+                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Membership" GroupName="UserDetail"
                                                                      core:Ui.Count="{Binding Teams.Count}"
-                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Teams}" />
-                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Field security" GroupName="UserDetail"
-                                                                     core:Ui.Count="{Binding FieldProfiles.Count}"
-                                                                     ToolTip="Field security profiles, direct and through teams: access to secured columns, which roles do not grant."
-                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=FieldSecurity}" />
+                                                                     ToolTip="The Dataverse teams the user is in, and the Entra groups behind them. Groups are read from Microsoft Graph."
+                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Membership}" />
                                                         <RadioButton Style="{StaticResource SegmentedToggle}" Content="Licences" GroupName="UserDetail"
                                                                      core:Ui.Count="{Binding Licenses.Count}"
                                                                      ToolTip="The licences assigned to the user in Entra, directly or through a group, with the service plans each switches on. Read from Microsoft Graph."
                                                                      IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Licenses}" />
-                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Entra groups" GroupName="UserDetail"
-                                                                     core:Ui.Count="{Binding Groups.Count}"
-                                                                     ToolTip="The Entra groups the user is in, directly or through a nested group, and the team each is linked to in this environment. Read from Microsoft Graph."
-                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Groups}" />
                                                     </StackPanel>
                                                 </Border>
                                             </DockPanel>
                                         </Border>
 
                                         <Grid Grid.Row="2">
-                                            <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Roles}">
-                                            <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding RoleAssignments}" IsReadOnly="True">
-                                                <DataGrid.Columns>
-                                                    <DataGridTemplateColumn Header="Role" Width="*" SortMemberPath="RoleName"
-                                                                            HeaderStyle="{StaticResource PaneFirstHeader}">
-                                                        <DataGridTemplateColumn.CellTemplate>
-                                                            <DataTemplate>
-                                                                <TextBlock Style="{StaticResource CellPaneFirst}" ToolTip="Show this role's privileges">
-                                                                    <Hyperlink Command="{Binding DataContext.ShowRoleCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                                               CommandParameter="{Binding}">
-                                                                        <Run Text="{Binding RoleName, Mode=OneWay}" />
-                                                                    </Hyperlink>
-                                                                </TextBlock>
-                                                            </DataTemplate>
-                                                        </DataGridTemplateColumn.CellTemplate>
-                                                    </DataGridTemplateColumn>
-                                                    <DataGridTextColumn Header="Business unit" Width="120" Binding="{Binding BusinessUnit}"
-                                                                        ElementStyle="{StaticResource CellMuted}" />
-                                                    <DataGridTextColumn Header="Via" Width="130" Binding="{Binding Via}">
-                                                        <DataGridTextColumn.ElementStyle>
-                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
-                                                                <Setter Property="ToolTip" Value="{Binding Via}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsDirect}" Value="True">
-                                                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </DataGridTextColumn.ElementStyle>
-                                                    </DataGridTextColumn>
-                                                </DataGrid.Columns>
-                                            </DataGrid>
-
-                                            <!-- Why the list is empty, or still loading - where the rows would be. -->
-                                            <TextBlock Text="{Binding DetailStatus}" Foreground="{DynamicResource Muted}" Margin="16,36,16,0"
-                                                       TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
-                                                       Visibility="{Binding RoleAssignments.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
-                                            </Grid>
-
-                                            <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding Teams}" IsReadOnly="True"
-                                                      Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Teams}">
-                                                <DataGrid.Columns>
-                                                    <DataGridTemplateColumn Header="Team" Width="*" SortMemberPath="Name"
-                                                                            HeaderStyle="{StaticResource PaneFirstHeader}">
-                                                        <DataGridTemplateColumn.CellTemplate>
-                                                            <DataTemplate>
-                                                                <TextBlock Style="{StaticResource CellPaneFirst}" ToolTip="Show this team's members and roles">
-                                                                    <Hyperlink Command="{Binding DataContext.ShowTeamCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                                               CommandParameter="{Binding}">
-                                                                        <Run Text="{Binding Name, Mode=OneWay}" />
-                                                                    </Hyperlink>
-                                                                </TextBlock>
-                                                            </DataTemplate>
-                                                        </DataGridTemplateColumn.CellTemplate>
-                                                    </DataGridTemplateColumn>
-                                                    <DataGridTextColumn Header="Type" Width="120" Binding="{Binding TypeDisplay}" ElementStyle="{StaticResource CellMuted}" />
-                                                    <DataGridTextColumn Header="Business unit" Width="120" Binding="{Binding BusinessUnit}"
-                                                                        ElementStyle="{StaticResource CellMuted}" />
-                                                    <!-- A group team: straight to Entra team sync, which writes and asks there. -->
-                                                    <DataGridTemplateColumn Width="170" CanUserSort="False">
-                                                        <DataGridTemplateColumn.CellTemplate>
-                                                            <DataTemplate>
-                                                                <Button Style="{StaticResource RowButton}" Margin="8,0" HorizontalAlignment="Left"
-                                                                        ToolTip="Compare this team with its Entra group, and sync it. Previews and asks before writing."
-                                                                        Visibility="{Binding IsEntraGroupTeam, Converter={StaticResource BoolToVis}}"
-                                                                        Command="{Binding DataContext.EntraTeamSyncCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                                        CommandParameter="{Binding}">
-                                                                    <StackPanel Orientation="Horizontal">
-                                                                        <TextBlock Text="Entra team sync…" VerticalAlignment="Center" />
-                                                                        <TextBlock Style="{StaticResource WritesTag}" Margin="6,0,0,0" />
-                                                                    </StackPanel>
-                                                                </Button>
-                                                            </DataTemplate>
-                                                        </DataGridTemplateColumn.CellTemplate>
-                                                    </DataGridTemplateColumn>
-                                                </DataGrid.Columns>
-                                            </DataGrid>
-
-                                            <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=FieldSecurity}">
-                                                <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding FieldProfiles}" IsReadOnly="True">
+                                            <!-- Access: roles, then field security - each saying the team it comes through. -->
+                                            <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Access}">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="*" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="*" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Style="{StaticResource SectionHeading}" Margin="16,10,16,4" ToolTip="Roles the user holds, directly or through a team (Via)">
+                                                    <Run Text="Security roles" /><Run Text="  " /><Run Text="{Binding RoleAssignments.Count, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
+                                                </TextBlock>
+                                                <Grid Grid.Row="1">
+                                                <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding RoleAssignments}" IsReadOnly="True">
                                                     <DataGrid.Columns>
-                                                        <DataGridTextColumn Header="Profile" Width="*" Binding="{Binding Name}"
-                                                                            HeaderStyle="{StaticResource PaneFirstHeader}">
-                                                            <DataGridTextColumn.ElementStyle>
-                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource CellPaneFirst}">
-                                                                    <Setter Property="ToolTip" Value="{Binding Description}" />
-                                                                </Style>
-                                                            </DataGridTextColumn.ElementStyle>
-                                                        </DataGridTextColumn>
-                                                        <DataGridTextColumn Header="State" Width="90" Binding="{Binding ManagedLabel}"
+                                                        <DataGridTemplateColumn Header="Role" Width="*" SortMemberPath="RoleName"
+                                                                                HeaderStyle="{StaticResource PaneFirstHeader}">
+                                                            <DataGridTemplateColumn.CellTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Style="{StaticResource CellPaneFirst}" ToolTip="Show this role's privileges">
+                                                                        <Hyperlink Command="{Binding DataContext.ShowRoleCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                                   CommandParameter="{Binding}">
+                                                                            <Run Text="{Binding RoleName, Mode=OneWay}" />
+                                                                        </Hyperlink>
+                                                                    </TextBlock>
+                                                                </DataTemplate>
+                                                            </DataGridTemplateColumn.CellTemplate>
+                                                        </DataGridTemplateColumn>
+                                                        <DataGridTextColumn Header="Business unit" Width="120" Binding="{Binding BusinessUnit}"
                                                                             ElementStyle="{StaticResource CellMuted}" />
                                                         <DataGridTextColumn Header="Via" Width="130" Binding="{Binding Via}">
                                                             <DataGridTextColumn.ElementStyle>
@@ -627,9 +560,128 @@
                                                         </DataGridTextColumn>
                                                     </DataGrid.Columns>
                                                 </DataGrid>
-                                                <TextBlock Text="{Binding FieldProfileStatus}" Foreground="{DynamicResource Muted}" Margin="16,36,16,0"
+
+                                                <!-- Why the list is empty, or still loading - where the rows would be. -->
+                                                <TextBlock Text="{Binding DetailStatus}" Foreground="{DynamicResource Muted}" Margin="16,36,16,0"
                                                            TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
-                                                           Visibility="{Binding FieldProfiles.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
+                                                           Visibility="{Binding RoleAssignments.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
+                                                </Grid>
+                                                <TextBlock Grid.Row="2" Style="{StaticResource SectionHeading}" Margin="16,14,16,4" ToolTip="Access to secured columns, which roles do not grant">
+                                                    <Run Text="Field security profiles" /><Run Text="  " /><Run Text="{Binding FieldProfiles.Count, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
+                                                </TextBlock>
+                                                <Grid Grid.Row="3">
+                                                    <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding FieldProfiles}" IsReadOnly="True">
+                                                        <DataGrid.Columns>
+                                                            <DataGridTextColumn Header="Profile" Width="*" Binding="{Binding Name}"
+                                                                                HeaderStyle="{StaticResource PaneFirstHeader}">
+                                                                <DataGridTextColumn.ElementStyle>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CellPaneFirst}">
+                                                                        <Setter Property="ToolTip" Value="{Binding Description}" />
+                                                                    </Style>
+                                                                </DataGridTextColumn.ElementStyle>
+                                                            </DataGridTextColumn>
+                                                            <DataGridTextColumn Header="State" Width="90" Binding="{Binding ManagedLabel}"
+                                                                                ElementStyle="{StaticResource CellMuted}" />
+                                                            <DataGridTextColumn Header="Via" Width="130" Binding="{Binding Via}">
+                                                                <DataGridTextColumn.ElementStyle>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                                                                        <Setter Property="ToolTip" Value="{Binding Via}" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsDirect}" Value="True">
+                                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </DataGridTextColumn.ElementStyle>
+                                                            </DataGridTextColumn>
+                                                        </DataGrid.Columns>
+                                                    </DataGrid>
+                                                    <TextBlock Text="{Binding FieldProfileStatus}" Foreground="{DynamicResource Muted}" Margin="16,36,16,0"
+                                                               TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
+                                                               Visibility="{Binding FieldProfiles.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
+                                                </Grid>
+                                            </Grid>
+
+                                            <!-- Membership: Dataverse teams, then the Entra groups behind them, each linked to its team here. -->
+                                            <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Membership}">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="*" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="*" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Style="{StaticResource SectionHeading}" Margin="16,10,16,4" ToolTip="Teams the user is a member of in this environment. Select a group team to sync it with its Entra group.">
+                                                    <Run Text="Dataverse teams" /><Run Text="  " /><Run Text="{Binding Teams.Count, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
+                                                </TextBlock>
+                                                <DataGrid Grid.Row="1" Style="{StaticResource NestedGrid}" ItemsSource="{Binding Teams}" IsReadOnly="True"
+                                                          SelectedItem="{Binding SelectedMembershipTeam}" AutomationProperties.Name="Teams">
+                                                    <DataGrid.Columns>
+                                                        <DataGridTemplateColumn Header="Team" Width="*" SortMemberPath="Name"
+                                                                                HeaderStyle="{StaticResource PaneFirstHeader}">
+                                                            <DataGridTemplateColumn.CellTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Style="{StaticResource CellPaneFirst}" ToolTip="Show this team's members and roles">
+                                                                        <Hyperlink Command="{Binding DataContext.ShowTeamCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                                   CommandParameter="{Binding}">
+                                                                            <Run Text="{Binding Name, Mode=OneWay}" />
+                                                                        </Hyperlink>
+                                                                    </TextBlock>
+                                                                </DataTemplate>
+                                                            </DataGridTemplateColumn.CellTemplate>
+                                                        </DataGridTemplateColumn>
+                                                        <DataGridTextColumn Header="Type" Width="120" Binding="{Binding TypeDisplay}" ElementStyle="{StaticResource CellMuted}" />
+                                                        <DataGridTextColumn Header="Business unit" Width="120" Binding="{Binding BusinessUnit}"
+                                                                            ElementStyle="{StaticResource CellMuted}" />
+                                                    </DataGrid.Columns>
+                                                </DataGrid>
+                                                <TextBlock Grid.Row="2" Style="{StaticResource SectionHeading}" Margin="16,14,16,4" ToolTip="The Entra groups the user is in, directly or through a nested group, and the team each is linked to here. Read from Microsoft Graph.">
+                                                    <Run Text="Entra groups" /><Run Text="  " /><Run Text="{Binding Groups.Count, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
+                                                </TextBlock>
+                                                <Grid Grid.Row="3">
+                                                    <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding Groups}" IsReadOnly="True">
+                                                        <DataGrid.Columns>
+                                                            <DataGridTextColumn Header="Group" Width="*" Binding="{Binding Name}"
+                                                                                HeaderStyle="{StaticResource PaneFirstHeader}">
+                                                                <DataGridTextColumn.ElementStyle>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CellPaneFirst}">
+                                                                        <Setter Property="ToolTip" Value="{Binding Description}" />
+                                                                    </Style>
+                                                                </DataGridTextColumn.ElementStyle>
+                                                            </DataGridTextColumn>
+                                                            <DataGridTextColumn Header="Type" Width="140" Binding="{Binding Kind}" ElementStyle="{StaticResource CellMuted}" />
+                                                            <DataGridTextColumn Header="Membership" Width="110" Binding="{Binding Membership}">
+                                                                <DataGridTextColumn.ElementStyle>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                                                                        <Setter Property="ToolTip" Value="Nested: the user is in a group that is a member of this one." />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsDirect}" Value="True">
+                                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                                                <Setter Property="ToolTip" Value="The user is a member of this group themselves." />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </DataGridTextColumn.ElementStyle>
+                                                            </DataGridTextColumn>
+                                                            <!-- The group team linked to the group here, which a member is added to when they sign in. -->
+                                                            <DataGridTemplateColumn Header="Team here" Width="160" SortMemberPath="TeamLabel">
+                                                                <DataGridTemplateColumn.CellTemplate>
+                                                                    <DataTemplate>
+                                                                        <TextBlock Style="{StaticResource Cell}" ToolTip="{Binding TeamsToolTip}"
+                                                                                   Visibility="{Binding Teams.Count, Converter={StaticResource CountToVis}}">
+                                                                            <Hyperlink Command="{Binding DataContext.ShowGroupTeamCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                                       CommandParameter="{Binding}">
+                                                                                <Run Text="{Binding TeamLabel, Mode=OneWay}" />
+                                                                            </Hyperlink>
+                                                                        </TextBlock>
+                                                                    </DataTemplate>
+                                                                </DataGridTemplateColumn.CellTemplate>
+                                                            </DataGridTemplateColumn>
+                                                        </DataGrid.Columns>
+                                                    </DataGrid>
+                                                    <TextBlock Text="{Binding GroupStatus}" Foreground="{DynamicResource Muted}" Margin="16,36,16,0"
+                                                               TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
+                                                               Visibility="{Binding Groups.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
+                                                </Grid>
                                             </Grid>
 
                                             <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Licenses}">
@@ -656,53 +708,21 @@
                                                            TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
                                                            Visibility="{Binding Licenses.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
                                             </Grid>
-
-                                            <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Groups}">
-                                                <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding Groups}" IsReadOnly="True">
-                                                    <DataGrid.Columns>
-                                                        <DataGridTextColumn Header="Group" Width="*" Binding="{Binding Name}"
-                                                                            HeaderStyle="{StaticResource PaneFirstHeader}">
-                                                            <DataGridTextColumn.ElementStyle>
-                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource CellPaneFirst}">
-                                                                    <Setter Property="ToolTip" Value="{Binding Description}" />
-                                                                </Style>
-                                                            </DataGridTextColumn.ElementStyle>
-                                                        </DataGridTextColumn>
-                                                        <DataGridTextColumn Header="Type" Width="140" Binding="{Binding Kind}" ElementStyle="{StaticResource CellMuted}" />
-                                                        <DataGridTextColumn Header="Membership" Width="110" Binding="{Binding Membership}">
-                                                            <DataGridTextColumn.ElementStyle>
-                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
-                                                                    <Setter Property="ToolTip" Value="Nested: the user is in a group that is a member of this one." />
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsDirect}" Value="True">
-                                                                            <Setter Property="FontWeight" Value="SemiBold" />
-                                                                            <Setter Property="ToolTip" Value="The user is a member of this group themselves." />
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </DataGridTextColumn.ElementStyle>
-                                                        </DataGridTextColumn>
-                                                        <!-- The group team linked to the group here, which a member is added to when they sign in. -->
-                                                        <DataGridTemplateColumn Header="Team here" Width="160" SortMemberPath="TeamLabel">
-                                                            <DataGridTemplateColumn.CellTemplate>
-                                                                <DataTemplate>
-                                                                    <TextBlock Style="{StaticResource Cell}" ToolTip="{Binding TeamsToolTip}"
-                                                                               Visibility="{Binding Teams.Count, Converter={StaticResource CountToVis}}">
-                                                                        <Hyperlink Command="{Binding DataContext.ShowGroupTeamCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                                                   CommandParameter="{Binding}">
-                                                                            <Run Text="{Binding TeamLabel, Mode=OneWay}" />
-                                                                        </Hyperlink>
-                                                                    </TextBlock>
-                                                                </DataTemplate>
-                                                            </DataGridTemplateColumn.CellTemplate>
-                                                        </DataGridTemplateColumn>
-                                                    </DataGrid.Columns>
-                                                </DataGrid>
-                                                <TextBlock Text="{Binding GroupStatus}" Foreground="{DynamicResource Muted}" Margin="16,36,16,0"
-                                                           TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
-                                                           Visibility="{Binding Groups.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
-                                            </Grid>
                                         </Grid>
+
+                                        <!-- The pane's only write, kept apart at its foot as in the team pane: a group team selected under Membership. -->
+                                        <Border Grid.Row="3" Padding="16,8" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0"
+                                                Background="{DynamicResource Surface2}" Visibility="{Binding ShowsTeamSync, Converter={StaticResource BoolToVis}}">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="Entra team sync…"
+                                                        Command="{Binding EntraTeamSyncCommand}" CommandParameter="{Binding SelectedMembershipTeam}"
+                                                        ToolTip="Compare this team with its Entra group, and sync it. Previews and asks before writing." />
+                                                <TextBlock Style="{StaticResource WritesTag}" HorizontalAlignment="Left" Margin="0,0,8,0" />
+                                                <TextBlock Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding SelectedMembershipTeam.Name, Mode=OneWay}" /><Run Text=" follows an Entra group" />
+                                                </TextBlock>
+                                            </DockPanel>
+                                        </Border>
                                     </Grid>
 
                                     <ProgressBar Style="{StaticResource BusyBar}" VerticalAlignment="Top"
