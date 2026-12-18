@@ -535,7 +535,7 @@
                             <DockPanel Grid.Column="0">
                                 <Border DockPanel.Dock="Top" Style="{StaticResource PaneHeading}">
                                     <DockPanel>
-                                        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource FailedFilter}" Height="24" Margin="8,0,0,0"
+                                        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource FailedFilter}" Margin="8,0,0,0"
                                                       IsChecked="{Binding FailedRunsOnly}" ToolTip="Show only the runs that failed"
                                                       AutomationProperties.Name="Failed runs only">
                                             <StackPanel Orientation="Horizontal">

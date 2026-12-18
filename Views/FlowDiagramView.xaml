@@ -642,7 +642,7 @@
 
                         <!-- One failure in hundreds of iterations is lost in the list, so it can list only the failures. -->
                         <DockPanel>
-                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource FailedFilter}" Height="22" Content="{Binding FailedOnlyLabel}" FontSize="11"
+                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource FailedFilter}" Content="{Binding FailedOnlyLabel}" FontSize="11"
                                       IsChecked="{Binding ShowFailedIterationsOnly}" VerticalAlignment="Top" Margin="8,0,0,4"
                                       ToolTip="List only the iterations that failed or timed out"
                                       Visibility="{Binding HasFailedIterations, Converter={StaticResource BoolToVis}}" />

@@ -235,7 +235,7 @@
 
                             <ComboBox Grid.Column="1" Margin="8,0,0,0" MinWidth="120" Padding="7,0"
                                       core:Ui.InlineLabel="Type" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding SelectedType}"
-                                      ToolTip="Application user, or the access mode: Read-Write, Administrative, Read, Non-interactive..." />
+                                      ToolTip="Application user, or the access mode: Read-Write, Administrative, Read, Non-interactive…" />
                             <ComboBox Grid.Column="2" Margin="8,0,0,0" MinWidth="150" MaxWidth="300" Padding="7,0"
                                       core:Ui.InlineLabel="Business unit" ItemsSource="{Binding UnitOptions}" SelectedItem="{Binding SelectedUnit}" />
                             <!-- Licences to filter by, read from Entra the first time it opens; several can be ticked, so not a combo box. -->
@@ -1174,7 +1174,7 @@
                                                                  IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Privileges}" />
                                                     <RadioButton Style="{StaticResource SegmentedToggle}" Content="Other" GroupName="RoleDetail"
                                                                  core:Ui.Count="{Binding MiscPrivileges.Count}"
-                                                                 ToolTip="Privileges not tied to one table: Export to Excel, Bulk delete, Go mobile..."
+                                                                 ToolTip="Privileges not tied to one table: Export to Excel, Bulk delete, Go mobile…"
                                                                  IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Other}" />
                                                     <RadioButton Style="{StaticResource SegmentedToggle}" Content="Held by" GroupName="RoleDetail"
                                                                  core:Ui.Count="{Binding Holders.Count}"
