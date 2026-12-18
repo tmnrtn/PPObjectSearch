@@ -273,6 +273,37 @@ public abstract class AdminPaneViewModel : ObservableObject
         protected set => SetProperty(ref _showingSummary, value);
     }
 
+    private string _notice = string.Empty;
+    /// <summary>
+    /// A line above the list about something a filter hides, which <see cref="NoticeCommand"/>
+    /// shows - "2 disabled users also match". Empty when there is nothing to say.
+    /// </summary>
+    public string Notice
+    {
+        get => _notice;
+        protected set
+        {
+            if (SetProperty(ref _notice, value)) NoticeCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    private string _noticeAction = string.Empty;
+    /// <summary>The notice's button: what it does, in words - "Show them".</summary>
+    public string NoticeAction { get => _noticeAction; protected set => SetProperty(ref _noticeAction, value); }
+
+    private string _noticeToolTip = string.Empty;
+    /// <summary>What the notice's button costs, when it is more than a filter - "Reads about 3,000 more registrations".</summary>
+    public string NoticeToolTip { get => _noticeToolTip; protected set => SetProperty(ref _noticeToolTip, value); }
+
+    private RelayCommand? _noticeCommand;
+    /// <summary>The notice's action.</summary>
+    public RelayCommand NoticeCommand => _noticeCommand ??= new RelayCommand(_ => OnNoticeAction(), _ => Notice.Length > 0);
+
+    /// <summary>What the notice's button does.</summary>
+    protected virtual void OnNoticeAction()
+    {
+    }
+
     /// <summary>"Showing 287 users", or "Showing 12 of 287 users" when the search or a filter narrows it.</summary>
     internal static string Showing(int shown, int of, string noun) =>
         shown == of ? $"Showing {shown:N0} {noun}" : $"Showing {shown:N0} of {of:N0} {noun}";
@@ -671,13 +702,16 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
             UserStatusFilter.Disabled => (CountDisabled, "disabled"),
             _ => (CountAll, "users")
         };
-        ShowingSummary = Showing(View.Count, inStatus, noun) + HiddenByStatus();
+        ShowingSummary = Showing(View.Count, inStatus, noun);
+        Notice = HiddenByStatus();
+        NoticeAction = Notice.Length > 0 ? "Show them" : string.Empty;
     }
 
     /// <summary>
-    /// " - 1 disabled also matches" when a search or the licence filter finds users the status
+    /// "1 disabled user also matches" when a search or the licence filter finds users the status
     /// filter hides: a search for someone's object id that shows nothing otherwise looks like they
-    /// are not in the environment, and most unlicensed users are disabled.
+    /// are not in the environment, and most unlicensed users are disabled. Shown above the list,
+    /// with a button that shows them.
     /// </summary>
     private string HiddenByStatus()
     {
@@ -688,8 +722,11 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
         if (hidden == 0) return string.Empty;
 
         var other = StatusFilter == UserStatusFilter.Enabled ? "disabled" : "enabled";
-        return $" - {hidden:N0} {other} also match{(hidden == 1 ? "es" : string.Empty)}";
+        return hidden == 1 ? $"1 {other} user also matches" : $"{hidden:N0} {other} users also match";
     }
+
+    /// <summary>"Show them": the users the status filter hid, alongside the rest.</summary>
+    protected override void OnNoticeAction() => StatusFilter = UserStatusFilter.All;
 
     private UserDetailView _detailView;
     /// <summary>Access (roles and field security), Membership (teams and Entra groups) or Licences, below the user's properties.</summary>

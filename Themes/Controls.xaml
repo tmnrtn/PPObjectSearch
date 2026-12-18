@@ -375,6 +375,40 @@
         <Setter Property="Background" Value="{DynamicResource AmberSoft}" />
     </Style>
 
+    <!--
+        Notice: a line above a list about something a filter hides, with the one action that shows
+        it - "2 disabled users also match  [Show them]". Binds to its DataContext's Notice,
+        NoticeAction, NoticeToolTip and NoticeCommand, and is collapsed while Notice is empty.
+    -->
+    <Style TargetType="ContentControl" x:Key="Notice">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border CornerRadius="4" Padding="10,4,4,4" Background="{DynamicResource BlueSoft}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Margin="8,0,0,0"
+                                    Content="{Binding NoticeAction}" Command="{Binding NoticeCommand}"
+                                    ToolTip="{Binding NoticeToolTip}" ToolTipService.ShowOnDisabled="False"
+                                    Visibility="{Binding NoticeAction, Converter={StaticResource EmptyToCollapsed}}" />
+                            <TextBlock Text="&#xE946;" Style="{StaticResource Icon}" Foreground="{DynamicResource Blue}" Margin="0,0,8,0" />
+                            <TextBlock Text="{Binding Notice}" VerticalAlignment="Center" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite" />
+                        </DockPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Notice}" Value="">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Notice}" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Status bar: 26 tall, Surface2, top Border, 11px. -->
     <!-- A notice that something went wrong, with what to do: red rather than amber. -->
     <Style TargetType="Border" x:Key="ErrorBanner" BasedOn="{StaticResource Banner}">

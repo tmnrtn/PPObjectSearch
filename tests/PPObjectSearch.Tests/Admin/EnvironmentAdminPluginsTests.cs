@@ -49,12 +49,18 @@ public class EnvironmentAdminPluginsTests
         Assert.False(plugins.ShowMicrosoft);
         Assert.Equal(["Contoso.Plugins", "Orders webhook"], plugins.Roots.Select(r => r.Title));
         Assert.Equal((4, 3, 1), (plugins.CountAll, plugins.CountEnabled, plugins.CountDisabled));
-        Assert.Equal("Showing 4 steps · Microsoft's hidden", plugins.ShowingSummary);
+        Assert.Equal("Showing 4 steps", plugins.ShowingSummary);
+        Assert.Equal("Showing your 4 steps. Microsoft's own registrations aren't read yet.", plugins.Notice);
+        Assert.Equal("Read Microsoft's too", plugins.NoticeAction);
+        Assert.False(plugins.HasMicrosofts);
         Assert.StartsWith("Read 4 steps", plugins.Status);
 
-        // Microsoft's are read the first time they are asked for.
-        plugins.ShowMicrosoft = true;
+        // Microsoft's are read the first time they are asked for - from the notice.
+        plugins.NoticeCommand.Execute(null);
         await Settle(admin);
+        Assert.True(plugins.ShowMicrosoft);
+        Assert.True(plugins.HasMicrosofts);
+        Assert.Equal("", plugins.Notice);
         Assert.Equal(5, plugins.CountAll);
         Assert.Contains(plugins.Roots, r => r.Title == "Microsoft.Crm.ObjectModel");
     });

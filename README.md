@@ -499,8 +499,8 @@ plug-in steps, as its filters leave it - as CSV.
 - **Users** — every user, searchable by name, email, UPN, title, Entra object id, an
   application user's app (client) id or user id, filtered by user type (application user, or the
   access mode: Read-Write, Administrative, Non-interactive...), business unit, licence and status
-  (enabled users by default; the status bar says when a search or the licence filter also matches
-  users the status hides). **Licence** reads every person's licences from Entra the first time it
+  (enabled users by default; when a search or the licence filter also matches users the status
+  hides, a notice above the list says how many, with **Show them**). **Licence** reads every person's licences from Entra the first time it
   is opened, and lists each licence they hold with how many hold it. Tick some and choose **None
   of**, **Any of** or **All of**: tick the licences that let someone use the environment (Power
   Apps Premium, a Dynamics 365 app...) with **None of** to find the people who lack one, or a set
@@ -560,9 +560,10 @@ plug-in steps, as its filters leave it - as CSV.
   Tool lists them, with webhooks and Service Bus or Event Hub endpoints and their steps after
   them. **Table** and **Message** rearrange the tree to show everything that runs on each table
   (or message), in the order it runs: stage, then execution order. Dataverse's and Microsoft's own
-  assemblies and steps are hidden until **Microsoft's** is ticked, and are only read then: the tab
-  opens by reading just the other assemblies and their types, steps and images, which is quick, while
-  Microsoft's run to tens of thousands of rows where Dynamics 365 apps are installed. **Enabled** and **Disabled**
+  assemblies and steps are not read at first: the tab opens by reading just the other assemblies
+  and their types, steps and images, which is quick, while Microsoft's run to tens of thousands of
+  rows where Dynamics 365 apps are installed. A notice above the tree says so, with **Read
+  Microsoft's too**; once they are read, **Include Microsoft's** shows or hides them. **Enabled** and **Disabled**
   narrow the steps, and the search finds a step by name, message, table, filtering or image
   column, plug-in type or assembly. A step shows its message, primary and secondary table, stage,
   execution mode and order, deployment, what handles it, who it runs as (a link to the user on the

@@ -203,27 +203,28 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0" Margin="16,10,16,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Row="0">
+                            <Grid Margin="16,10,16,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                            <Border Style="{StaticResource Segmented}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="All" GroupName="UserStatus"
-                                                 core:Ui.DotBrush="{DynamicResource Muted}" core:Ui.Count="{Binding CountAll, StringFormat=N0}"
-                                                 IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=All}" />
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Enabled" GroupName="UserStatus"
-                                                 core:Ui.DotBrush="{DynamicResource Green}" core:Ui.Count="{Binding CountEnabled, StringFormat=N0}"
-                                                 IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Enabled}" />
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Disabled" GroupName="UserStatus"
-                                                 core:Ui.DotBrush="{DynamicResource Border2}" core:Ui.Count="{Binding CountDisabled, StringFormat=N0}"
-                                                 IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Disabled}" />
+                                <Border Style="{StaticResource Segmented}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="All" GroupName="UserStatus"
+                                                     core:Ui.DotBrush="{DynamicResource Muted}" core:Ui.Count="{Binding CountAll, StringFormat=N0}"
+                                                     IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=All}" />
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Enabled" GroupName="UserStatus"
+                                                     core:Ui.DotBrush="{DynamicResource Green}" core:Ui.Count="{Binding CountEnabled, StringFormat=N0}"
+                                                     IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Enabled}" />
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Disabled" GroupName="UserStatus"
+                                                     core:Ui.DotBrush="{DynamicResource Border2}" core:Ui.Count="{Binding CountDisabled, StringFormat=N0}"
+                                                     IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Disabled}" />
                                 </StackPanel>
                             </Border>
 
@@ -329,6 +330,9 @@
                             <Button AutomationProperties.Name="Refresh" Grid.Column="5" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
                                     Command="{Binding RefreshCommand}" ToolTip="Refresh - read the users again" />
                         </Grid>
+                        <!-- Users a search or the licence filter finds, but the status filter hides. -->
+                        <ContentControl Style="{StaticResource Notice}" Margin="16,0,16,10" />
+                        </StackPanel>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
                         <ProgressBar Grid.Row="1" Style="{StaticResource BusyBar}"
@@ -2249,59 +2253,66 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0" Margin="16,10,16,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Row="0">
+                            <Grid Margin="16,10,16,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                            <Border Style="{StaticResource Segmented}" ToolTip="How the tree is arranged">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Assembly" GroupName="PluginGrouping"
-                                                 ToolTip="Assembly, plug-in type, step, image - as the Plug-in Registration Tool lists them"
-                                                 IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Assembly}" />
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Table" GroupName="PluginGrouping"
-                                                 ToolTip="Everything that runs on each table, by message, in the order it runs"
-                                                 IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Table}" />
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Message" GroupName="PluginGrouping"
-                                                 ToolTip="Each message, by table, in the order its steps run"
-                                                 IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Message}" />
+                                <Border Style="{StaticResource Segmented}" ToolTip="How the tree is arranged">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Assembly" GroupName="PluginGrouping"
+                                                     ToolTip="Assembly, plug-in type, step, image - as the Plug-in Registration Tool lists them"
+                                                     IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Assembly}" />
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Table" GroupName="PluginGrouping"
+                                                     ToolTip="Everything that runs on each table, by message, in the order it runs"
+                                                     IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Table}" />
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Message" GroupName="PluginGrouping"
+                                                     ToolTip="Each message, by table, in the order its steps run"
+                                                     IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Message}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="1" Style="{StaticResource Segmented}" Margin="12,0,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="All" GroupName="PluginState"
+                                                     core:Ui.Count="{Binding CountAll, StringFormat=N0}"
+                                                     IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=All}" />
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Enabled" GroupName="PluginState"
+                                                     core:Ui.Count="{Binding CountEnabled, StringFormat=N0}"
+                                                     IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Enabled}" />
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Disabled" GroupName="PluginState"
+                                                     core:Ui.Count="{Binding CountDisabled, StringFormat=N0}"
+                                                     IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Disabled}" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Once Microsoft's are read, including them is only a filter; until then the notice below reads them. -->
+                                <ToggleButton Grid.Column="2" Style="{StaticResource FilterToggle}" Content="Include Microsoft's"
+                                              IsChecked="{Binding ShowMicrosoft}" Margin="12,0,0,0"
+                                              Visibility="{Binding HasMicrosofts, Converter={StaticResource BoolToVis}}"
+                                              ToolTip="Show Dataverse's and Microsoft's own assemblies and steps too" />
+
+                                <TextBox AutomationProperties.Name="Step, message, table, column, type or assembly" Grid.Column="3" Height="30" Margin="12,0,0,0"
+                                         core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Step, message, table, column, type or assembly"
+                                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
+
+                                <StackPanel Grid.Column="4" Orientation="Horizontal">
+                                    <Button AutomationProperties.Name="Expand all" Style="{StaticResource IconButton}" Content="&#xE8A9;" Margin="8,0,0,0"
+                                            Command="{Binding ExpandAllCommand}" ToolTip="Expand all - down to the steps" />
+                                    <Button AutomationProperties.Name="Collapse all" Style="{StaticResource IconButton}" Content="&#xE8AA;" Margin="4,0,0,0"
+                                            Command="{Binding CollapseAllCommand}" ToolTip="Collapse all" />
+                                    <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="4,0,0,0"
+                                            Command="{Binding RefreshCommand}" ToolTip="Refresh - read the assemblies, steps and images again" />
                                 </StackPanel>
-                            </Border>
-
-                            <Border Grid.Column="1" Style="{StaticResource Segmented}" Margin="12,0,0,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="All" GroupName="PluginState"
-                                                 core:Ui.Count="{Binding CountAll, StringFormat=N0}"
-                                                 IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=All}" />
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Enabled" GroupName="PluginState"
-                                                 core:Ui.Count="{Binding CountEnabled, StringFormat=N0}"
-                                                 IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Enabled}" />
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Disabled" GroupName="PluginState"
-                                                 core:Ui.Count="{Binding CountDisabled, StringFormat=N0}"
-                                                 IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Disabled}" />
-                                </StackPanel>
-                            </Border>
-
-                            <CheckBox Grid.Column="2" Content="Microsoft's" IsChecked="{Binding ShowMicrosoft}" Margin="12,0,0,0" VerticalAlignment="Center"
-                                      ToolTip="Show Dataverse's and Microsoft's own assemblies and steps too - thousands, in most environments, so they are read only the first time this is ticked, and that read takes a while" />
-
-                            <TextBox AutomationProperties.Name="Step, message, table, column, type or assembly" Grid.Column="3" Height="30" Margin="12,0,0,0"
-                                     core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Step, message, table, column, type or assembly"
-                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
-
-                            <StackPanel Grid.Column="4" Orientation="Horizontal">
-                                <Button AutomationProperties.Name="Expand all" Style="{StaticResource IconButton}" Content="&#xE8A9;" Margin="8,0,0,0"
-                                        Command="{Binding ExpandAllCommand}" ToolTip="Expand all - down to the steps" />
-                                <Button AutomationProperties.Name="Collapse all" Style="{StaticResource IconButton}" Content="&#xE8AA;" Margin="4,0,0,0"
-                                        Command="{Binding CollapseAllCommand}" ToolTip="Collapse all" />
-                                <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="4,0,0,0"
-                                        Command="{Binding RefreshCommand}" ToolTip="Refresh - read the assemblies, steps and images again" />
-                            </StackPanel>
-                        </Grid>
+                            </Grid>
+                            <!-- Microsoft's own registrations, until they are read: what reading them costs, and the button. -->
+                            <ContentControl Style="{StaticResource Notice}" Margin="16,0,16,10" />
+                        </StackPanel>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
                         <ProgressBar Grid.Row="1" Style="{StaticResource BusyBar}"
@@ -2372,7 +2383,7 @@
                                     </HierarchicalDataTemplate>
                                 </TreeView.ItemTemplate>
                             </TreeView>
-                            <TextBlock Text="No plug-in registrations match. Try the Microsoft's box, or clear the search."
+                            <TextBlock Text="No plug-in registrations match. Clear the search, or include Microsoft's."
                                        VerticalAlignment="Top" IsHitTestVisible="False">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyDetail}">
