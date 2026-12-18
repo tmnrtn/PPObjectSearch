@@ -75,7 +75,7 @@
                     <Button Content="Import log" Margin="0,0,6,0" Command="{Binding ImportLogCommand}"
                             ToolTip="The selected import's log: each component's result, error and timing. Follows an import that is still running." />
                     <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="0,0,6,0"
-                            Command="{Binding RefreshCommand}" ToolTip="Refresh - read the history again" />
+                            Command="{Binding RefreshCommand}" ToolTip="Refresh (F5)" />
                     <Button core:Ui.OpensMenu="True" ToolTip="The operations shown, filters and all">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Export" VerticalAlignment="Center" />

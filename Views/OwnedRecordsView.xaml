@@ -45,7 +45,7 @@
                             ToolTip="Stop counting"
                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
                     <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="6,0,0,0"
-                            Command="{Binding RunCommand}" ToolTip="Refresh - count again" />
+                            Command="{Binding RunCommand}" ToolTip="Refresh (F5)" />
                     <Button Margin="6,0,0,0" core:Ui.OpensMenu="True" ToolTip="Either tab's list, as a CSV file">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Export" VerticalAlignment="Center" />

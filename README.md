@@ -310,6 +310,10 @@ Letters match in order, word starts first, so `cmpd` finds *Compare data*. Each 
 shortcut. ↑/↓ choose, Enter runs, Esc closes. Paste a link to a row, or type a table and a row id
 (`account 0f6a…`), and the first result is that row's [audit history](#audit-a-row).
 
+**F5** refreshes whatever screen is showing - the search list, an object's details, Environment
+admin's tab, a log or a report - as its **Refresh (F5)** button does, and the status bar says
+what was read.
+
 ## How objects are read
 
 The object list comes from the `msdyn_solutioncomponentsummary` virtual table — the same source

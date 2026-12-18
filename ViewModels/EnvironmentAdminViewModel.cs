@@ -177,9 +177,14 @@ public sealed class EnvironmentAdminViewModel : ObservableObject, IDisposable
         get => _selectedTab;
         set
         {
-            if (SetProperty(ref _selectedTab, value)) Work.Track(Pane(value).EnsureLoadedAsync());
+            if (!SetProperty(ref _selectedTab, value)) return;
+            OnPropertyChanged(nameof(SelectedPane));
+            Work.Track(Pane(value).EnsureLoadedAsync());
         }
     }
+
+    /// <summary>The tab showing, which the header's Refresh reads again.</summary>
+    public AdminPaneViewModel SelectedPane => Pane(SelectedTab);
 
     public AdminPaneViewModel Pane(AdminTab tab) => tab switch
     {

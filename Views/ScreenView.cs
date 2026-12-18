@@ -1,5 +1,8 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 using PPObjectSearch.Services;
 
 namespace PPObjectSearch.Views;
@@ -47,6 +50,42 @@ public class ScreenView : UserControl
 
     /// <summary>The open screen showing this view, once it is opened.</summary>
     public OpenScreen? Screen { get; private set; }
+
+    /// <summary>
+    /// F5 on any screen: its Refresh button - the one nearest the top that is showing, so the
+    /// header's rather than a section's, and the visible tab's on a screen with tabs.
+    /// </summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || e.Key != Key.F5 || Keyboard.Modifiers != ModifierKeys.None) return;
+
+        if (FindRefresh(this) is { Command: { } command } button && command.CanExecute(button.CommandParameter))
+        {
+            command.Execute(button.CommandParameter);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>The first Refresh button showing, breadth first - so a header's comes before a section's.</summary>
+    internal static Button? FindRefresh(DependencyObject root)
+    {
+        var queue = new Queue<DependencyObject>();
+        queue.Enqueue(root);
+        while (queue.Count > 0)
+        {
+            var node = queue.Dequeue();
+            if (node is UIElement { Visibility: not Visibility.Visible }) continue;
+            if (node is Button button && IsRefresh(button)) return button;
+
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) queue.Enqueue(VisualTreeHelper.GetChild(node, i));
+        }
+
+        return null;
+    }
+
+    private static bool IsRefresh(Button button) =>
+        AutomationProperties.GetName(button) is "Refresh" or "Refresh (F5)" || AutomationProperties.GetAcceleratorKey(button) == "F5";
 
     /// <summary>The first time the view is on screen, wherever that is.</summary>
     protected virtual void OnFirstShown()

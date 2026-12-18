@@ -97,7 +97,7 @@
                     <Button Content="Stop" Margin="6,0,0,0" Command="{Binding CancelCommand}"
                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
                     <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="6,0,0,0"
-                            Command="{Binding LoadCommand}" ToolTip="Refresh - read again" />
+                            Command="{Binding LoadCommand}" ToolTip="Refresh (F5)" />
                     <Button Margin="6,0,0,0" core:Ui.OpensMenu="True" ToolTip="CSV: every failure · Markdown: the overview">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Export" VerticalAlignment="Center" />

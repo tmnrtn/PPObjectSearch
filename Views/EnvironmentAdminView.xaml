@@ -109,8 +109,8 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Header: the environment, then what the window is, with Export on the right as on every
-                 screen. Read-only throughout. -->
+            <!-- Header: the environment, then what the window is, with Refresh and Export on the right as
+                 on every screen. Read-only throughout. -->
             <Grid Grid.Row="0" Margin="18,12,18,6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -124,7 +124,11 @@
                                         VerticalAlignment="Center" ToolTip="Nothing in this window changes the environment" />
                     </StackPanel>
                 </StackPanel>
-                <Button Grid.Column="1" VerticalAlignment="Bottom" core:Ui.OpensMenu="True"
+                <!-- One Refresh for the tab showing, beside Export, as on every screen. -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                <Button AutomationProperties.Name="Refresh" AutomationProperties.AcceleratorKey="F5" Style="{StaticResource IconButton}"
+                        Content="&#xE72C;" Margin="0,0,8,0" Command="{Binding SelectedPane.RefreshCommand}" ToolTip="Refresh (F5)" />
+                <Button core:Ui.OpensMenu="True"
                         ToolTip="The tab showing, as its filters leave it">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Export" VerticalAlignment="Center" />
@@ -138,6 +142,7 @@
                         </ContextMenu>
                     </Button.ContextMenu>
                 </Button>
+                </StackPanel>
             </Grid>
 
             <TabControl Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding SelectedTab}">
@@ -327,8 +332,6 @@
                                      core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Name, email, UPN, title, object id or app id"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
-                            <Button AutomationProperties.Name="Refresh" Grid.Column="5" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                                    Command="{Binding RefreshCommand}" ToolTip="Refresh - read the users again" />
                         </Grid>
                         <!-- Users a search or the licence filter finds, but the status filter hides. -->
                         <ContentControl Style="{StaticResource Notice}" Margin="16,0,16,10" />
@@ -791,8 +794,6 @@
                                      core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Team, business unit, administrator, email or group id"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
-                            <Button AutomationProperties.Name="Refresh" Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                                    Command="{Binding RefreshCommand}" ToolTip="Refresh - read the teams again" />
                         </Grid>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
@@ -1111,8 +1112,6 @@
                                      core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Role or business unit"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
-                            <Button AutomationProperties.Name="Refresh" Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                                    Command="{Binding RefreshCommand}" ToolTip="Refresh - read the roles again" />
                         </Grid>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
@@ -1380,8 +1379,6 @@
                                      core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Name, address, owner or profile"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
-                            <Button AutomationProperties.Name="Refresh" Grid.Column="4" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                                    Command="{Binding RefreshCommand}" ToolTip="Refresh - read the mailboxes again" />
                         </Grid>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
@@ -1605,8 +1602,6 @@
                                      core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Queue, address, owner or business unit"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
-                            <Button AutomationProperties.Name="Refresh" Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                                    Command="{Binding RefreshCommand}" ToolTip="Refresh - read the queues again" />
                         </Grid>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
@@ -2287,8 +2282,6 @@
                                          core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Step, message, table, column, type or assembly"
                                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
 
-                                <Button Grid.Column="3" AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                                        Command="{Binding RefreshCommand}" ToolTip="Refresh - read the assemblies, steps and images again" />
                             </Grid>
                             <!-- Microsoft's own registrations, until they are read: what reading them costs, and the button. -->
                             <ContentControl Style="{StaticResource Notice}" Margin="16,0,16,10" />

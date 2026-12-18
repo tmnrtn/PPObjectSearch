@@ -216,7 +216,7 @@
                             Visibility="{Binding IsCloudFlow, Converter={StaticResource NotBoolToVis}}"
                             Command="{Binding OpenLinkCommand}" />
                     <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                            Command="{Binding RefreshCommand}" ToolTip="Refresh - read everything again" />
+                            Command="{Binding RefreshCommand}" ToolTip="Refresh (F5)" />
 
                     <!-- Turn on/off, activate/deactivate, enable/disable - kept apart from what only reads:
                          through the write guard, confirmed, logged. -->
@@ -559,9 +559,9 @@
                                                      AutomationProperties.Name="Runs read live from Power Automate"
                                                      ToolTip="How many of the latest runs to read live from Power Automate - those in progress or not yet in Dataverse. Press Enter to read again."
                                                      Visibility="{Binding IsCloudFlow, Converter={StaticResource BoolToVis}}" />
-                                            <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;"
+                                            <Button AutomationProperties.Name="Refresh runs" Style="{StaticResource IconButton}" Content="&#xE72C;"
                                                     Height="24" Width="24" Margin="6,0,0,0" Command="{Binding ReloadRunsCommand}"
-                                                    ToolTip="Refresh - read the runs again at these counts" />
+                                                    ToolTip="Refresh runs - read them again at these counts" />
                                         </StackPanel>
                                         <TextBlock Text="Runs" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
                                     </DockPanel>
@@ -1003,8 +1003,8 @@
                                             </Style>
                                         </ComboBox.ItemContainerStyle>
                                     </ComboBox>
-                                    <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="6,0,0,0"
-                                            Command="{Binding RefreshCommand}" ToolTip="Refresh - read the telemetry again" />
+                                    <Button AutomationProperties.Name="Refresh telemetry" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="6,0,0,0"
+                                            Command="{Binding RefreshCommand}" ToolTip="Refresh telemetry - read it again" />
                                     <Button Content="Open in Azure portal" Margin="6,0,0,0" Command="{Binding OpenInPortalCommand}"
                                             ToolTip="The selected failure's operation in the resource's Logs - or, with none selected, this plug-in's executions" />
                                 </StackPanel>
