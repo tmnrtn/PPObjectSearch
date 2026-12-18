@@ -43,6 +43,21 @@ public sealed class PluginTreeNode : ObservableObject
     /// <summary>Stable across rebuilds - "step:{id}", "table:account/message:Update" - so expansion and selection survive a filter change.</summary>
     public string Key { get; }
     public PluginNodeKind Kind { get; }
+
+    /// <summary>The kind in words, for the details pane's heading - "Plug-in type", "Service endpoint".</summary>
+    public string KindLabel => Kind switch
+    {
+        PluginNodeKind.Assembly => "Assembly",
+        PluginNodeKind.Type => "Plug-in type",
+        PluginNodeKind.Step => "Step",
+        PluginNodeKind.Image => "Step image",
+        PluginNodeKind.Endpoint => "Service endpoint",
+        PluginNodeKind.Handler => "Handler",
+        PluginNodeKind.Table => "Table",
+        PluginNodeKind.Message => "Message",
+        _ => Kind.ToString()
+    };
+
     public string Title { get; }
     public string? Subtitle { get; init; }
     public object? Item { get; }

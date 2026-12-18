@@ -577,7 +577,7 @@ plug-in steps, as its filters leave it - as CSV.
   Update step with no filtering columns, which runs on every save, and an image of every column
   are marked with a warning. An assembly shows its version, culture, public key token, isolation
   mode, location and package; a type its assembly, friendly name and workflow activity group.
-  **Open details →** opens an assembly, type or step in its details window, with the plug-in trace
+  **Open details →** (or Enter, or a double-click on a step) opens an assembly, type or step in its details window, with the plug-in trace
   log. Export saves the steps shown, one row each, with their images.
 
 ### Security lookup

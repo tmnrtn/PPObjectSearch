@@ -2321,7 +2321,8 @@
                                 <TreeView Grid.Row="1" ItemsSource="{Binding Roots}" BorderThickness="0" Padding="8,6" Background="Transparent"
                                           AutomationProperties.Name="Plug-in registrations"
                                           VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                                          TreeViewItem.Selected="OnPluginNodeSelected">
+                                          TreeViewItem.Selected="OnPluginNodeSelected"
+                                          PreviewKeyDown="OnPluginTreeKeyDown" MouseDoubleClick="OnPluginTreeDoubleClick">
                                     <TreeView.ItemContainerStyle>
                                         <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
                                             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
@@ -2432,7 +2433,7 @@
                                                         </Style>
                                                     </Button.Style>
                                                 </Button>
-                                                <TextBlock Text="{Binding SelectedNode.Kind}" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding SelectedNode.KindLabel}" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
                                             </DockPanel>
                                         </Border>
                                         <ScrollViewer VerticalScrollBarVisibility="Auto">
