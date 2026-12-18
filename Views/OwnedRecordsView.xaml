@@ -88,7 +88,7 @@
                                             <TextBlock Style="{StaticResource CellFirst}" ToolTip="{Binding Table.LogicalName}">
                                                 <Run Text="{Binding Table.DisplayName, Mode=OneWay}" />
                                                 <Run Text="{Binding Table.LogicalName, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontSize="11"
-                                                     Foreground="{DynamicResource Faint}" />
+                                                     Foreground="{DynamicResource Muted}" />
                                             </TextBlock>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>

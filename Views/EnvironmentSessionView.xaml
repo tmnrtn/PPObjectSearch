@@ -27,7 +27,7 @@
         <Style TargetType="TextBlock" x:Key="DropdownHeading">
             <Setter Property="FontSize" Value="10" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
             <Setter Property="Margin" Value="10,8,10,3" />
         </Style>
         <Style TargetType="Button" x:Key="DropdownRow">
@@ -356,7 +356,7 @@
                                                 HorizontalAlignment="Left" Focusable="False"
                                                 Command="{Binding SaveSearchCommand}"
                                                 ToolTip="Name this search - its words and filters - so it can be picked again" />
-                                        <TextBlock Text="↑↓ Enter" FontSize="11" Foreground="{DynamicResource Faint}"
+                                        <TextBlock Text="↑↓ Enter" FontSize="11" Foreground="{DynamicResource Muted}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
                                 </Border>
@@ -575,7 +575,7 @@
                                         <Run Text="{Binding PrimaryLabel, Mode=OneWay}" />
                                     </Hyperlink>
                                     <Run Text="{Binding SecondaryLabel, Mode=OneWay, Converter={StaticResource Prefix}, ConverterParameter='  '}"
-                                         FontSize="11" Foreground="{DynamicResource Faint}" />
+                                         FontSize="11" Foreground="{DynamicResource Muted}" />
                                 </TextBlock>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
@@ -615,7 +615,7 @@
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Margin="8,0" VerticalAlignment="Center">
                                     <Ellipse x:Name="LayerDot" Style="{StaticResource Dot}" Margin="0,1,6,0" Visibility="Collapsed" />
-                                    <TextBlock x:Name="LayerText" Text="—" Foreground="{DynamicResource Faint}"
+                                    <TextBlock x:Name="LayerText" Text="—" Foreground="{DynamicResource Muted}"
                                                TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                                 <DataTemplate.Triggers>
@@ -646,7 +646,7 @@
             <Border Grid.Column="1" Width="280" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0"
                     Visibility="{Binding IsDetailPaneOpen, Converter={StaticResource BoolToVis}}">
                 <Grid>
-                    <TextBlock Text="Select an object to see its details." Foreground="{DynamicResource Faint}"
+                    <TextBlock Text="Select an object to see its details." Foreground="{DynamicResource Muted}"
                                Margin="16,14" TextWrapping="Wrap">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -803,7 +803,7 @@
                                                 CommandParameter="{Binding}">
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding Label}" />
-                                                <TextBlock Text="→" Foreground="{DynamicResource Faint}" Margin="5,0,0,0" />
+                                                <TextBlock Text="→" Foreground="{DynamicResource Muted}" Margin="5,0,0,0" />
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -837,7 +837,7 @@
                                             ToolTip="{Binding DataContext.SwitchOnToolTip, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             Command="{Binding DataContext.SwitchOnCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             Visibility="{Binding DataContext.ShowSwitchOn, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}" />
-                                    <TextBlock Text="Asks first" FontSize="11" Foreground="{DynamicResource Faint}" VerticalAlignment="Center" />
+                                    <TextBlock Text="Asks first" FontSize="11" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>

@@ -96,7 +96,7 @@
 
         <!-- "Nothing selected" in place of a detail pane. -->
         <Style TargetType="TextBlock" x:Key="EmptyDetail">
-            <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
             <Setter Property="Margin" Value="16,14" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
@@ -355,7 +355,7 @@
                                             <DataTemplate>
                                                 <TextBlock Style="{StaticResource CellFirst}" ToolTip="{Binding DomainName}">
                                                     <Run Text="{Binding FullName, Mode=OneWay}" />
-                                                    <Run Text="{Binding DomainName, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Faint}" />
+                                                    <Run Text="{Binding DomainName, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Muted}" />
                                                 </TextBlock>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
@@ -814,7 +814,7 @@
                                             <DataTemplate>
                                                 <TextBlock Style="{StaticResource CellFirst}" ToolTip="{Binding Description}">
                                                     <Run Text="{Binding Name, Mode=OneWay}" />
-                                                    <Run Text="{Binding EmailAddress, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Faint}" />
+                                                    <Run Text="{Binding EmailAddress, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Muted}" />
                                                 </TextBlock>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
@@ -1399,7 +1399,7 @@
                                             <DataTemplate>
                                                 <TextBlock Style="{StaticResource CellFirst}" ToolTip="{Binding EmailAddress}">
                                                     <Run Text="{Binding Name, Mode=OneWay}" />
-                                                    <Run Text="{Binding EmailAddress, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Faint}" />
+                                                    <Run Text="{Binding EmailAddress, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Muted}" />
                                                 </TextBlock>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
@@ -1622,7 +1622,7 @@
                                             <DataTemplate>
                                                 <TextBlock Style="{StaticResource CellFirst}" ToolTip="{Binding EmailAddress}">
                                                     <Run Text="{Binding Name, Mode=OneWay}" />
-                                                    <Run Text="{Binding EmailAddress, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Faint}" />
+                                                    <Run Text="{Binding EmailAddress, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Muted}" />
                                                 </TextBlock>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
@@ -1736,7 +1736,7 @@
                                                 </Grid>
 
                                                 <TextBlock Text="Mailbox" Style="{StaticResource SectionHeading}" Margin="0,8,0,6" />
-                                                <TextBlock Text="No mailbox" Foreground="{DynamicResource Faint}">
+                                                <TextBlock Text="No mailbox" Foreground="{DynamicResource Muted}">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -1993,7 +1993,7 @@
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                 </ItemsControl>
-                                <TextBlock Text="Not used by this message." Foreground="{DynamicResource Faint}">
+                                <TextBlock Text="Not used by this message." Foreground="{DynamicResource Muted}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -2021,7 +2021,7 @@
                                     <Run Text="Images" />
                                     <Run Text="{Binding Images.Count, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
                                 </TextBlock>
-                                <TextBlock Text="No images: the plug-in gets only what the message carries." Foreground="{DynamicResource Faint}" TextWrapping="Wrap"
+                                <TextBlock Text="No images: the plug-in gets only what the message carries." Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
                                            Visibility="{Binding HasImages, Converter={StaticResource NotBoolToVis}}" />
                                 <ItemsControl ItemsSource="{Binding Images}" Focusable="False" Visibility="{Binding HasImages, Converter={StaticResource BoolToVis}}">
                                     <ItemsControl.ItemTemplate>
@@ -2234,7 +2234,7 @@
                                 <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
                                            core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
                                 <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                                <TextBlock Text="Expand it to see the steps in the order they run: stage, then execution order." Foreground="{DynamicResource Faint}"
+                                <TextBlock Text="Expand it to see the steps in the order they run: stage, then execution order." Foreground="{DynamicResource Muted}"
                                            TextWrapping="Wrap" Margin="0,6,0,0" />
                             </StackPanel>
                         </DataTemplate>
@@ -2349,7 +2349,7 @@
                                                                     <Setter Property="FontWeight" Value="SemiBold" />
                                                                 </DataTrigger>
                                                                 <DataTrigger Binding="{Binding IsDisabled}" Value="True">
-                                                                    <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
@@ -2372,7 +2372,7 @@
                                                 <TextBlock Text="{Binding Subtitle}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
                                                            Foreground="{DynamicResource Muted}" />
                                                 <TextBlock Text="{Binding CountShown}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
-                                                           Foreground="{DynamicResource Faint}" />
+                                                           Foreground="{DynamicResource Muted}" />
                                             </StackPanel>
                                         </HierarchicalDataTemplate>
                                     </TreeView.ItemTemplate>

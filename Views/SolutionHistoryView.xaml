@@ -174,7 +174,7 @@
                 <!-- The selected operation -->
                 <Border Grid.Column="1" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0">
                     <Grid>
-                        <TextBlock Text="Select an operation to see its details." Foreground="{DynamicResource Faint}" Margin="16,14">
+                        <TextBlock Text="Select an operation to see its details." Foreground="{DynamicResource Muted}" Margin="16,14">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Visibility" Value="Collapsed" />

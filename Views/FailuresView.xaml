@@ -148,7 +148,7 @@
                                         <Border Height="{Binding Height}" Opacity="{Binding Opacity}" VerticalAlignment="Bottom"
                                                 Background="{DynamicResource Red}" CornerRadius="2,2,0,0" />
                                     </Grid>
-                                    <TextBlock Text="{Binding Short}" FontSize="10" Foreground="{DynamicResource Faint}"
+                                    <TextBlock Text="{Binding Short}" FontSize="10" Foreground="{DynamicResource Muted}"
                                                HorizontalAlignment="Center" Margin="0,3,0,0" />
                                 </StackPanel>
                             </DataTemplate>

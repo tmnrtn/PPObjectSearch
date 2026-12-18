@@ -44,8 +44,9 @@
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     </Style>
 
+    <!-- Faint is for rules and icons: text reads in Muted (6.1:1), so FaintText is Muted too. -->
     <Style TargetType="TextBlock" x:Key="FaintText">
-        <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     </Style>
 
     <Style TargetType="TextBlock" x:Key="Mono">
@@ -84,7 +85,7 @@
         <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     </Style>
     <Style TargetType="TextBlock" x:Key="CellFaint" BasedOn="{StaticResource Cell}">
-        <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
     </Style>
     <Style TargetType="TextBlock" x:Key="CellMono" BasedOn="{StaticResource Cell}">
         <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
@@ -670,7 +671,7 @@
     <Style TargetType="TextBlock" x:Key="Shortcut">
         <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
         <Setter Property="FontSize" Value="10" />
-        <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="HorizontalAlignment" Value="Right" />
     </Style>
@@ -898,14 +899,14 @@
 
                                 <TextBlock x:Name="Trailing" Grid.Column="2"
                                            Text="{TemplateBinding core:Ui.TrailingText}"
-                                           Foreground="{DynamicResource Faint}" FontSize="11"
+                                           Foreground="{DynamicResource Muted}" FontSize="11"
                                            VerticalAlignment="Center" Margin="0,0,9,0" IsHitTestVisible="False" />
 
                                 <Border x:Name="KeyHint" Grid.Column="3" BorderBrush="{DynamicResource Border2}"
                                         BorderThickness="1" CornerRadius="3" Padding="4,0" Margin="0,0,6,0"
                                         VerticalAlignment="Center" IsHitTestVisible="False">
                                     <TextBlock Text="{TemplateBinding core:Ui.KeyHint}" FontFamily="{StaticResource MonoFont}"
-                                               FontSize="10" Foreground="{DynamicResource Faint}" LineHeight="14"
+                                               FontSize="10" Foreground="{DynamicResource Muted}" LineHeight="14"
                                                LineStackingStrategy="BlockLineHeight" />
                                 </Border>
                             </Grid>
@@ -1361,7 +1362,7 @@
                     <ControlTemplate.Resources>
                         <!-- The Mo Tu We row above the days. -->
                         <DataTemplate x:Key="{x:Static CalendarItem.DayTitleTemplateResourceKey}">
-                            <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource Faint}"
+                            <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource Muted}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,2,0,4" />
                         </DataTemplate>
                     </ControlTemplate.Resources>
@@ -2249,7 +2250,7 @@
                         <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
                             <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
                             <TextBlock x:Name="TabCount" Text="{TemplateBinding core:Ui.Count}" FontSize="11"
-                                       FontWeight="Normal" Foreground="{DynamicResource Faint}" Margin="6,0,0,0"
+                                       FontWeight="Normal" Foreground="{DynamicResource Muted}" Margin="6,0,0,0"
                                        VerticalAlignment="Center" />
                         </StackPanel>
                         <Rectangle x:Name="Underline" Height="2" VerticalAlignment="Bottom" Fill="{DynamicResource Accent}"
@@ -2324,7 +2325,7 @@
                                 <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"
                                                   VerticalAlignment="Center" />
                                 <TextBlock x:Name="Gesture" Grid.Column="2" Text="{TemplateBinding InputGestureText}" Margin="24,0,0,0"
-                                           Foreground="{DynamicResource Faint}" FontFamily="{StaticResource MonoFont}"
+                                           Foreground="{DynamicResource Muted}" FontFamily="{StaticResource MonoFont}"
                                            FontSize="10" VerticalAlignment="Center" />
                                 <!-- A submenu's chevron, in place of a shortcut. -->
                                 <TextBlock x:Name="Chevron" Grid.Column="2" Style="{StaticResource Icon}" Text="&#xE76C;" FontSize="9"

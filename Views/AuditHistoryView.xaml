@@ -142,7 +142,7 @@
                                                                 </Style>
                                                             </TextBlock.Style>
                                                         </TextBlock>
-                                                        <TextBlock Text="  →  " Foreground="{DynamicResource Faint}" />
+                                                        <TextBlock Text="  →  " Foreground="{DynamicResource Muted}" />
                                                         <TextBlock Text="{Binding NewShown, Mode=OneWay}" FontWeight="SemiBold"
                                                                    TextWrapping="Wrap" ToolTip="Click to copy the new value"
                                                                    core:CopyOnClick.IsEnabled="True" core:CopyOnClick.Text="{Binding NewValue}" />
