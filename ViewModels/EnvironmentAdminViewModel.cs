@@ -522,7 +522,7 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
     /// </summary>
     public string LicenseFilterLabel => (_chosenSkus.Count, LicenseMatch) switch
     {
-        (0, _) => "Any",
+        (0, _) => "all users",
         (1, LicenseMatch.NoneOf) => "Without " + ChosenName,
         (1, _) => "With " + ChosenName,
         (var n, LicenseMatch.NoneOf) => $"None of {n}",

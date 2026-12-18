@@ -505,12 +505,13 @@ plug-in steps, as its filters leave it - as CSV.
   access mode: Read-Write, Administrative, Non-interactive...), business unit, licence and status
   (enabled users by default; when a search or the licence filter also matches users the status
   hides, a notice above the list says how many, with **Show them**). **Licence** reads every person's licences from Entra the first time it
-  is opened, and lists each licence they hold with how many hold it. Tick some and choose **None
-  of**, **Any of** or **All of**: tick the licences that let someone use the environment (Power
-  Apps Premium, a Dynamics 365 app...) with **None of** to find the people who lack one, or a set
-  with **Any of** or **All of** to find who holds them. Dataverse's own licence flag cannot tell
-  who lacks a licence - free and
-  Microsoft 365 licences carry a Dataverse plan, so it counts their holders as licensed.
+  is opened, and lists each licence they hold with how many hold it. Tick some, then choose under
+  the list to *show people who hold* **none**, **any** or **all** of them: tick the licences that
+  let someone use the environment (Power Apps Premium, a Dynamics 365 app…) with **none** to find
+  the people who lack one, or a set with **any** or **all** to find who holds them. With nothing
+  ticked the filter reads *Licence: all users*. Dataverse's own licence flag (the pane's
+  **Licence type**) cannot tell who lacks a licence - free and Microsoft 365 licences carry a
+  Dataverse plan, so it counts their holders as licensed.
   Application users need no licence and are left out, as is anyone whose licences could not be
   read; **Export** adds each user's Entra licences once they are read. A user shows their
   mailbox's approval and test result, then three tabs. **Access** lists their security roles,

@@ -177,7 +177,7 @@ public class EnvironmentAdminTests
         Assert.All(tab.LicenseChoices, c => Assert.Equal(1, c.Holders));
         Assert.Equal("Read 3 users' licences from Entra. 1 has no Entra object id. Those are left out while licences are ticked.",
             tab.LicenseReadStatus);
-        Assert.Equal("Any", tab.LicenseFilterLabel);
+        Assert.Equal("all users", tab.LicenseFilterLabel);
         Assert.Equal(4, tab.View.Count);
 
         tab.LicenseChoices.Single(c => c.Name == "POWERAPPS_PER_USER").IsChosen = true;
