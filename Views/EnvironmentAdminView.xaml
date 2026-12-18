@@ -2258,26 +2258,12 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
 
-                                <Border Style="{StaticResource Segmented}" ToolTip="How the tree is arranged">
-                                    <StackPanel Orientation="Horizontal">
-                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Assembly" GroupName="PluginGrouping"
-                                                     ToolTip="Assembly, plug-in type, step, image - as the Plug-in Registration Tool lists them"
-                                                     IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Assembly}" />
-                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Table" GroupName="PluginGrouping"
-                                                     ToolTip="Everything that runs on each table, by message, in the order it runs"
-                                                     IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Table}" />
-                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Message" GroupName="PluginGrouping"
-                                                     ToolTip="Each message, by table, in the order its steps run"
-                                                     IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Message}" />
-                                    </StackPanel>
-                                </Border>
-
-                                <Border Grid.Column="1" Style="{StaticResource Segmented}" Margin="12,0,0,0">
+                                <!-- Filters only: how the tree is arranged sits in its own header, below. -->
+                                <Border Style="{StaticResource Segmented}">
                                     <StackPanel Orientation="Horizontal">
                                         <RadioButton Style="{StaticResource SegmentedToggle}" Content="All" GroupName="PluginState"
                                                      core:Ui.Count="{Binding CountAll, StringFormat=N0}"
@@ -2292,23 +2278,17 @@
                                 </Border>
 
                                 <!-- Once Microsoft's are read, including them is only a filter; until then the notice below reads them. -->
-                                <ToggleButton Grid.Column="2" Style="{StaticResource FilterToggle}" Content="Include Microsoft's"
+                                <ToggleButton Grid.Column="1" Style="{StaticResource FilterToggle}" Content="Include Microsoft's"
                                               IsChecked="{Binding ShowMicrosoft}" Margin="12,0,0,0"
                                               Visibility="{Binding HasMicrosofts, Converter={StaticResource BoolToVis}}"
                                               ToolTip="Show Dataverse's and Microsoft's own assemblies and steps too" />
 
-                                <TextBox AutomationProperties.Name="Step, message, table, column, type or assembly" Grid.Column="3" Height="30" Margin="12,0,0,0"
+                                <TextBox AutomationProperties.Name="Step, message, table, column, type or assembly" Grid.Column="2" Height="30" Margin="12,0,0,0"
                                          core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Step, message, table, column, type or assembly"
                                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
 
-                                <StackPanel Grid.Column="4" Orientation="Horizontal">
-                                    <Button AutomationProperties.Name="Expand all" Style="{StaticResource IconButton}" Content="&#xE8A9;" Margin="8,0,0,0"
-                                            Command="{Binding ExpandAllCommand}" ToolTip="Expand all - down to the steps" />
-                                    <Button AutomationProperties.Name="Collapse all" Style="{StaticResource IconButton}" Content="&#xE8AA;" Margin="4,0,0,0"
-                                            Command="{Binding CollapseAllCommand}" ToolTip="Collapse all" />
-                                    <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="4,0,0,0"
-                                            Command="{Binding RefreshCommand}" ToolTip="Refresh - read the assemblies, steps and images again" />
-                                </StackPanel>
+                                <Button Grid.Column="3" AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
+                                        Command="{Binding RefreshCommand}" ToolTip="Refresh - read the assemblies, steps and images again" />
                             </Grid>
                             <!-- Microsoft's own registrations, until they are read: what reading them costs, and the button. -->
                             <ContentControl Style="{StaticResource Notice}" Margin="16,0,16,10" />
@@ -2324,82 +2304,104 @@
                                 <ColumnDefinition Width="500" MinWidth="360" />
                             </Grid.ColumnDefinitions>
 
-                            <TreeView ItemsSource="{Binding Roots}" BorderThickness="0" Padding="8,6" Background="Transparent"
-                                      AutomationProperties.Name="Plug-in registrations"
-                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                                      TreeViewItem.Selected="OnPluginNodeSelected">
-                                <TreeView.ItemContainerStyle>
-                                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
-                                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-                                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
-                                        <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
-                                    </Style>
-                                </TreeView.ItemContainerStyle>
-                                <TreeView.ItemTemplate>
-                                    <HierarchicalDataTemplate DataType="{x:Type services:PluginTreeNode}" ItemsSource="{Binding Children}">
-                                        <StackPanel Orientation="Horizontal" Margin="0,2" ToolTip="{Binding Subtitle}">
-                                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Margin="0,0,7,0"
-                                                       Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{DynamicResource Text}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Assembly}">
-                                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Endpoint}">
-                                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Table}">
-                                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsDisabled}" Value="True">
-                                                                <Setter Property="Foreground" Value="{DynamicResource Faint}" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                            <ContentControl Margin="8,0,0,0" Content="Disabled" Foreground="{DynamicResource Muted}"
-                                                            Style="{StaticResource Chip}" Visibility="{Binding IsDisabled, Converter={StaticResource BoolToVis}}" />
-                                            <ContentControl Margin="8,0,0,0" Content="Async" Visibility="{Binding IsAsync, Converter={StaticResource BoolToVis}}">
-                                                <ContentControl.Style>
-                                                    <Style TargetType="ContentControl" BasedOn="{StaticResource Chip}">
-                                                        <Setter Property="Background" Value="{DynamicResource BlueSoft}" />
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource BlueSoft}" />
-                                                        <Setter Property="Foreground" Value="{DynamicResource Blue}" />
-                                                    </Style>
-                                                </ContentControl.Style>
-                                            </ContentControl>
-                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource Amber}" Visibility="{Binding IsWarning, Converter={StaticResource BoolToVis}}"
-                                                       ToolTip="Runs on every column, or images every column" />
-                                            <TextBlock Text="{Binding Subtitle}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource Muted}" />
-                                            <TextBlock Text="{Binding CountShown}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource Faint}" />
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <!-- The tree's own header: how it is arranged, and opening or closing it all. -->
+                                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="16,6,12,6">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button AutomationProperties.Name="Expand all" Style="{StaticResource IconButton}" Content="&#xE8A9;"
+                                                    Command="{Binding ExpandAllCommand}" ToolTip="Expand all - down to the steps" />
+                                            <Button AutomationProperties.Name="Collapse all" Style="{StaticResource IconButton}" Content="&#xE8AA;" Margin="4,0,0,0"
+                                                    Command="{Binding CollapseAllCommand}" ToolTip="Collapse all" />
                                         </StackPanel>
-                                    </HierarchicalDataTemplate>
-                                </TreeView.ItemTemplate>
-                            </TreeView>
-                            <TextBlock Text="No plug-in registrations match. Clear the search, or include Microsoft's."
-                                       VerticalAlignment="Top" IsHitTestVisible="False">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyDetail}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <MultiDataTrigger>
-                                                <MultiDataTrigger.Conditions>
-                                                    <Condition Binding="{Binding Roots.Count}" Value="0" />
-                                                    <Condition Binding="{Binding IsBusy}" Value="False" />
-                                                </MultiDataTrigger.Conditions>
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </MultiDataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                                        <ComboBox HorizontalAlignment="Left" MinWidth="170" Padding="7,0" core:Ui.InlineLabel="Group by"
+                                                  AutomationProperties.Name="Group by" ItemsSource="{Binding Groupings}" SelectedItem="{Binding Grouping}"
+                                                  ToolTip="Assembly: assembly, plug-in type, step, image - as the Plug-in Registration Tool lists them. Table or Message: everything that runs on each, in the order it runs." />
+                                    </DockPanel>
+                                </Border>
+
+                                <TreeView Grid.Row="1" ItemsSource="{Binding Roots}" BorderThickness="0" Padding="8,6" Background="Transparent"
+                                          AutomationProperties.Name="Plug-in registrations"
+                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                          TreeViewItem.Selected="OnPluginNodeSelected">
+                                    <TreeView.ItemContainerStyle>
+                                        <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                                        </Style>
+                                    </TreeView.ItemContainerStyle>
+                                    <TreeView.ItemTemplate>
+                                        <HierarchicalDataTemplate DataType="{x:Type services:PluginTreeNode}" ItemsSource="{Binding Children}">
+                                            <StackPanel Orientation="Horizontal" Margin="0,2" ToolTip="{Binding Subtitle}">
+                                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Margin="0,0,7,0"
+                                                           Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Assembly}">
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Endpoint}">
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Table}">
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsDisabled}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <ContentControl Margin="8,0,0,0" Content="Disabled" Foreground="{DynamicResource Muted}"
+                                                                Style="{StaticResource Chip}" Visibility="{Binding IsDisabled, Converter={StaticResource BoolToVis}}" />
+                                                <ContentControl Margin="8,0,0,0" Content="Async" Visibility="{Binding IsAsync, Converter={StaticResource BoolToVis}}">
+                                                    <ContentControl.Style>
+                                                        <Style TargetType="ContentControl" BasedOn="{StaticResource Chip}">
+                                                            <Setter Property="Background" Value="{DynamicResource BlueSoft}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource BlueSoft}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource Blue}" />
+                                                        </Style>
+                                                    </ContentControl.Style>
+                                                </ContentControl>
+                                                <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Amber}" Visibility="{Binding IsWarning, Converter={StaticResource BoolToVis}}"
+                                                           ToolTip="Runs on every column, or images every column" />
+                                                <TextBlock Text="{Binding Subtitle}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Muted}" />
+                                                <TextBlock Text="{Binding CountShown}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Faint}" />
+                                            </StackPanel>
+                                        </HierarchicalDataTemplate>
+                                    </TreeView.ItemTemplate>
+                                </TreeView>
+                                <TextBlock Grid.Row="1" Text="No plug-in registrations match. Clear the search, or include Microsoft's."
+                                           VerticalAlignment="Top" IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyDetail}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding Roots.Count}" Value="0" />
+                                                        <Condition Binding="{Binding IsBusy}" Value="False" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
 
                             <!-- The selected node -->
                             <!-- Drag the pane's left edge to resize it. -->

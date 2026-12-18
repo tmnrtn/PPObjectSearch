@@ -558,7 +558,7 @@ plug-in steps, as its filters leave it - as CSV.
   mailbox's approval and test result, and its members.
 - **Plug-ins** — plug-in assemblies, their types, steps and images, as the Plug-in Registration
   Tool lists them, with webhooks and Service Bus or Event Hub endpoints and their steps after
-  them. **Table** and **Message** rearrange the tree to show everything that runs on each table
+  them. **Group by** in the tree's header, set to **Table** or **Message**, rearranges the tree to show everything that runs on each table
   (or message), in the order it runs: stage, then execution order. Dataverse's and Microsoft's own
   assemblies and steps are not read at first: the tab opens by reading just the other assemblies
   and their types, steps and images, which is quick, while Microsoft's run to tens of thousands of

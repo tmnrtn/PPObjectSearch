@@ -87,7 +87,11 @@ public sealed class AdminPluginsViewModel : AdminPaneViewModel
 
     // ---------------------------------------------------------------- filters
 
+    /// <summary>The tree's arrangements, for its "Group by" list.</summary>
+    public IReadOnlyList<PluginTreeGrouping> Groupings { get; } = Enum.GetValues<PluginTreeGrouping>();
+
     private PluginTreeGrouping _grouping;
+    /// <summary>How the tree is arranged - by assembly, table or message. Not a filter: it sits in the tree's header.</summary>
     public PluginTreeGrouping Grouping
     {
         get => _grouping;
