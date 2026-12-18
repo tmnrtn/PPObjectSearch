@@ -71,7 +71,8 @@
             <MenuItem Header="Copy label" CommandParameter="{Binding}"
                       Command="{Binding Data.CopyOptionLabelCommand, Source={StaticResource WindowProxy}}" />
             <Separator />
-            <MenuItem Header="Copy all options as a table"
+            <MenuItem Header="Copy table"
+                      ToolTip="Every option as a table - value, label and, for a status, its state - to paste into Excel or a document"
                       Command="{Binding Data.CopyOptionsCommand, Source={StaticResource WindowProxy}}" />
         </ContextMenu>
 
@@ -216,7 +217,7 @@
                             Visibility="{Binding IsCloudFlow, Converter={StaticResource NotBoolToVis}}"
                             Command="{Binding OpenLinkCommand}" />
                     <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                            Command="{Binding RefreshCommand}" ToolTip="Refresh - read everything again" />
+                            Command="{Binding RefreshCommand}" ToolTip="Refresh (F5)" />
 
                     <!-- Turn on/off, activate/deactivate, enable/disable - kept apart from what only reads:
                          through the write guard, confirmed, logged. -->
@@ -263,7 +264,7 @@
                                 <!-- Each part in its own shape: rule steps as an outline, privileges as pills, a sitemap as a tree, the rest a grid. -->
                                 <ItemsControl ItemsSource="{Binding OverviewSections}" Focusable="False">
                                     <ItemsControl.Resources>
-                                        <!-- Every part's heading: title, the count beside it in Faint, then its note in Muted. -->
+                                        <!-- Every part's heading: title, the count beside it, then its note, both in Muted. -->
                                         <DataTemplate x:Key="PartHeading">
                                             <StackPanel Margin="0,0,0,6">
                                                 <StackPanel Orientation="Horizontal">
@@ -424,7 +425,7 @@
 
                                         <!-- A sitemap: areas SemiBold, groups Muted, items with what they open beside them, and
                                              notes under an item - its rules in Blue, roles it is hidden from in Muted, problems in Amber,
-                                             classic settings in Faint. A picked user dims what they would not see. -->
+                                             classic settings in Muted italic. A picked user dims what they would not see, and tags it Hidden. -->
                                         <DataTemplate DataType="{x:Type vm:OverviewTreePart}">
                                             <!-- Up to 900 wide, from the left. -->
                                             <Grid Margin="0,16,0,0">
@@ -459,8 +460,13 @@
                                                                             <Grid.ColumnDefinitions>
                                                                                 <ColumnDefinition Width="Auto" SharedSizeGroup="SitemapText" MinWidth="260" />
                                                                                 <ColumnDefinition Width="*" />
+                                                                                <ColumnDefinition Width="Auto" />
                                                                             </Grid.ColumnDefinitions>
                                                                             <TextBlock x:Name="Text" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                                                                            <!-- Hidden from the picked user: said in words, not by the dimming alone. -->
+                                                                            <ContentControl x:Name="HiddenTag" Grid.Column="2" Style="{StaticResource Chip}" Content="Hidden"
+                                                                                            Margin="8,0,8,0" Visibility="Collapsed" Foreground="{DynamicResource Muted}"
+                                                                                            ToolTip="The picked user would not see this" />
                                                                             <TextBlock Grid.Column="1" Text="{Binding Opens}" Style="{StaticResource Mono}" FontSize="11"
                                                                                        Foreground="{DynamicResource Muted}" Margin="16,0,0,0" TextTrimming="CharacterEllipsis"
                                                                                        ToolTip="{Binding Opens}" VerticalAlignment="Center" />
@@ -479,7 +485,7 @@
                                                                                             <Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Amber}" />
                                                                                         </DataTrigger>
                                                                                         <DataTrigger Binding="{Binding Kind}" Value="{x:Static models:OverviewNoteKind.Classic}">
-                                                                                            <Setter TargetName="Note" Property="Foreground" Value="{DynamicResource Faint}" />
+                                                                                            <Setter TargetName="Note" Property="FontStyle" Value="Italic" />
                                                                                         </DataTrigger>
                                                                                     </DataTemplate.Triggers>
                                                                                 </DataTemplate>
@@ -496,7 +502,8 @@
                                                                             <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Muted}" />
                                                                         </DataTrigger>
                                                                         <DataTrigger Binding="{Binding IsHiddenForUser}" Value="True">
-                                                                            <Setter TargetName="Line" Property="Opacity" Value="0.4" />
+                                                                            <Setter TargetName="Line" Property="Opacity" Value="0.6" />
+                                                                            <Setter TargetName="HiddenTag" Property="Visibility" Value="Visible" />
                                                                         </DataTrigger>
                                                                     </DataTemplate.Triggers>
                                                                 </DataTemplate>
@@ -535,7 +542,7 @@
                             <DockPanel Grid.Column="0">
                                 <Border DockPanel.Dock="Top" Style="{StaticResource PaneHeading}">
                                     <DockPanel>
-                                        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource FailedFilter}" Height="24" Margin="8,0,0,0"
+                                        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource FailedFilter}" Margin="8,0,0,0"
                                                       IsChecked="{Binding FailedRunsOnly}" ToolTip="Show only the runs that failed"
                                                       AutomationProperties.Name="Failed runs only">
                                             <StackPanel Orientation="Horizontal">
@@ -559,9 +566,9 @@
                                                      AutomationProperties.Name="Runs read live from Power Automate"
                                                      ToolTip="How many of the latest runs to read live from Power Automate - those in progress or not yet in Dataverse. Press Enter to read again."
                                                      Visibility="{Binding IsCloudFlow, Converter={StaticResource BoolToVis}}" />
-                                            <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;"
+                                            <Button AutomationProperties.Name="Refresh runs" Style="{StaticResource IconButton}" Content="&#xE72C;"
                                                     Height="24" Width="24" Margin="6,0,0,0" Command="{Binding ReloadRunsCommand}"
-                                                    ToolTip="Refresh - read the runs again at these counts" />
+                                                    ToolTip="Refresh runs - read them again at these counts" />
                                         </StackPanel>
                                         <TextBlock Text="Runs" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
                                     </DockPanel>
@@ -615,7 +622,7 @@
                             <!-- The selected run -->
                             <Border Grid.Column="1" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0">
                                 <Grid>
-                                    <TextBlock Text="Select a run to see its details." Foreground="{DynamicResource Faint}"
+                                    <TextBlock Text="Select a run to see its details." Foreground="{DynamicResource Muted}"
                                                Margin="16,14">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
@@ -793,7 +800,7 @@
                                                 <TextBlock x:Name="Text" Style="{StaticResource Cell}" Text="{Binding ConnectionShown}" />
                                                 <DataTemplate.Triggers>
                                                     <DataTrigger Binding="{Binding ConnectionName}" Value="{x:Null}">
-                                                        <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Faint}" />
+                                                        <Setter TargetName="Text" Property="Foreground" Value="{DynamicResource Muted}" />
                                                     </DataTrigger>
                                                 </DataTemplate.Triggers>
                                             </DataTemplate>
@@ -895,7 +902,7 @@
                             <!-- The selected execution -->
                             <Border Grid.Row="1" Grid.Column="1" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0">
                                 <Grid>
-                                    <TextBlock Text="Select an entry to see its trace." Foreground="{DynamicResource Faint}"
+                                    <TextBlock Text="Select an entry to see its trace." Foreground="{DynamicResource Muted}"
                                                Margin="16,14">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
@@ -932,7 +939,7 @@
                                                 <Run Text="·" Foreground="{DynamicResource Faint}" />
                                                 <Run Text="{Binding DurationLabel, Mode=OneWay}" />
                                             </TextBlock>
-                                            <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{DynamicResource Faint}"
+                                            <TextBlock Margin="0,4,0,0" FontSize="11" Foreground="{DynamicResource Muted}"
                                                        Text="{Binding CorrelationId, StringFormat=Correlation id {0}}"
                                                        Visibility="{Binding CorrelationId, Converter={StaticResource EmptyToCollapsed}}" />
                                         </StackPanel>
@@ -1003,8 +1010,8 @@
                                             </Style>
                                         </ComboBox.ItemContainerStyle>
                                     </ComboBox>
-                                    <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="6,0,0,0"
-                                            Command="{Binding RefreshCommand}" ToolTip="Refresh - read the telemetry again" />
+                                    <Button AutomationProperties.Name="Refresh telemetry" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="6,0,0,0"
+                                            Command="{Binding RefreshCommand}" ToolTip="Refresh telemetry - read it again" />
                                     <Button Content="Open in Azure portal" Margin="6,0,0,0" Command="{Binding OpenInPortalCommand}"
                                             ToolTip="The selected failure's operation in the resource's Logs - or, with none selected, this plug-in's executions" />
                                 </StackPanel>
@@ -1138,7 +1145,7 @@
                                             <TextBox Style="{StaticResource CodeBox}" Text="{Binding CurrentValue, Mode=OneWay}"
                                                      TextWrapping="Wrap" MaxHeight="220" Background="Transparent"
                                                      Visibility="{Binding HasCurrentValue, Converter={StaticResource BoolToVis}}" />
-                                            <TextBlock Text="Not set in this environment" Foreground="{DynamicResource Faint}" Margin="10,8"
+                                            <TextBlock Text="Not set in this environment" Foreground="{DynamicResource Muted}" Margin="10,8"
                                                        Visibility="{Binding HasCurrentValue, Converter={StaticResource NotBoolToVis}}" />
                                         </Grid>
                                     </Border>
@@ -1165,7 +1172,7 @@
                                             <TextBox Style="{StaticResource CodeBox}" Text="{Binding DefaultValue, Mode=OneWay}"
                                                      TextWrapping="Wrap" MaxHeight="220" Background="Transparent"
                                                      Visibility="{Binding DefaultValue, Converter={StaticResource EmptyToCollapsed}}" />
-                                            <TextBlock Text="No default" Foreground="{DynamicResource Faint}" Margin="10,8">
+                                            <TextBlock Text="No default" Foreground="{DynamicResource Muted}" Margin="10,8">
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
                                                         <Setter Property="Visibility" Value="Collapsed" />
@@ -1216,7 +1223,7 @@
                                                         Command="{Binding SetEnvironmentValueCommand}" ToolTip="{Binding SetValueToolTip}" />
                                                 <Button Content="Remove current value…" Height="26" Margin="8,0,0,0"
                                                         Command="{Binding ClearEnvironmentValueCommand}" ToolTip="{Binding RemoveValueToolTip}" />
-                                                <TextBlock Text="Asks first" FontSize="11" Foreground="{DynamicResource Faint}" Margin="10,0,0,0"
+                                                <TextBlock Text="Asks first" FontSize="11" Foreground="{DynamicResource Muted}" Margin="10,0,0,0"
                                                            VerticalAlignment="Center" />
                                             </StackPanel>
                                         </StackPanel>
@@ -1344,7 +1351,7 @@
                                     <Border DockPanel.Dock="Top" Padding="12,6" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1"
                                             Visibility="{Binding HasChildOptions, Converter={StaticResource BoolToVis}}">
                                         <DockPanel>
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource RowButton}" Content="Copy list"
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource RowButton}" Content="Copy table"
                                                     Command="{Binding CopyOptionsCommand}"
                                                     ToolTip="Copy every option as a table - value, label and, for a status, its state - to paste into Excel or a document" />
                                             <Border Style="{StaticResource Segmented}">
@@ -1491,7 +1498,7 @@
                                     <TextBlock VerticalAlignment="Center"
                                                ToolTip="Every solution layering this component, the one actually in effect first. 'Unmanaged (Active)' is the single environment-wide layer shared by all unmanaged customizations.">
                                         <Run Text="Component layers" FontWeight="SemiBold" />
-                                        <Run Text=" top of stack first" FontSize="11" Foreground="{DynamicResource Faint}" />
+                                        <Run Text=" top of stack first" FontSize="11" Foreground="{DynamicResource Muted}" />
                                     </TextBlock>
                                 </Border>
                                 <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0">

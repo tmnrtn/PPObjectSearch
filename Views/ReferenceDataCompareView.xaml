@@ -240,7 +240,7 @@
                                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                         <TextBlock x:Name="Result" Grid.Column="2" Text="{Binding ResultLabel}"
                                                    FontSize="11" FontWeight="SemiBold" Margin="8,0,0,0"
-                                                   VerticalAlignment="Center" Foreground="{DynamicResource Faint}" />
+                                                   VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Detail}"
                                                    FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"
                                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}" />
@@ -485,7 +485,7 @@
                                 <Run Text="{Binding DetailKey, Mode=OneWay}" FontFamily="{StaticResource MonoFont}"
                                      FontSize="11" Foreground="{DynamicResource Muted}" />
                             </TextBlock>
-                            <TextBlock Text="Select a row to see its columns." Foreground="{DynamicResource Faint}"
+                            <TextBlock Text="Select a row to see its columns." Foreground="{DynamicResource Muted}"
                                        VerticalAlignment="Center">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">

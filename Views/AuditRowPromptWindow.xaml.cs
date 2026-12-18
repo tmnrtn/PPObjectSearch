@@ -3,7 +3,7 @@ using PPObjectSearch.ViewModels;
 
 namespace PPObjectSearch.Views;
 
-/// <summary>Audit a row: a link to it, or its table and id. Stays open, saying what is wrong, until they name a row.</summary>
+/// <summary>Audit a row: a link to it, or its table and id. Stays open, saying what is wrong, until they name a row a tab can read.</summary>
 public partial class AuditRowPromptWindow : Window
 {
     public AuditRowPromptWindow()
@@ -20,5 +20,10 @@ public partial class AuditRowPromptWindow : Window
     private void Show_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is AuditRowPromptViewModel viewModel && viewModel.TryGetReference(out _)) DialogResult = true;
+    }
+
+    private void Connect_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is AuditRowPromptViewModel viewModel && viewModel.TryConnectInstead(out _)) DialogResult = true;
     }
 }

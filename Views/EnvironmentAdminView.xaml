@@ -96,7 +96,7 @@
 
         <!-- "Nothing selected" in place of a detail pane. -->
         <Style TargetType="TextBlock" x:Key="EmptyDetail">
-            <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
             <Setter Property="Margin" Value="16,14" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
@@ -109,8 +109,8 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Header: the environment, then what the window is, with Export on the right as on every
-                 screen. Read-only throughout. -->
+            <!-- Header: the environment, then what the window is, with Refresh and Export on the right as
+                 on every screen. Read-only throughout. -->
             <Grid Grid.Row="0" Margin="18,12,18,6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -124,7 +124,11 @@
                                         VerticalAlignment="Center" ToolTip="Nothing in this window changes the environment" />
                     </StackPanel>
                 </StackPanel>
-                <Button Grid.Column="1" VerticalAlignment="Bottom" core:Ui.OpensMenu="True"
+                <!-- One Refresh for the tab showing, beside Export, as on every screen. -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                <Button AutomationProperties.Name="Refresh" AutomationProperties.AcceleratorKey="F5" Style="{StaticResource IconButton}"
+                        Content="&#xE72C;" Margin="0,0,8,0" Command="{Binding SelectedPane.RefreshCommand}" ToolTip="Refresh (F5)" />
+                <Button core:Ui.OpensMenu="True"
                         ToolTip="The tab showing, as its filters leave it">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Export" VerticalAlignment="Center" />
@@ -138,6 +142,7 @@
                         </ContextMenu>
                     </Button.ContextMenu>
                 </Button>
+                </StackPanel>
             </Grid>
 
             <TabControl Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding SelectedTab}">
@@ -203,33 +208,34 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0" Margin="16,10,16,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Row="0">
+                            <Grid Margin="16,10,16,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                            <Border Style="{StaticResource Segmented}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="All" GroupName="UserStatus"
-                                                 core:Ui.DotBrush="{DynamicResource Muted}" core:Ui.Count="{Binding CountAll, StringFormat=N0}"
-                                                 IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=All}" />
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Enabled" GroupName="UserStatus"
-                                                 core:Ui.DotBrush="{DynamicResource Green}" core:Ui.Count="{Binding CountEnabled, StringFormat=N0}"
-                                                 IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Enabled}" />
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Disabled" GroupName="UserStatus"
-                                                 core:Ui.DotBrush="{DynamicResource Border2}" core:Ui.Count="{Binding CountDisabled, StringFormat=N0}"
-                                                 IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Disabled}" />
+                                <Border Style="{StaticResource Segmented}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="All" GroupName="UserStatus"
+                                                     core:Ui.DotBrush="{DynamicResource Muted}" core:Ui.Count="{Binding CountAll, StringFormat=N0}"
+                                                     IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=All}" />
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Enabled" GroupName="UserStatus"
+                                                     core:Ui.DotBrush="{DynamicResource Green}" core:Ui.Count="{Binding CountEnabled, StringFormat=N0}"
+                                                     IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Enabled}" />
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Disabled" GroupName="UserStatus"
+                                                     core:Ui.DotBrush="{DynamicResource Border2}" core:Ui.Count="{Binding CountDisabled, StringFormat=N0}"
+                                                     IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Disabled}" />
                                 </StackPanel>
                             </Border>
 
                             <ComboBox Grid.Column="1" Margin="8,0,0,0" MinWidth="120" Padding="7,0"
                                       core:Ui.InlineLabel="Type" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding SelectedType}"
-                                      ToolTip="Application user, or the access mode: Read-Write, Administrative, Read, Non-interactive..." />
+                                      ToolTip="Application user, or the access mode: Read-Write, Administrative, Read, Non-interactive…" />
                             <ComboBox Grid.Column="2" Margin="8,0,0,0" MinWidth="150" MaxWidth="300" Padding="7,0"
                                       core:Ui.InlineLabel="Business unit" ItemsSource="{Binding UnitOptions}" SelectedItem="{Binding SelectedUnit}" />
                             <!-- Licences to filter by, read from Entra the first time it opens; several can be ticked, so not a combo box. -->
@@ -273,20 +279,7 @@
                                                 <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Opacity="0.18" />
                                             </Border.Effect>
                                             <StackPanel>
-                                                <Border Style="{StaticResource Segmented}" HorizontalAlignment="Left" Margin="0,0,0,8">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="None of" GroupName="LicenseMatch"
-                                                                     ToolTip="People holding none of the ticked licences"
-                                                                     IsChecked="{Binding LicenseMatch, Converter={StaticResource EnumEquals}, ConverterParameter=NoneOf}" />
-                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Any of" GroupName="LicenseMatch"
-                                                                     ToolTip="People holding at least one of the ticked licences"
-                                                                     IsChecked="{Binding LicenseMatch, Converter={StaticResource EnumEquals}, ConverterParameter=AnyOf}" />
-                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="All of" GroupName="LicenseMatch"
-                                                                     ToolTip="People holding every one of the ticked licences"
-                                                                     IsChecked="{Binding LicenseMatch, Converter={StaticResource EnumEquals}, ConverterParameter=AllOf}" />
-                                                    </StackPanel>
-                                                </Border>
-                                                <TextBlock Text="Tick licences to show the people who hold none, any or all of them in Entra, directly or through a group. Application users need no licence and are left out."
+                                                <TextBlock Text="Tick licences held in Entra, directly or through a group, then choose below whether to show the people who hold none, any or all of them. Application users need no licence and are left out."
                                                            Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,8" />
                                                 <ProgressBar Style="{StaticResource BusyBar}" Margin="0,0,0,6"
                                                              Visibility="{Binding IsReadingLicenses, Converter={StaticResource BoolToVis}}" />
@@ -310,6 +303,24 @@
                                                         </ItemsControl.ItemTemplate>
                                                     </ItemsControl>
                                                 </ScrollViewer>
+                                                <!-- What the ticks mean, below the list they apply to. -->
+                                                <DockPanel Margin="0,10,0,0">
+                                                    <TextBlock Text="Show people who hold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <Border DockPanel.Dock="Left" Style="{StaticResource Segmented}" HorizontalAlignment="Left">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <RadioButton Style="{StaticResource SegmentedToggle}" Content="none" GroupName="LicenseMatch"
+                                                                         ToolTip="People holding none of the ticked licences"
+                                                                         IsChecked="{Binding LicenseMatch, Converter={StaticResource EnumEquals}, ConverterParameter=NoneOf}" />
+                                                            <RadioButton Style="{StaticResource SegmentedToggle}" Content="any" GroupName="LicenseMatch"
+                                                                         ToolTip="People holding at least one of the ticked licences"
+                                                                         IsChecked="{Binding LicenseMatch, Converter={StaticResource EnumEquals}, ConverterParameter=AnyOf}" />
+                                                            <RadioButton Style="{StaticResource SegmentedToggle}" Content="all" GroupName="LicenseMatch"
+                                                                         ToolTip="People holding every one of the ticked licences"
+                                                                         IsChecked="{Binding LicenseMatch, Converter={StaticResource EnumEquals}, ConverterParameter=AllOf}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <TextBlock Text="of these" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                </DockPanel>
                                                 <TextBlock Text="{Binding LicenseReadStatus}" Foreground="{DynamicResource Muted}" FontSize="11"
                                                            TextWrapping="Wrap" Margin="0,8,0,0"
                                                            Visibility="{Binding LicenseReadStatus, Converter={StaticResource EmptyToCollapsed}}" />
@@ -326,9 +337,10 @@
                                      core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Name, email, UPN, title, object id or app id"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
-                            <Button AutomationProperties.Name="Refresh" Grid.Column="5" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                                    Command="{Binding RefreshCommand}" ToolTip="Refresh - read the users again" />
                         </Grid>
+                        <!-- Users a search or the licence filter finds, but the status filter hides. -->
+                        <ContentControl Style="{StaticResource Notice}" Margin="16,0,16,10" />
+                        </StackPanel>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
                         <ProgressBar Grid.Row="1" Style="{StaticResource BusyBar}"
@@ -348,7 +360,7 @@
                                             <DataTemplate>
                                                 <TextBlock Style="{StaticResource CellFirst}" ToolTip="{Binding DomainName}">
                                                     <Run Text="{Binding FullName, Mode=OneWay}" />
-                                                    <Run Text="{Binding DomainName, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Faint}" />
+                                                    <Run Text="{Binding DomainName, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Muted}" />
                                                 </TextBlock>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
@@ -390,6 +402,7 @@
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="*" />
+                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
 
                                         <StackPanel Grid.Row="0" Margin="16,14,16,10">
@@ -426,7 +439,7 @@
                                                 <TextBlock Grid.Row="0" Grid.Column="2" Text="Title" Style="{StaticResource DetailKey}" />
                                                 <TextBlock Grid.Row="0" Grid.Column="3" Style="{StaticResource DetailValue}"
                                                            Text="{Binding SelectedUser.Title, TargetNullValue=—}" />
-                                                <TextBlock Grid.Row="1" Text="Licence" Style="{StaticResource DetailKey}" />
+                                                <TextBlock Grid.Row="1" Text="Licence type" Style="{StaticResource DetailKey}" />
                                                 <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource DetailValue}" Margin="0,0,10,6"
                                                            Text="{Binding SelectedUser.LicenseType, TargetNullValue=—}"
                                                            ToolTip="The licence type on the user record in Dataverse - not the licences they hold in Entra, which Licences below lists." />
@@ -493,125 +506,57 @@
                                             </StackPanel>
                                         </StackPanel>
 
-                                        <!-- Security roles | Teams: one list at a time, at full height. -->
+                                        <!-- Access | Membership | Licences: one at a time, at full height. -->
                                         <Border Grid.Row="1" Padding="16,8" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,1">
                                             <DockPanel>
                                                 <Border Style="{StaticResource Segmented}">
                                                     <StackPanel Orientation="Horizontal">
-                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Security roles" GroupName="UserDetail"
-                                                                     core:Ui.Count="{Binding RoleAssignments.Count}"
-                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Roles}" />
-                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Teams" GroupName="UserDetail"
+                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Access" GroupName="UserDetail"
+                                                                     core:Ui.Count="{Binding AccessCount}"
+                                                                     ToolTip="Security roles and field security profiles: the user's own, and those through their teams."
+                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Access}" />
+                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Membership" GroupName="UserDetail"
                                                                      core:Ui.Count="{Binding Teams.Count}"
-                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Teams}" />
-                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Field security" GroupName="UserDetail"
-                                                                     core:Ui.Count="{Binding FieldProfiles.Count}"
-                                                                     ToolTip="Field security profiles, direct and through teams: access to secured columns, which roles do not grant."
-                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=FieldSecurity}" />
+                                                                     ToolTip="The Dataverse teams the user is in, and the Entra groups behind them. Groups are read from Microsoft Graph."
+                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Membership}" />
                                                         <RadioButton Style="{StaticResource SegmentedToggle}" Content="Licences" GroupName="UserDetail"
                                                                      core:Ui.Count="{Binding Licenses.Count}"
                                                                      ToolTip="The licences assigned to the user in Entra, directly or through a group, with the service plans each switches on. Read from Microsoft Graph."
                                                                      IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Licenses}" />
-                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Entra groups" GroupName="UserDetail"
-                                                                     core:Ui.Count="{Binding Groups.Count}"
-                                                                     ToolTip="The Entra groups the user is in, directly or through a nested group, and the team each is linked to in this environment. Read from Microsoft Graph."
-                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Groups}" />
                                                     </StackPanel>
                                                 </Border>
                                             </DockPanel>
                                         </Border>
 
                                         <Grid Grid.Row="2">
-                                            <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Roles}">
-                                            <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding RoleAssignments}" IsReadOnly="True">
-                                                <DataGrid.Columns>
-                                                    <DataGridTemplateColumn Header="Role" Width="*" SortMemberPath="RoleName"
-                                                                            HeaderStyle="{StaticResource PaneFirstHeader}">
-                                                        <DataGridTemplateColumn.CellTemplate>
-                                                            <DataTemplate>
-                                                                <TextBlock Style="{StaticResource CellPaneFirst}" ToolTip="Show this role's privileges">
-                                                                    <Hyperlink Command="{Binding DataContext.ShowRoleCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                                               CommandParameter="{Binding}">
-                                                                        <Run Text="{Binding RoleName, Mode=OneWay}" />
-                                                                    </Hyperlink>
-                                                                </TextBlock>
-                                                            </DataTemplate>
-                                                        </DataGridTemplateColumn.CellTemplate>
-                                                    </DataGridTemplateColumn>
-                                                    <DataGridTextColumn Header="Business unit" Width="120" Binding="{Binding BusinessUnit}"
-                                                                        ElementStyle="{StaticResource CellMuted}" />
-                                                    <DataGridTextColumn Header="Via" Width="130" Binding="{Binding Via}">
-                                                        <DataGridTextColumn.ElementStyle>
-                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
-                                                                <Setter Property="ToolTip" Value="{Binding Via}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding IsDirect}" Value="True">
-                                                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </DataGridTextColumn.ElementStyle>
-                                                    </DataGridTextColumn>
-                                                </DataGrid.Columns>
-                                            </DataGrid>
-
-                                            <!-- Why the list is empty, or still loading - where the rows would be. -->
-                                            <TextBlock Text="{Binding DetailStatus}" Foreground="{DynamicResource Muted}" Margin="16,36,16,0"
-                                                       TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
-                                                       Visibility="{Binding RoleAssignments.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
-                                            </Grid>
-
-                                            <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding Teams}" IsReadOnly="True"
-                                                      Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Teams}">
-                                                <DataGrid.Columns>
-                                                    <DataGridTemplateColumn Header="Team" Width="*" SortMemberPath="Name"
-                                                                            HeaderStyle="{StaticResource PaneFirstHeader}">
-                                                        <DataGridTemplateColumn.CellTemplate>
-                                                            <DataTemplate>
-                                                                <TextBlock Style="{StaticResource CellPaneFirst}" ToolTip="Show this team's members and roles">
-                                                                    <Hyperlink Command="{Binding DataContext.ShowTeamCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                                               CommandParameter="{Binding}">
-                                                                        <Run Text="{Binding Name, Mode=OneWay}" />
-                                                                    </Hyperlink>
-                                                                </TextBlock>
-                                                            </DataTemplate>
-                                                        </DataGridTemplateColumn.CellTemplate>
-                                                    </DataGridTemplateColumn>
-                                                    <DataGridTextColumn Header="Type" Width="120" Binding="{Binding TypeDisplay}" ElementStyle="{StaticResource CellMuted}" />
-                                                    <DataGridTextColumn Header="Business unit" Width="120" Binding="{Binding BusinessUnit}"
-                                                                        ElementStyle="{StaticResource CellMuted}" />
-                                                    <!-- A group team: straight to Entra team sync, which writes and asks there. -->
-                                                    <DataGridTemplateColumn Width="170" CanUserSort="False">
-                                                        <DataGridTemplateColumn.CellTemplate>
-                                                            <DataTemplate>
-                                                                <Button Style="{StaticResource RowButton}" Margin="8,0" HorizontalAlignment="Left"
-                                                                        ToolTip="Compare this team with its Entra group, and sync it. Previews and asks before writing."
-                                                                        Visibility="{Binding IsEntraGroupTeam, Converter={StaticResource BoolToVis}}"
-                                                                        Command="{Binding DataContext.EntraTeamSyncCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                                        CommandParameter="{Binding}">
-                                                                    <StackPanel Orientation="Horizontal">
-                                                                        <TextBlock Text="Entra team sync…" VerticalAlignment="Center" />
-                                                                        <TextBlock Style="{StaticResource WritesTag}" Margin="6,0,0,0" />
-                                                                    </StackPanel>
-                                                                </Button>
-                                                            </DataTemplate>
-                                                        </DataGridTemplateColumn.CellTemplate>
-                                                    </DataGridTemplateColumn>
-                                                </DataGrid.Columns>
-                                            </DataGrid>
-
-                                            <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=FieldSecurity}">
-                                                <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding FieldProfiles}" IsReadOnly="True">
+                                            <!-- Access: roles, then field security - each saying the team it comes through. -->
+                                            <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Access}">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="*" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="*" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Style="{StaticResource SectionHeading}" Margin="16,10,16,4" ToolTip="Roles the user holds, directly or through a team (Via)">
+                                                    <Run Text="Security roles" /><Run Text="  " /><Run Text="{Binding RoleAssignments.Count, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
+                                                </TextBlock>
+                                                <Grid Grid.Row="1">
+                                                <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding RoleAssignments}" IsReadOnly="True">
                                                     <DataGrid.Columns>
-                                                        <DataGridTextColumn Header="Profile" Width="*" Binding="{Binding Name}"
-                                                                            HeaderStyle="{StaticResource PaneFirstHeader}">
-                                                            <DataGridTextColumn.ElementStyle>
-                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource CellPaneFirst}">
-                                                                    <Setter Property="ToolTip" Value="{Binding Description}" />
-                                                                </Style>
-                                                            </DataGridTextColumn.ElementStyle>
-                                                        </DataGridTextColumn>
-                                                        <DataGridTextColumn Header="State" Width="90" Binding="{Binding ManagedLabel}"
+                                                        <DataGridTemplateColumn Header="Role" Width="*" SortMemberPath="RoleName"
+                                                                                HeaderStyle="{StaticResource PaneFirstHeader}">
+                                                            <DataGridTemplateColumn.CellTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Style="{StaticResource CellPaneFirst}" ToolTip="Show this role's privileges">
+                                                                        <Hyperlink Command="{Binding DataContext.ShowRoleCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                                   CommandParameter="{Binding}">
+                                                                            <Run Text="{Binding RoleName, Mode=OneWay}" />
+                                                                        </Hyperlink>
+                                                                    </TextBlock>
+                                                                </DataTemplate>
+                                                            </DataGridTemplateColumn.CellTemplate>
+                                                        </DataGridTemplateColumn>
+                                                        <DataGridTextColumn Header="Business unit" Width="120" Binding="{Binding BusinessUnit}"
                                                                             ElementStyle="{StaticResource CellMuted}" />
                                                         <DataGridTextColumn Header="Via" Width="130" Binding="{Binding Via}">
                                                             <DataGridTextColumn.ElementStyle>
@@ -627,9 +572,128 @@
                                                         </DataGridTextColumn>
                                                     </DataGrid.Columns>
                                                 </DataGrid>
-                                                <TextBlock Text="{Binding FieldProfileStatus}" Foreground="{DynamicResource Muted}" Margin="16,36,16,0"
+
+                                                <!-- Why the list is empty, or still loading - where the rows would be. -->
+                                                <TextBlock Text="{Binding DetailStatus}" Foreground="{DynamicResource Muted}" Margin="16,36,16,0"
                                                            TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
-                                                           Visibility="{Binding FieldProfiles.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
+                                                           Visibility="{Binding RoleAssignments.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
+                                                </Grid>
+                                                <TextBlock Grid.Row="2" Style="{StaticResource SectionHeading}" Margin="16,14,16,4" ToolTip="Access to secured columns, which roles do not grant">
+                                                    <Run Text="Field security profiles" /><Run Text="  " /><Run Text="{Binding FieldProfiles.Count, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
+                                                </TextBlock>
+                                                <Grid Grid.Row="3">
+                                                    <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding FieldProfiles}" IsReadOnly="True">
+                                                        <DataGrid.Columns>
+                                                            <DataGridTextColumn Header="Profile" Width="*" Binding="{Binding Name}"
+                                                                                HeaderStyle="{StaticResource PaneFirstHeader}">
+                                                                <DataGridTextColumn.ElementStyle>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CellPaneFirst}">
+                                                                        <Setter Property="ToolTip" Value="{Binding Description}" />
+                                                                    </Style>
+                                                                </DataGridTextColumn.ElementStyle>
+                                                            </DataGridTextColumn>
+                                                            <DataGridTextColumn Header="State" Width="90" Binding="{Binding ManagedLabel}"
+                                                                                ElementStyle="{StaticResource CellMuted}" />
+                                                            <DataGridTextColumn Header="Via" Width="130" Binding="{Binding Via}">
+                                                                <DataGridTextColumn.ElementStyle>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                                                                        <Setter Property="ToolTip" Value="{Binding Via}" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsDirect}" Value="True">
+                                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </DataGridTextColumn.ElementStyle>
+                                                            </DataGridTextColumn>
+                                                        </DataGrid.Columns>
+                                                    </DataGrid>
+                                                    <TextBlock Text="{Binding FieldProfileStatus}" Foreground="{DynamicResource Muted}" Margin="16,36,16,0"
+                                                               TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
+                                                               Visibility="{Binding FieldProfiles.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
+                                                </Grid>
+                                            </Grid>
+
+                                            <!-- Membership: Dataverse teams, then the Entra groups behind them, each linked to its team here. -->
+                                            <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Membership}">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="*" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="*" />
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Style="{StaticResource SectionHeading}" Margin="16,10,16,4" ToolTip="Teams the user is a member of in this environment. Select a group team to sync it with its Entra group.">
+                                                    <Run Text="Dataverse teams" /><Run Text="  " /><Run Text="{Binding Teams.Count, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
+                                                </TextBlock>
+                                                <DataGrid Grid.Row="1" Style="{StaticResource NestedGrid}" ItemsSource="{Binding Teams}" IsReadOnly="True"
+                                                          SelectedItem="{Binding SelectedMembershipTeam}" AutomationProperties.Name="Teams">
+                                                    <DataGrid.Columns>
+                                                        <DataGridTemplateColumn Header="Team" Width="*" SortMemberPath="Name"
+                                                                                HeaderStyle="{StaticResource PaneFirstHeader}">
+                                                            <DataGridTemplateColumn.CellTemplate>
+                                                                <DataTemplate>
+                                                                    <TextBlock Style="{StaticResource CellPaneFirst}" ToolTip="Show this team's members and roles">
+                                                                        <Hyperlink Command="{Binding DataContext.ShowTeamCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                                   CommandParameter="{Binding}">
+                                                                            <Run Text="{Binding Name, Mode=OneWay}" />
+                                                                        </Hyperlink>
+                                                                    </TextBlock>
+                                                                </DataTemplate>
+                                                            </DataGridTemplateColumn.CellTemplate>
+                                                        </DataGridTemplateColumn>
+                                                        <DataGridTextColumn Header="Type" Width="120" Binding="{Binding TypeDisplay}" ElementStyle="{StaticResource CellMuted}" />
+                                                        <DataGridTextColumn Header="Business unit" Width="120" Binding="{Binding BusinessUnit}"
+                                                                            ElementStyle="{StaticResource CellMuted}" />
+                                                    </DataGrid.Columns>
+                                                </DataGrid>
+                                                <TextBlock Grid.Row="2" Style="{StaticResource SectionHeading}" Margin="16,14,16,4" ToolTip="The Entra groups the user is in, directly or through a nested group, and the team each is linked to here. Read from Microsoft Graph.">
+                                                    <Run Text="Entra groups" /><Run Text="  " /><Run Text="{Binding Groups.Count, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
+                                                </TextBlock>
+                                                <Grid Grid.Row="3">
+                                                    <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding Groups}" IsReadOnly="True">
+                                                        <DataGrid.Columns>
+                                                            <DataGridTextColumn Header="Group" Width="*" Binding="{Binding Name}"
+                                                                                HeaderStyle="{StaticResource PaneFirstHeader}">
+                                                                <DataGridTextColumn.ElementStyle>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource CellPaneFirst}">
+                                                                        <Setter Property="ToolTip" Value="{Binding Description}" />
+                                                                    </Style>
+                                                                </DataGridTextColumn.ElementStyle>
+                                                            </DataGridTextColumn>
+                                                            <DataGridTextColumn Header="Type" Width="140" Binding="{Binding Kind}" ElementStyle="{StaticResource CellMuted}" />
+                                                            <DataGridTextColumn Header="Membership" Width="110" Binding="{Binding Membership}">
+                                                                <DataGridTextColumn.ElementStyle>
+                                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
+                                                                        <Setter Property="ToolTip" Value="Nested: the user is in a group that is a member of this one." />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsDirect}" Value="True">
+                                                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                                                                <Setter Property="ToolTip" Value="The user is a member of this group themselves." />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </DataGridTextColumn.ElementStyle>
+                                                            </DataGridTextColumn>
+                                                            <!-- The group team linked to the group here, which a member is added to when they sign in. -->
+                                                            <DataGridTemplateColumn Header="Team here" Width="160" SortMemberPath="TeamLabel">
+                                                                <DataGridTemplateColumn.CellTemplate>
+                                                                    <DataTemplate>
+                                                                        <TextBlock Style="{StaticResource Cell}" ToolTip="{Binding TeamsToolTip}"
+                                                                                   Visibility="{Binding Teams.Count, Converter={StaticResource CountToVis}}">
+                                                                            <Hyperlink Command="{Binding DataContext.ShowGroupTeamCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                                                       CommandParameter="{Binding}">
+                                                                                <Run Text="{Binding TeamLabel, Mode=OneWay}" />
+                                                                            </Hyperlink>
+                                                                        </TextBlock>
+                                                                    </DataTemplate>
+                                                                </DataGridTemplateColumn.CellTemplate>
+                                                            </DataGridTemplateColumn>
+                                                        </DataGrid.Columns>
+                                                    </DataGrid>
+                                                    <TextBlock Text="{Binding GroupStatus}" Foreground="{DynamicResource Muted}" Margin="16,36,16,0"
+                                                               TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
+                                                               Visibility="{Binding Groups.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
+                                                </Grid>
                                             </Grid>
 
                                             <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Licenses}">
@@ -656,53 +720,21 @@
                                                            TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
                                                            Visibility="{Binding Licenses.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
                                             </Grid>
-
-                                            <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Groups}">
-                                                <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding Groups}" IsReadOnly="True">
-                                                    <DataGrid.Columns>
-                                                        <DataGridTextColumn Header="Group" Width="*" Binding="{Binding Name}"
-                                                                            HeaderStyle="{StaticResource PaneFirstHeader}">
-                                                            <DataGridTextColumn.ElementStyle>
-                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource CellPaneFirst}">
-                                                                    <Setter Property="ToolTip" Value="{Binding Description}" />
-                                                                </Style>
-                                                            </DataGridTextColumn.ElementStyle>
-                                                        </DataGridTextColumn>
-                                                        <DataGridTextColumn Header="Type" Width="140" Binding="{Binding Kind}" ElementStyle="{StaticResource CellMuted}" />
-                                                        <DataGridTextColumn Header="Membership" Width="110" Binding="{Binding Membership}">
-                                                            <DataGridTextColumn.ElementStyle>
-                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
-                                                                    <Setter Property="ToolTip" Value="Nested: the user is in a group that is a member of this one." />
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding IsDirect}" Value="True">
-                                                                            <Setter Property="FontWeight" Value="SemiBold" />
-                                                                            <Setter Property="ToolTip" Value="The user is a member of this group themselves." />
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </DataGridTextColumn.ElementStyle>
-                                                        </DataGridTextColumn>
-                                                        <!-- The group team linked to the group here, which a member is added to when they sign in. -->
-                                                        <DataGridTemplateColumn Header="Team here" Width="160" SortMemberPath="TeamLabel">
-                                                            <DataGridTemplateColumn.CellTemplate>
-                                                                <DataTemplate>
-                                                                    <TextBlock Style="{StaticResource Cell}" ToolTip="{Binding TeamsToolTip}"
-                                                                               Visibility="{Binding Teams.Count, Converter={StaticResource CountToVis}}">
-                                                                        <Hyperlink Command="{Binding DataContext.ShowGroupTeamCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                                                                   CommandParameter="{Binding}">
-                                                                            <Run Text="{Binding TeamLabel, Mode=OneWay}" />
-                                                                        </Hyperlink>
-                                                                    </TextBlock>
-                                                                </DataTemplate>
-                                                            </DataGridTemplateColumn.CellTemplate>
-                                                        </DataGridTemplateColumn>
-                                                    </DataGrid.Columns>
-                                                </DataGrid>
-                                                <TextBlock Text="{Binding GroupStatus}" Foreground="{DynamicResource Muted}" Margin="16,36,16,0"
-                                                           TextWrapping="Wrap" VerticalAlignment="Top" IsHitTestVisible="False"
-                                                           Visibility="{Binding Groups.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
-                                            </Grid>
                                         </Grid>
+
+                                        <!-- The pane's only write, kept apart at its foot as in the team pane: a group team selected under Membership. -->
+                                        <Border Grid.Row="3" Padding="16,8" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0"
+                                                Background="{DynamicResource Surface2}" Visibility="{Binding ShowsTeamSync, Converter={StaticResource BoolToVis}}">
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="Entra team sync…"
+                                                        Command="{Binding EntraTeamSyncCommand}" CommandParameter="{Binding SelectedMembershipTeam}"
+                                                        ToolTip="Compare this team with its Entra group, and sync it. Previews and asks before writing." />
+                                                <TextBlock Style="{StaticResource WritesTag}" HorizontalAlignment="Left" Margin="0,0,8,0" />
+                                                <TextBlock Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                                    <Run Text="{Binding SelectedMembershipTeam.Name, Mode=OneWay}" /><Run Text=" follows an Entra group" />
+                                                </TextBlock>
+                                            </DockPanel>
+                                        </Border>
                                     </Grid>
 
                                     <ProgressBar Style="{StaticResource BusyBar}" VerticalAlignment="Top"
@@ -767,8 +799,6 @@
                                      core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Team, business unit, administrator, email or group id"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
-                            <Button AutomationProperties.Name="Refresh" Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                                    Command="{Binding RefreshCommand}" ToolTip="Refresh - read the teams again" />
                         </Grid>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
@@ -789,7 +819,7 @@
                                             <DataTemplate>
                                                 <TextBlock Style="{StaticResource CellFirst}" ToolTip="{Binding Description}">
                                                     <Run Text="{Binding Name, Mode=OneWay}" />
-                                                    <Run Text="{Binding EmailAddress, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Faint}" />
+                                                    <Run Text="{Binding EmailAddress, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Muted}" />
                                                 </TextBlock>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
@@ -1087,8 +1117,6 @@
                                      core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Role or business unit"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
-                            <Button AutomationProperties.Name="Refresh" Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                                    Command="{Binding RefreshCommand}" ToolTip="Refresh - read the roles again" />
                         </Grid>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
@@ -1151,7 +1179,7 @@
                                                                  IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Privileges}" />
                                                     <RadioButton Style="{StaticResource SegmentedToggle}" Content="Other" GroupName="RoleDetail"
                                                                  core:Ui.Count="{Binding MiscPrivileges.Count}"
-                                                                 ToolTip="Privileges not tied to one table: Export to Excel, Bulk delete, Go mobile..."
+                                                                 ToolTip="Privileges not tied to one table: Export to Excel, Bulk delete, Go mobile…"
                                                                  IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Other}" />
                                                     <RadioButton Style="{StaticResource SegmentedToggle}" Content="Held by" GroupName="RoleDetail"
                                                                  core:Ui.Count="{Binding Holders.Count}"
@@ -1356,8 +1384,6 @@
                                      core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Name, address, owner or profile"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
-                            <Button AutomationProperties.Name="Refresh" Grid.Column="4" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                                    Command="{Binding RefreshCommand}" ToolTip="Refresh - read the mailboxes again" />
                         </Grid>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
@@ -1378,7 +1404,7 @@
                                             <DataTemplate>
                                                 <TextBlock Style="{StaticResource CellFirst}" ToolTip="{Binding EmailAddress}">
                                                     <Run Text="{Binding Name, Mode=OneWay}" />
-                                                    <Run Text="{Binding EmailAddress, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Faint}" />
+                                                    <Run Text="{Binding EmailAddress, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Muted}" />
                                                 </TextBlock>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
@@ -1581,8 +1607,6 @@
                                      core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Queue, address, owner or business unit"
                                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
-                            <Button AutomationProperties.Name="Refresh" Grid.Column="3" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
-                                    Command="{Binding RefreshCommand}" ToolTip="Refresh - read the queues again" />
                         </Grid>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
@@ -1603,7 +1627,7 @@
                                             <DataTemplate>
                                                 <TextBlock Style="{StaticResource CellFirst}" ToolTip="{Binding EmailAddress}">
                                                     <Run Text="{Binding Name, Mode=OneWay}" />
-                                                    <Run Text="{Binding EmailAddress, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Faint}" />
+                                                    <Run Text="{Binding EmailAddress, Mode=OneWay}" FontSize="11" Foreground="{DynamicResource Muted}" />
                                                 </TextBlock>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
@@ -1717,7 +1741,7 @@
                                                 </Grid>
 
                                                 <TextBlock Text="Mailbox" Style="{StaticResource SectionHeading}" Margin="0,8,0,6" />
-                                                <TextBlock Text="No mailbox" Foreground="{DynamicResource Faint}">
+                                                <TextBlock Text="No mailbox" Foreground="{DynamicResource Muted}">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -1974,7 +1998,7 @@
                                         </ItemsPanelTemplate>
                                     </ItemsControl.ItemsPanel>
                                 </ItemsControl>
-                                <TextBlock Text="Not used by this message." Foreground="{DynamicResource Faint}">
+                                <TextBlock Text="Not used by this message." Foreground="{DynamicResource Muted}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -2002,7 +2026,7 @@
                                     <Run Text="Images" />
                                     <Run Text="{Binding Images.Count, Mode=OneWay}" Foreground="{DynamicResource Muted}" />
                                 </TextBlock>
-                                <TextBlock Text="No images: the plug-in gets only what the message carries." Foreground="{DynamicResource Faint}" TextWrapping="Wrap"
+                                <TextBlock Text="No images: the plug-in gets only what the message carries." Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
                                            Visibility="{Binding HasImages, Converter={StaticResource NotBoolToVis}}" />
                                 <ItemsControl ItemsSource="{Binding Images}" Focusable="False" Visibility="{Binding HasImages, Converter={StaticResource BoolToVis}}">
                                     <ItemsControl.ItemTemplate>
@@ -2215,7 +2239,7 @@
                                 <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
                                            core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
                                 <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0" />
-                                <TextBlock Text="Expand it to see the steps in the order they run: stage, then execution order." Foreground="{DynamicResource Faint}"
+                                <TextBlock Text="Expand it to see the steps in the order they run: stage, then execution order." Foreground="{DynamicResource Muted}"
                                            TextWrapping="Wrap" Margin="0,6,0,0" />
                             </StackPanel>
                         </DataTemplate>
@@ -2229,59 +2253,44 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0" Margin="16,10,16,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Row="0">
+                            <Grid Margin="16,10,16,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                            <Border Style="{StaticResource Segmented}" ToolTip="How the tree is arranged">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Assembly" GroupName="PluginGrouping"
-                                                 ToolTip="Assembly, plug-in type, step, image - as the Plug-in Registration Tool lists them"
-                                                 IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Assembly}" />
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Table" GroupName="PluginGrouping"
-                                                 ToolTip="Everything that runs on each table, by message, in the order it runs"
-                                                 IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Table}" />
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Message" GroupName="PluginGrouping"
-                                                 ToolTip="Each message, by table, in the order its steps run"
-                                                 IsChecked="{Binding Grouping, Converter={StaticResource EnumEquals}, ConverterParameter=Message}" />
-                                </StackPanel>
-                            </Border>
+                                <!-- Filters only: how the tree is arranged sits in its own header, below. -->
+                                <Border Style="{StaticResource Segmented}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="All" GroupName="PluginState"
+                                                     core:Ui.Count="{Binding CountAll, StringFormat=N0}"
+                                                     IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=All}" />
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Enabled" GroupName="PluginState"
+                                                     core:Ui.Count="{Binding CountEnabled, StringFormat=N0}"
+                                                     IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Enabled}" />
+                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Disabled" GroupName="PluginState"
+                                                     core:Ui.Count="{Binding CountDisabled, StringFormat=N0}"
+                                                     IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Disabled}" />
+                                    </StackPanel>
+                                </Border>
 
-                            <Border Grid.Column="1" Style="{StaticResource Segmented}" Margin="12,0,0,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="All" GroupName="PluginState"
-                                                 core:Ui.Count="{Binding CountAll, StringFormat=N0}"
-                                                 IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=All}" />
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Enabled" GroupName="PluginState"
-                                                 core:Ui.Count="{Binding CountEnabled, StringFormat=N0}"
-                                                 IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Enabled}" />
-                                    <RadioButton Style="{StaticResource SegmentedToggle}" Content="Disabled" GroupName="PluginState"
-                                                 core:Ui.Count="{Binding CountDisabled, StringFormat=N0}"
-                                                 IsChecked="{Binding StateFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Disabled}" />
-                                </StackPanel>
-                            </Border>
+                                <!-- Once Microsoft's are read, including them is only a filter; until then the notice below reads them. -->
+                                <ToggleButton Grid.Column="1" Style="{StaticResource FilterToggle}" Content="Include Microsoft's"
+                                              IsChecked="{Binding ShowMicrosoft}" Margin="12,0,0,0"
+                                              Visibility="{Binding HasMicrosofts, Converter={StaticResource BoolToVis}}"
+                                              ToolTip="Show Dataverse's and Microsoft's own assemblies and steps too" />
 
-                            <CheckBox Grid.Column="2" Content="Microsoft's" IsChecked="{Binding ShowMicrosoft}" Margin="12,0,0,0" VerticalAlignment="Center"
-                                      ToolTip="Show Dataverse's and Microsoft's own assemblies and steps too - thousands, in most environments, so they are read only the first time this is ticked, and that read takes a while" />
+                                <TextBox AutomationProperties.Name="Step, message, table, column, type or assembly" Grid.Column="2" Height="30" Margin="12,0,0,0"
+                                         core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Step, message, table, column, type or assembly"
+                                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
 
-                            <TextBox AutomationProperties.Name="Step, message, table, column, type or assembly" Grid.Column="3" Height="30" Margin="12,0,0,0"
-                                     core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Step, message, table, column, type or assembly"
-                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
-
-                            <StackPanel Grid.Column="4" Orientation="Horizontal">
-                                <Button AutomationProperties.Name="Expand all" Style="{StaticResource IconButton}" Content="&#xE8A9;" Margin="8,0,0,0"
-                                        Command="{Binding ExpandAllCommand}" ToolTip="Expand all - down to the steps" />
-                                <Button AutomationProperties.Name="Collapse all" Style="{StaticResource IconButton}" Content="&#xE8AA;" Margin="4,0,0,0"
-                                        Command="{Binding CollapseAllCommand}" ToolTip="Collapse all" />
-                                <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="4,0,0,0"
-                                        Command="{Binding RefreshCommand}" ToolTip="Refresh - read the assemblies, steps and images again" />
-                            </StackPanel>
-                        </Grid>
+                            </Grid>
+                            <!-- Microsoft's own registrations, until they are read: what reading them costs, and the button. -->
+                            <ContentControl Style="{StaticResource Notice}" Margin="16,0,16,10" />
+                        </StackPanel>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
                         <ProgressBar Grid.Row="1" Style="{StaticResource BusyBar}"
@@ -2293,82 +2302,105 @@
                                 <ColumnDefinition Width="500" MinWidth="360" />
                             </Grid.ColumnDefinitions>
 
-                            <TreeView ItemsSource="{Binding Roots}" BorderThickness="0" Padding="8,6" Background="Transparent"
-                                      AutomationProperties.Name="Plug-in registrations"
-                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                                      TreeViewItem.Selected="OnPluginNodeSelected">
-                                <TreeView.ItemContainerStyle>
-                                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
-                                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-                                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
-                                        <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
-                                    </Style>
-                                </TreeView.ItemContainerStyle>
-                                <TreeView.ItemTemplate>
-                                    <HierarchicalDataTemplate DataType="{x:Type services:PluginTreeNode}" ItemsSource="{Binding Children}">
-                                        <StackPanel Orientation="Horizontal" Margin="0,2" ToolTip="{Binding Subtitle}">
-                                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Margin="0,0,7,0"
-                                                       Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{DynamicResource Text}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Assembly}">
-                                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Endpoint}">
-                                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Table}">
-                                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsDisabled}" Value="True">
-                                                                <Setter Property="Foreground" Value="{DynamicResource Faint}" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                            <ContentControl Margin="8,0,0,0" Content="Disabled" Foreground="{DynamicResource Muted}"
-                                                            Style="{StaticResource Chip}" Visibility="{Binding IsDisabled, Converter={StaticResource BoolToVis}}" />
-                                            <ContentControl Margin="8,0,0,0" Content="Async" Visibility="{Binding IsAsync, Converter={StaticResource BoolToVis}}">
-                                                <ContentControl.Style>
-                                                    <Style TargetType="ContentControl" BasedOn="{StaticResource Chip}">
-                                                        <Setter Property="Background" Value="{DynamicResource BlueSoft}" />
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource BlueSoft}" />
-                                                        <Setter Property="Foreground" Value="{DynamicResource Blue}" />
-                                                    </Style>
-                                                </ContentControl.Style>
-                                            </ContentControl>
-                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource Amber}" Visibility="{Binding IsWarning, Converter={StaticResource BoolToVis}}"
-                                                       ToolTip="Runs on every column, or images every column" />
-                                            <TextBlock Text="{Binding Subtitle}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource Muted}" />
-                                            <TextBlock Text="{Binding CountShown}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource Faint}" />
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+
+                                <!-- The tree's own header: how it is arranged, and opening or closing it all. -->
+                                <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="16,6,12,6">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button AutomationProperties.Name="Expand all" Style="{StaticResource IconButton}" Content="&#xE8A9;"
+                                                    Command="{Binding ExpandAllCommand}" ToolTip="Expand all - down to the steps" />
+                                            <Button AutomationProperties.Name="Collapse all" Style="{StaticResource IconButton}" Content="&#xE8AA;" Margin="4,0,0,0"
+                                                    Command="{Binding CollapseAllCommand}" ToolTip="Collapse all" />
                                         </StackPanel>
-                                    </HierarchicalDataTemplate>
-                                </TreeView.ItemTemplate>
-                            </TreeView>
-                            <TextBlock Text="No plug-in registrations match. Try the Microsoft's box, or clear the search."
-                                       VerticalAlignment="Top" IsHitTestVisible="False">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyDetail}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <MultiDataTrigger>
-                                                <MultiDataTrigger.Conditions>
-                                                    <Condition Binding="{Binding Roots.Count}" Value="0" />
-                                                    <Condition Binding="{Binding IsBusy}" Value="False" />
-                                                </MultiDataTrigger.Conditions>
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </MultiDataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                                        <ComboBox HorizontalAlignment="Left" MinWidth="170" Padding="7,0" core:Ui.InlineLabel="Group by"
+                                                  AutomationProperties.Name="Group by" ItemsSource="{Binding Groupings}" SelectedItem="{Binding Grouping}"
+                                                  ToolTip="Assembly: assembly, plug-in type, step, image - as the Plug-in Registration Tool lists them. Table or Message: everything that runs on each, in the order it runs." />
+                                    </DockPanel>
+                                </Border>
+
+                                <TreeView Grid.Row="1" ItemsSource="{Binding Roots}" BorderThickness="0" Padding="8,6" Background="Transparent"
+                                          AutomationProperties.Name="Plug-in registrations"
+                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                          TreeViewItem.Selected="OnPluginNodeSelected"
+                                          PreviewKeyDown="OnPluginTreeKeyDown" MouseDoubleClick="OnPluginTreeDoubleClick">
+                                    <TreeView.ItemContainerStyle>
+                                        <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                                        </Style>
+                                    </TreeView.ItemContainerStyle>
+                                    <TreeView.ItemTemplate>
+                                        <HierarchicalDataTemplate DataType="{x:Type services:PluginTreeNode}" ItemsSource="{Binding Children}">
+                                            <StackPanel Orientation="Horizontal" Margin="0,2" ToolTip="{Binding Subtitle}">
+                                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="12" Margin="0,0,7,0"
+                                                           Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Assembly}">
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Endpoint}">
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Kind}" Value="{x:Static services:PluginNodeKind.Table}">
+                                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsDisabled}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <ContentControl Margin="8,0,0,0" Content="Disabled" Foreground="{DynamicResource Muted}"
+                                                                Style="{StaticResource Chip}" Visibility="{Binding IsDisabled, Converter={StaticResource BoolToVis}}" />
+                                                <ContentControl Margin="8,0,0,0" Content="Async" Visibility="{Binding IsAsync, Converter={StaticResource BoolToVis}}">
+                                                    <ContentControl.Style>
+                                                        <Style TargetType="ContentControl" BasedOn="{StaticResource Chip}">
+                                                            <Setter Property="Background" Value="{DynamicResource BlueSoft}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource BlueSoft}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource Blue}" />
+                                                        </Style>
+                                                    </ContentControl.Style>
+                                                </ContentControl>
+                                                <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Amber}" Visibility="{Binding IsWarning, Converter={StaticResource BoolToVis}}"
+                                                           ToolTip="Runs on every column, or images every column" />
+                                                <TextBlock Text="{Binding Subtitle}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Muted}" />
+                                                <TextBlock Text="{Binding CountShown}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Muted}" />
+                                            </StackPanel>
+                                        </HierarchicalDataTemplate>
+                                    </TreeView.ItemTemplate>
+                                </TreeView>
+                                <TextBlock Grid.Row="1" Text="No plug-in registrations match. Clear the search, or include Microsoft's."
+                                           VerticalAlignment="Top" IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyDetail}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding Roots.Count}" Value="0" />
+                                                        <Condition Binding="{Binding IsBusy}" Value="False" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
 
                             <!-- The selected node -->
                             <!-- Drag the pane's left edge to resize it. -->
@@ -2406,7 +2438,7 @@
                                                         </Style>
                                                     </Button.Style>
                                                 </Button>
-                                                <TextBlock Text="{Binding SelectedNode.Kind}" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding SelectedNode.KindLabel}" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
                                             </DockPanel>
                                         </Border>
                                         <ScrollViewer VerticalScrollBarVisibility="Auto">

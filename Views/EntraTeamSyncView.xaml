@@ -66,10 +66,10 @@
                             <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center">
                                 <Run Text="Entra group teams" /><Run Text="{Binding Teams.Count, Mode=OneWay, StringFormat=' · {0:N0}'}" />
                             </TextBlock>
-                            <Button AutomationProperties.Name="Refresh" Style="{StaticResource GhostButton}" Content="&#xE72C;" HorizontalAlignment="Right"
+                            <Button AutomationProperties.Name="Refresh teams" Style="{StaticResource GhostButton}" Content="&#xE72C;" HorizontalAlignment="Right"
                                     FontFamily="{StaticResource IconFont}" FontSize="11" Padding="0"
                                     Foreground="{DynamicResource Muted}"
-                                    Width="24" Height="24" Command="{Binding RefreshTeamsCommand}" ToolTip="Refresh - read the teams again" />
+                                    Width="24" Height="24" Command="{Binding RefreshTeamsCommand}" ToolTip="Refresh teams - read the group teams again" />
                         </Grid>
 
                         <TextBox AutomationProperties.Name="Team or business unit" Grid.Row="1" Height="28" Margin="0,0,0,8"
@@ -148,7 +148,7 @@
                                        VerticalAlignment="Center" Margin="0,0,10,0" />
                             <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Height="28"
                                     Command="{Binding ReloadCommand}"
-                                    ToolTip="Refresh - read the team and the group again, without changing anything." />
+                                    ToolTip="Refresh (F5)" />
                         </StackPanel>
                     </Grid>
 

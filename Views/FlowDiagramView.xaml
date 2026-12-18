@@ -62,7 +62,7 @@
 
                 <ItemsControl ItemsSource="{Binding Steps}" HorizontalAlignment="Center" Focusable="False" />
 
-                <TextBlock Text="No steps" FontSize="11" FontStyle="Italic" Foreground="{DynamicResource Faint}"
+                <TextBlock Text="No steps" FontSize="11" FontStyle="Italic" Foreground="{DynamicResource Muted}"
                            HorizontalAlignment="Center" Margin="0,4"
                            Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
             </StackPanel>
@@ -74,7 +74,7 @@
                 <Rectangle Style="{StaticResource Connector}" />
                 <Border BorderBrush="{DynamicResource Border2}" BorderThickness="1" CornerRadius="8" Padding="6,6,6,10">
                     <StackPanel>
-                        <TextBlock Text="{Binding Heading}" FontSize="10" Foreground="{DynamicResource Faint}"
+                        <TextBlock Text="{Binding Heading}" FontSize="10" Foreground="{DynamicResource Muted}"
                                    HorizontalAlignment="Center" Margin="0,0,0,8" />
                         <ItemsControl ItemsSource="{Binding Branches}" ItemTemplate="{StaticResource Branch}"
                                       ItemsPanel="{StaticResource Row}" Focusable="False" />
@@ -115,7 +115,7 @@
         <!-- "after Try:" and its outcomes - one line per earlier step the condition names. -->
         <DataTemplate x:Key="RunAfterCondition" DataType="{x:Type vm:FlowRunAfterCondition}">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,1">
-                <TextBlock Text="{Binding AfterLabel}" FontSize="10" Foreground="{DynamicResource Faint}"
+                <TextBlock Text="{Binding AfterLabel}" FontSize="10" Foreground="{DynamicResource Muted}"
                            VerticalAlignment="Center" Margin="0,0,6,0" MaxWidth="180" TextTrimming="CharacterEllipsis" />
                 <ItemsControl ItemsSource="{Binding Statuses}" ItemTemplate="{StaticResource StatusChip}"
                               ItemsPanel="{StaticResource Row}" Focusable="False" />
@@ -200,7 +200,7 @@
                                     </StackPanel>
 
                                     <TextBlock Text="{Binding Detail}" FontSize="11" FontFamily="{StaticResource MonoFont}"
-                                               Foreground="{DynamicResource Faint}" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
                                                Margin="21,3,0,0" ToolTip="{Binding DetailTooltip}"
                                                Visibility="{Binding HasDetail, Converter={StaticResource BoolToVis}}" />
 
@@ -218,7 +218,7 @@
                                       Focusable="False" Visibility="Collapsed" />
 
                         <TextBlock x:Name="Collapsed" Text="{Binding CollapsedLabel}" FontSize="11" FontStyle="Italic"
-                                   Foreground="{DynamicResource Faint}" HorizontalAlignment="Center" Margin="0,6,0,0"
+                                   Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" Margin="0,6,0,0"
                                    Visibility="Collapsed" />
                     </StackPanel>
                 </Border>
@@ -567,7 +567,7 @@
                             <TextBlock Text="{Binding Selected.Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding Selected.Summary}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
                                        Margin="0,2,0,0" />
-                            <TextBlock Foreground="{DynamicResource Faint}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap">
+                            <TextBlock Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap">
                                 <Run Text="{Binding Selected.Node.Name, Mode=OneWay}" /><Run Text=" · " /><Run
                                      Text="{Binding Selected.Node.Type, Mode=OneWay}" />
                             </TextBlock>
@@ -642,7 +642,7 @@
 
                         <!-- One failure in hundreds of iterations is lost in the list, so it can list only the failures. -->
                         <DockPanel>
-                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource FailedFilter}" Height="22" Content="{Binding FailedOnlyLabel}" FontSize="11"
+                            <ToggleButton DockPanel.Dock="Right" Style="{StaticResource FailedFilter}" Content="{Binding FailedOnlyLabel}" FontSize="11"
                                       IsChecked="{Binding ShowFailedIterationsOnly}" VerticalAlignment="Top" Margin="8,0,0,4"
                                       ToolTip="List only the iterations that failed or timed out"
                                       Visibility="{Binding HasFailedIterations, Converter={StaticResource BoolToVis}}" />

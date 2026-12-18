@@ -2068,17 +2068,35 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
     {
         if (_client is null) return;
 
-        var prompt = new AuditRowPromptViewModel(_settings.LastAuditTable);
+        var shell = Application.Current?.MainWindow?.DataContext as ShellViewModel;
+        var sessions = shell?.Sessions.AsEnumerable() ?? [this];
+        var prompt = new AuditRowPromptViewModel(_settings.LastAuditTable, Title,
+            host => SessionFor(new RecordReference(string.Empty, Guid.Empty, host), this, sessions)?.Title);
         var window = new Views.AuditRowPromptWindow { DataContext = prompt, Owner = Application.Current?.MainWindow };
 
         using var closed = new CancellationTokenSource();
         window.Closed += (_, _) => closed.Cancel();
         _ = prompt.LoadTablesAsync(_client, closed.Token);
 
-        if (window.ShowDialog() != true || !prompt.TryGetReference(out var reference)) return;
+        if (window.ShowDialog() != true) return;
+
+        if (prompt.ConnectRequested)
+        {
+            if (shell is not null && prompt.TryConnectInstead(out var linked)) _ = AuditInNewTabAsync(shell, linked!);
+            return;
+        }
+
+        if (!prompt.TryGetReference(out var reference)) return;
 
         RememberAuditTable(prompt);
         AuditRecord(reference!);
+    }
+
+    /// <summary>"Connect to it": a new tab connects to the link's environment, then shows the row's history.</summary>
+    private static async Task AuditInNewTabAsync(ShellViewModel shell, RecordReference reference)
+    {
+        var session = await shell.ConnectNewTabAsync(reference.Host!);
+        if (session.IsConnected) session.ShowRecordAuditHistory(reference);
     }
 
     /// <summary>The table chosen, to offer next time - not one a link named.</summary>

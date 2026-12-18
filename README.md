@@ -310,6 +310,10 @@ Letters match in order, word starts first, so `cmpd` finds *Compare data*. Each 
 shortcut. ↑/↓ choose, Enter runs, Esc closes. Paste a link to a row, or type a table and a row id
 (`account 0f6a…`), and the first result is that row's [audit history](#audit-a-row).
 
+**F5** refreshes whatever screen is showing - the search list, an object's details, Environment
+admin's tab, a log or a report - as its **Refresh (F5)** button does, and the status bar says
+what was read.
+
 ## How objects are read
 
 The object list comes from the `msdyn_solutioncomponentsummary` virtual table — the same source
@@ -499,27 +503,30 @@ plug-in steps, as its filters leave it - as CSV.
 - **Users** — every user, searchable by name, email, UPN, title, Entra object id, an
   application user's app (client) id or user id, filtered by user type (application user, or the
   access mode: Read-Write, Administrative, Non-interactive...), business unit, licence and status
-  (enabled users by default; the status bar says when a search or the licence filter also matches
-  users the status hides). **Licence** reads every person's licences from Entra the first time it
-  is opened, and lists each licence they hold with how many hold it. Tick some and choose **None
-  of**, **Any of** or **All of**: tick the licences that let someone use the environment (Power
-  Apps Premium, a Dynamics 365 app...) with **None of** to find the people who lack one, or a set
-  with **Any of** or **All of** to find who holds them. Dataverse's own licence flag cannot tell
-  who lacks a licence - free and
-  Microsoft 365 licences carry a Dataverse plan, so it counts their holders as licensed.
+  (enabled users by default; when a search or the licence filter also matches users the status
+  hides, a notice above the list says how many, with **Show them**). **Licence** reads every person's licences from Entra the first time it
+  is opened, and lists each licence they hold with how many hold it. Tick some, then choose under
+  the list to *show people who hold* **none**, **any** or **all** of them: tick the licences that
+  let someone use the environment (Power Apps Premium, a Dynamics 365 app…) with **none** to find
+  the people who lack one, or a set with **any** or **all** to find who holds them. With nothing
+  ticked the filter reads *Licence: all users*. Dataverse's own licence flag (the pane's
+  **Licence type**) cannot tell who lacks a licence - free and Microsoft 365 licences carry a
+  Dataverse plan, so it counts their holders as licensed.
   Application users need no licence and are left out, as is anyone whose licences could not be
-  read; **Export** adds each user's Entra licences once they are read. A user shows their teams, and their security roles both direct and through each
-  team, each in the business unit it is held in, their field security profiles (direct and through
-  teams - access to secured columns, which roles do not grant), and their mailbox's approval and
-  test result. **Last sign-in** comes from the audit log - the latest *User Access via Web*
-  entry, so integrations and background jobs running as the user (*via Web Services*) do not
-  count - and says *Not audited* where the environment does not log user access. **Licences**
-  lists the user's licences in Entra, directly or through a group, with the service plans each
-  switches on; they are read from Microsoft Graph only once that view is opened. **Entra groups**
-  lists the groups the user is in, directly or through a nested group, with each group's type and
-  the group team linked to it in this environment, if any (a link to it on the Teams tab) - also
-  read from Graph only once opened. **Effective access…** opens Security lookup on the user's
-  effective access.
+  read; **Export** adds each user's Entra licences once they are read. A user shows their
+  mailbox's approval and test result, then three tabs. **Access** lists their security roles,
+  direct and through each team, each in the business unit it is held in, and below them their
+  field security profiles (direct and through teams - access to secured columns, which roles do
+  not grant). **Membership** lists their Dataverse teams, and below them the Entra groups they are
+  in, directly or through a nested group, with each group's type and the group team linked to it
+  in this environment, if any (a link to it on the Teams tab); the groups are read from Microsoft
+  Graph only once the tab is opened. Selecting a group team there offers **Entra team sync…** at
+  the pane's foot, marked *WRITES*. **Licences** lists the user's licences in Entra, directly or
+  through a group, with the service plans each switches on - also read from Graph only once
+  opened. **Last sign-in** comes from the audit log - the latest *User Access via Web* entry, so
+  integrations and background jobs running as the user (*via Web Services*) do not count - and
+  says *Not audited* where the environment does not log user access. **Effective access…** opens
+  Security lookup on the user's effective access.
 - **Teams** — every team, searchable, filtered by type (owner, access, Entra group) and business
   unit. A team shows its business unit, administrator, default queue, email, Entra group and
   membership type, whether it is a business unit's default team, and then its members (with
@@ -534,13 +541,13 @@ plug-in steps, as its filters leave it - as CSV.
   directly count - a user's share of what their teams own is not theirs - and only rows the
   signed-in account can read. A table that cannot be counted (no read privilege, say) is listed
   with why, so a short list is never taken for a complete one. Past 50,000 rows a table is
-  counted by pages, as Table data's row count does. Its **Flows & connections** tab lists what
+  counted by pages, as Table data's row count does. Its **Depends on them** tab lists what
   depends on them and needs handing over before their account goes: the flows, workflows,
   connection references and canvas apps they own; and, for a user, the connections they made
   (with each one's status), the connection references bound to those connections and the cloud
   flows that use them - through a reference or embedded - whoever owns them, the plug-in steps
   that run as them and the teams they administer. Anything already off, disabled or failing is
-  shown in red, and each flow, reference, step or app opens in its details. Every connection is
+  shown in red, and each flow, reference, step or app opens in its details (**Open →**, Enter or a double-click). The status bar counts the tab showing. Every connection is
   checked through the admin route; without admin rights only the connections shared with the
   signed-in account are, and the tab says so.
 - **Security roles** — each role once, at the business unit it is defined in. A role shows its
@@ -556,11 +563,12 @@ plug-in steps, as its filters leave it - as CSV.
   mailbox's approval and test result, and its members.
 - **Plug-ins** — plug-in assemblies, their types, steps and images, as the Plug-in Registration
   Tool lists them, with webhooks and Service Bus or Event Hub endpoints and their steps after
-  them. **Table** and **Message** rearrange the tree to show everything that runs on each table
+  them. **Group by** in the tree's header, set to **Table** or **Message**, rearranges the tree to show everything that runs on each table
   (or message), in the order it runs: stage, then execution order. Dataverse's and Microsoft's own
-  assemblies and steps are hidden until **Microsoft's** is ticked, and are only read then: the tab
-  opens by reading just the other assemblies and their types, steps and images, which is quick, while
-  Microsoft's run to tens of thousands of rows where Dynamics 365 apps are installed. **Enabled** and **Disabled**
+  assemblies and steps are not read at first: the tab opens by reading just the other assemblies
+  and their types, steps and images, which is quick, while Microsoft's run to tens of thousands of
+  rows where Dynamics 365 apps are installed. A notice above the tree says so, with **Read
+  Microsoft's too**; once they are read, **Include Microsoft's** shows or hides them. **Enabled** and **Disabled**
   narrow the steps, and the search finds a step by name, message, table, filtering or image
   column, plug-in type or assembly. A step shows its message, primary and secondary table, stage,
   execution mode and order, deployment, what handles it, who it runs as (a link to the user on the
@@ -570,7 +578,7 @@ plug-in steps, as its filters leave it - as CSV.
   Update step with no filtering columns, which runs on every save, and an image of every column
   are marked with a warning. An assembly shows its version, culture, public key token, isolation
   mode, location and package; a type its assembly, friendly name and workflow activity group.
-  **Open details →** opens an assembly, type or step in its details window, with the plug-in trace
+  **Open details →** (or Enter, or a double-click on a step) opens an assembly, type or step in its details window, with the plug-in trace
   log. Export saves the steps shown, one row each, with their images.
 
 ### Security lookup
@@ -642,7 +650,7 @@ someone removed from the group but not yet re-synced.
 
 Graph is called as the tab's signed-in account, in the environment's tenant. The default client
 is pre-consented; with your own `ClientId`, grant it `GroupMember.Read.All` and `User.Read.All`
-delegated permissions. The Users tab's **Licence** filter, **Licences** and **Entra groups** need `User.Read.All` too.
+delegated permissions. The Users tab's **Licence** filter, and its **Licences** and **Membership** tabs, need `User.Read.All` too.
 
 ### Queue membership sync
 
@@ -806,8 +814,8 @@ changes as CSV or Markdown, one line per column changed. Any table row's history
 ## Audit a row
 
 A quick audit check of one row - who changed it, when, and each column's old and new value -
-without finding it in Table data first. **Audit a row…** (sidebar, under Investigate, or *Audit
-history of a row…* in the command palette) asks for the row in one of two ways:
+without finding it in Table data first. **Audit a row…** (sidebar, under Investigate, or the
+command palette) asks for the row in one of two ways:
 
 - **A link to it**, in a field of its own - the browser's address on the row's form
   (`…/main.aspx?…&etn=account&id=…`), an older one that names the table by number (`etc=1`), or a
@@ -817,8 +825,12 @@ history of a row…* in the command palette) asks for the row in one of two ways
   jump to one by logical name), and the row's id. The table chosen last is filled in next time,
   so checking another row of the same table needs only its id.
 
-It opens with the link and id empty, so a row checked before is not offered again. What is
-missing or wrong is said under the fields, and the dialog stays open until it names a row.
+It opens with the link and id empty, so a row checked before is not offered again. Under the
+fields it says which tab the history is read from - this one for a table and id, the tab connected
+to a link's environment for a link. What is missing or wrong is said there too, and the dialog
+stays open until it names a row a tab can read: a link to an environment no tab is connected to
+keeps the link in the box and offers **Connect to it**, which opens a new tab on that environment
+and shows the history there.
 
 Or skip the question: paste the link, or type the table and id, into the **command palette**
 (`Ctrl+K`) and press Enter. A link is read in the tab connected to its environment, whichever tab
