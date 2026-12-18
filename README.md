@@ -806,8 +806,8 @@ changes as CSV or Markdown, one line per column changed. Any table row's history
 ## Audit a row
 
 A quick audit check of one row - who changed it, when, and each column's old and new value -
-without finding it in Table data first. **Audit a row…** (sidebar, under Investigate, or *Audit
-history of a row…* in the command palette) asks for the row in one of two ways:
+without finding it in Table data first. **Audit a row…** (sidebar, under Investigate, or the
+command palette) asks for the row in one of two ways:
 
 - **A link to it**, in a field of its own - the browser's address on the row's form
   (`…/main.aspx?…&etn=account&id=…`), an older one that names the table by number (`etc=1`), or a
@@ -817,8 +817,12 @@ history of a row…* in the command palette) asks for the row in one of two ways
   jump to one by logical name), and the row's id. The table chosen last is filled in next time,
   so checking another row of the same table needs only its id.
 
-It opens with the link and id empty, so a row checked before is not offered again. What is
-missing or wrong is said under the fields, and the dialog stays open until it names a row.
+It opens with the link and id empty, so a row checked before is not offered again. Under the
+fields it says which tab the history is read from - this one for a table and id, the tab connected
+to a link's environment for a link. What is missing or wrong is said there too, and the dialog
+stays open until it names a row a tab can read: a link to an environment no tab is connected to
+keeps the link in the box and offers **Connect to it**, which opens a new tab on that environment
+and shows the history there.
 
 Or skip the question: paste the link, or type the table and id, into the **command palette**
 (`Ctrl+K`) and press Enter. A link is read in the tab connected to its environment, whichever tab
