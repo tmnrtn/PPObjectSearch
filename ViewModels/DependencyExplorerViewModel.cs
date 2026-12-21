@@ -268,7 +268,7 @@ public sealed class DependencyExplorerViewModel : ObservableObject, IDisposable
                 (id, type, direction, ct) => _client.GetDependenciesAsync(id, type, direction, ct),
                 _item, DependencyDirection.Dependent,
                 id => _known.TryGetValue(id, out var match) ? match : null,
-                progress: new Progress<int>(count => Status = $"Walking dependents... {count:N0} component(s) so far"),
+                progress: new Progress<int>(count => Status = $"Walking dependents… {count:N0} component(s) so far"),
                 ct: cts.Token);
 
             _impactGraph = graph;

@@ -1454,7 +1454,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
             ShowCachedOrClear(cached, solution);
 
             var verb = cached is not null ? "Refreshing" : "Loading";
-            var progress = new Progress<int>(count => Status = $"{verb} '{solution.FriendlyName}'... {count:N0}");
+            var progress = new Progress<int>(count => Status = $"{verb} '{solution.FriendlyName}'… {count:N0}");
 
             var timer = Stopwatch.StartNew();
             var components = await ReadComponentsAsync(solution, cached, progress, cts);
@@ -1866,7 +1866,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         {
             IsCheckingLayers = true;
             var total = targets.Count;
-            var progress = new Progress<int>(count => Status = $"Checking for unmanaged layers... {count:N0}/{total:N0}");
+            var progress = new Progress<int>(count => Status = $"Checking for unmanaged layers… {count:N0}/{total:N0}");
 
             var layers = await _client.GetComponentLayersBulkAsync(
                 targets.Select(t => (t.ObjectId, t.ComponentType)).ToList(), progress, cts.Token);

@@ -132,7 +132,7 @@ public sealed class ReadinessCheck
 
         async Task Step(string what, Func<Task> check)
         {
-            progress?.Report($"Checking {what}...");
+            progress?.Report($"Checking {what}…");
             try
             {
                 await check().ConfigureAwait(false);

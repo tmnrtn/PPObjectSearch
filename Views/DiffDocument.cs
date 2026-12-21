@@ -90,7 +90,7 @@ public static class DiffDocument
         if (rows.Count > MaxRenderedRows)
         {
             var more = new Paragraph(new Run(
-                $"... {rows.Count - MaxRenderedRows:N0} more line(s) not shown. Copy the value to see it whole."))
+                $"… {rows.Count - MaxRenderedRows:N0} more line(s) not shown. Copy the value to see it whole."))
             {
                 Margin = new Thickness(GutterWidth, 4, 0, 0)
             };
