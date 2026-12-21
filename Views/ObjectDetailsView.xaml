@@ -198,22 +198,22 @@
                     <Button Content="Audit history" Margin="0,0,8,0" Command="{Binding AuditHistoryCommand}"
                             ToolTip="Who changed it and how - each audited change, where Dataverse auditing records it"
                             Visibility="{Binding HasAuditHistory, Converter={StaticResource BoolToVis}}" />
-                    <Button Content="Play app" Margin="0,0,8,0" Command="{Binding PlayCommand}"
+                    <Button Content="Play app ↗" Margin="0,0,8,0" Command="{Binding PlayCommand}"
                             ToolTip="Open the app to run it, rather than in the designer"
                             Visibility="{Binding HasPlayUrl, Converter={StaticResource BoolToVis}}" />
-                    <Button Content="Open in Environment admin" Margin="0,0,8,0" Command="{Binding ShowRoleInAdminCommand}"
+                    <Button Content="Show in Environment admin" Margin="0,0,8,0" Command="{Binding ShowRoleInAdminCommand}"
                             ToolTip="The role's users, teams and business units, in the Environment admin role view"
                             Visibility="{Binding CanShowRoleInAdmin, Converter={StaticResource BoolToVis}}" />
 
                     <!-- A cloud flow lives in Power Automate too; both buttons are secondary then. -->
-                    <Button Content="Open in Power Automate" Margin="0,0,8,0"
+                    <Button Content="Open in Power Automate ↗" Margin="0,0,8,0"
                             Visibility="{Binding IsCloudFlow, Converter={StaticResource BoolToVis}}"
                             Command="{Binding OpenInPowerAutomateCommand}"
                             ToolTip="{Binding FlowUrl, TargetNullValue='The environment id is unknown, so the Power Automate link cannot be built.'}" />
-                    <Button Content="Open in maker portal"
+                    <Button Content="Open in maker portal ↗"
                             Visibility="{Binding IsCloudFlow, Converter={StaticResource BoolToVis}}"
                             Command="{Binding OpenLinkCommand}" ToolTip="Open this object in make.powerapps.com" />
-                    <Button Style="{StaticResource PrimaryButton}" Content="Open in maker portal"
+                    <Button Style="{StaticResource PrimaryButton}" Content="Open in maker portal ↗"
                             Visibility="{Binding IsCloudFlow, Converter={StaticResource NotBoolToVis}}"
                             Command="{Binding OpenLinkCommand}" />
                     <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
@@ -1012,7 +1012,7 @@
                                     </ComboBox>
                                     <Button AutomationProperties.Name="Refresh telemetry" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="6,0,0,0"
                                             Command="{Binding RefreshCommand}" ToolTip="Refresh telemetry - read it again" />
-                                    <Button Content="Open in Azure portal" Margin="6,0,0,0" Command="{Binding OpenInPortalCommand}"
+                                    <Button Content="Open in Azure portal ↗" Margin="6,0,0,0" Command="{Binding OpenInPortalCommand}"
                                             ToolTip="The selected failure's operation in the resource's Logs - or, with none selected, this plug-in's executions" />
                                 </StackPanel>
                             </Grid>
