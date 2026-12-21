@@ -89,7 +89,9 @@
                     </StackPanel>
                     <!-- Saved: what to do with the file, then Close. -->
                     <DockPanel Visibility="{Binding IsSaved, Converter={StaticResource BoolToVis}}">
-                        <Button DockPanel.Dock="Right" Content="Close" Height="30" Style="{StaticResource PrimaryButton}" Click="Close_Click" />
+                        <!-- Esc and Enter both close once saved; bound, so the choosing footer keeps them until then. -->
+                        <Button DockPanel.Dock="Right" Content="Close" Height="30" Style="{StaticResource PrimaryButton}" Click="Close_Click"
+                                IsCancel="{Binding IsSaved}" IsDefault="{Binding IsSaved}" />
                         <StackPanel Orientation="Horizontal">
                             <Button Content="Open folder" Height="30" Command="{Binding OpenFolderCommand}" />
                             <Button Content="Copy path" Height="30" Margin="8,0,0,0" Command="{Binding CopyPathCommand}" />
