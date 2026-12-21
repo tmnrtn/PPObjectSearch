@@ -255,10 +255,11 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
     /// say. Only where changes are made one by one, and only until an undo has begun.</summary>
     public AsyncRelayCommand RetryFailedCommand { get; }
 
-    public bool HasFailures => Rows.Any(r => r.HasFailed);
+    /// <summary>Changes that failed and can be tried again - none once an undo has begun, since the rows then describe the undo.</summary>
+    public bool HasFailures => !_undoStarted && Rows.Any(r => r.HasFailed);
 
     private bool CanRetry =>
-        Permission.Allowed && IsPerRow && HasRun && !IsRunning && HasFailures && !_undoStarted;
+        Permission.Allowed && IsPerRow && HasRun && !IsRunning && HasFailures;
 
     /// <summary>The planned changes as CSV, for review before Apply.</summary>
     public RelayCommand ExportPlanCommand { get; }

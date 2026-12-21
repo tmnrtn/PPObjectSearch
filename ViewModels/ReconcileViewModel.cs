@@ -165,7 +165,7 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
         ApplyCommand = new AsyncRelayCommand(_ => ApplyAsync(), _ => CanApply);
         RetryFailedCommand = new AsyncRelayCommand(
             _ => RunAsync(Rows.Where(r => r.HasFailed).ToList()),
-            _ => Permission.Allowed && HasRun && !IsRunning && HasFailures && !_undoStarted);
+            _ => Permission.Allowed && HasRun && !IsRunning && HasFailures);
         CancelRunCommand = new RelayCommand(_ => _cts?.Cancel(), _ => IsRunning);
         UndoCommand = new AsyncRelayCommand(_ => UndoAsync(), _ => CanUndo);
         Confirm = undo => Views.WriteConfirmWindow.Ask(
@@ -254,7 +254,8 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
     /// say. Each still carries the version it was compared at, so a row changed since is refused.</summary>
     public AsyncRelayCommand RetryFailedCommand { get; }
 
-    public bool HasFailures => Rows.Any(r => r.HasFailed);
+    /// <summary>Writes that failed and can be tried again - none once an undo has begun, since the rows then describe the undo.</summary>
+    public bool HasFailures => !_undoStarted && Rows.Any(r => r.HasFailed);
     public RelayCommand CancelRunCommand { get; }
 
     /// <summary>Reverses everything this window wrote, newest first, from the copies kept before each
@@ -737,6 +738,7 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
             cts.Dispose();
 
             IsRunning = false;
+            OnPropertyChanged(nameof(HasFailures));
             RetryFailedCommand.RaiseCanExecuteChanged();
             RaiseUndoState();
 
