@@ -109,10 +109,12 @@
                       SelectedItem="{Binding SelectedRow}"
                       IsReadOnly="True"
                       BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
-                <!-- Double-click: Diff where both sides have it, else open its details. -->
+                <!-- Double-click or Enter: Diff where both sides have it, else open its details. -->
                 <DataGrid.InputBindings>
                     <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenRowCommand}"
                                   CommandParameter="{Binding SelectedItem, ElementName=RowsGrid}" />
+                    <KeyBinding Key="Enter" Command="{Binding OpenRowCommand}"
+                                CommandParameter="{Binding SelectedItem, ElementName=RowsGrid}" />
                 </DataGrid.InputBindings>
 
                 <DataGrid.Columns>

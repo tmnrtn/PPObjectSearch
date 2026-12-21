@@ -110,6 +110,8 @@
                                 <DataGrid.InputBindings>
                                     <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenCommand}"
                                                   CommandParameter="{Binding SelectedItem, ElementName=ImpactGrid}" />
+                                    <KeyBinding Key="Enter" Command="{Binding OpenCommand}"
+                                                CommandParameter="{Binding SelectedItem, ElementName=ImpactGrid}" />
                                 </DataGrid.InputBindings>
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Component" Width="*" Binding="{Binding Name}" HeaderStyle="{StaticResource FirstHeader}"

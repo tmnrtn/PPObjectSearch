@@ -488,6 +488,7 @@
                       PreviewMouseRightButtonDown="OnGridRightButtonDown"
                       SelectionChanged="OnGridSelectionChanged"
                       MouseDoubleClick="OnGridDoubleClick"
+                      PreviewKeyDown="OnGridKeyDown"
                       IsReadOnly="True"
                       SelectionMode="Extended"
                       ScrollViewer.CanContentScroll="True">
