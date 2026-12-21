@@ -77,7 +77,7 @@ public sealed class ReferenceEntitySettingsViewModel : ObservableObject
         ResetDefaultsCommand = new RelayCommand(_ => ApplyExclusions(null), _ => Columns.Count > 0);
     }
 
-    public string Title => $"{_entity.Label} - comparison settings";
+    public string Title => $"{_entity.Label} — comparison settings";
 
     public ObservableCollection<ColumnChoice> Columns { get; }
     public ICollectionView ColumnsView { get; }
@@ -186,7 +186,7 @@ public sealed class ReferenceEntitySettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Status = "Could not read the table metadata - " + ex.Message;
+            Status = "Could not read the table metadata: " + ex.Message;
         }
         finally
         {
@@ -342,6 +342,18 @@ public sealed class ReferenceEntitySettingsViewModel : ObservableObject
     private void SetAllCompared(bool value)
     {
         foreach (var column in ColumnsView.Cast<ColumnChoice>()) column.IsCompared = value;
+    }
+
+    /// <summary>
+    /// Space on the grid: the rows selected are all compared, or - when they all are already -
+    /// none of them is. One row is the usual case; several flip together rather than each its own way.
+    /// </summary>
+    public void ToggleCompared(IReadOnlyCollection<ColumnChoice> rows)
+    {
+        if (rows.Count == 0) return;
+
+        var compare = rows.Any(c => !c.IsCompared);
+        foreach (var column in rows) column.IsCompared = compare;
     }
 
     private bool FilterColumn(object obj)

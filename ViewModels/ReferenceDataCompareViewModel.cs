@@ -203,6 +203,7 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
         Entities.CollectionChanged += (_, _) => OnPropertyChanged(nameof(TablesHeading));
 
         ExportCommand = new RelayCommand(_ => Export(), _ => _all.Count > 0);
+        CopyTableCommand = new RelayCommand(_ => CopyTable(), _ => _all.Count > 0);
         ReconcileCommand = new AsyncRelayCommand(_ => ReconcileAsync(), _ => SelectedRows.Count > 0);
 
         _source = Sessions.FirstOrDefault();
@@ -210,9 +211,10 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
 
         if (Configurations.Count > 0) SelectedConfiguration = Configurations[0];
 
-        // The button says what it does: "Save configuration", or "Rename".
-        AskName = (title, prompt, initial) => Views.NamePromptWindow.Ask(OwnerWindow(), title, prompt, initial,
-            title.StartsWith("Rename", StringComparison.Ordinal) ? "Rename" : title);
+        // The button says what it does: "Save configuration", or "Rename". A name already taken is
+        // said under the box, and the dialog stays open for another.
+        AskName = (title, prompt, initial, validate) => Views.NamePromptWindow.Ask(OwnerWindow(), title, prompt, initial,
+            title.StartsWith("Rename", StringComparison.Ordinal) ? "Rename" : title, validate);
         ShowReconcile = viewModel =>
             new Views.ReconcileWindow { DataContext = viewModel, Owner = OwnerWindow() }.ShowDialog();
         PickEntities = picker =>
@@ -222,7 +224,8 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
     }
 
     // The dialogs this window opens. Tests answer them in place of a window.
-    internal Func<string, string, string, string?> AskName { get; set; }
+    /// <summary>Asks for a name: title, prompt, the name to start from, and why a name cannot be used.</summary>
+    internal Func<string, string, string, Func<string, string?>, string?> AskName { get; set; }
     internal Action<ReconcileViewModel> ShowReconcile { get; set; }
     internal Func<EntityPickerViewModel, bool> PickEntities { get; set; }
     internal Func<ReferenceEntitySettingsViewModel, bool> EditSettings { get; set; }
@@ -256,6 +259,9 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
     public RelayCommand DeleteConfigurationCommand { get; }
     public RelayCommand ToggleWarningsCommand { get; }
     public RelayCommand ExportCommand { get; }
+
+    /// <summary>The rows shown as a table on the clipboard - the Copy half of Export.</summary>
+    public RelayCommand CopyTableCommand { get; }
     public AsyncRelayCommand ReconcileCommand { get; }
 
     /// <summary>"Tables · 4 of 5 checked".</summary>
@@ -668,16 +674,17 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
         catch (OperationCanceledException)
         {
             Recompare();
-            Status = "Cancelled - showing what had been read.";
+            Status = "Cancelled. Showing what had been read.";
         }
         catch (Exception ex)
         {
-            Status = "Comparison failed - " + ex.Message;
+            Status = "Comparison failed: " + ex.Message;
         }
         finally
         {
             IsBusy = false;
             ExportCommand.RaiseCanExecuteChanged();
+            CopyTableCommand.RaiseCanExecuteChanged();
             if (ReferenceEquals(_cts, cts)) _cts = null;
             cts.Dispose();
         }
@@ -720,6 +727,7 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
         BuildEntityFilters();
         RefreshView();
         ExportCommand.RaiseCanExecuteChanged();
+        CopyTableCommand.RaiseCanExecuteChanged();
     }
 
     private string BuildStatus(int tableCount, TimeSpan elapsed)
@@ -727,7 +735,7 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
         var noun = tableCount == 1 ? "table" : "tables";
         var took = $"Compared {tableCount} {noun} in {elapsed.TotalSeconds:0.0} s";
 
-        if (_all.Count == 0) return $"{took} - no rows read.";
+        if (_all.Count == 0) return $"{took}: no rows read.";
 
         var sourceRows = _fetched.Sum(f => f.Source.Count);
         var targetRows = _fetched.Sum(f => f.Target.Count);
@@ -892,7 +900,7 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
         }
         catch (Exception ex)
         {
-            Status = "Could not prepare the write - " + ex.Message;
+            Status = "Could not prepare the write: " + ex.Message;
             return;
         }
         finally
@@ -1003,8 +1011,15 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
         if (string.IsNullOrWhiteSpace(ConfigurationName))
         {
             var asked = AskName("Save configuration",
-                "Name this set of tables so it can be picked again.", string.Empty);
+                "Name this set of tables so it can be picked again.", string.Empty, NameTaken(null));
             if (asked is null) return;
+
+            // Checked again here: the dialog is not the only way in.
+            if (NameTaken(null)(asked) is { } taken)
+            {
+                Status = taken;
+                return;
+            }
 
             ConfigurationName = asked;
         }
@@ -1048,14 +1063,13 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
         if (SelectedConfiguration is not { } config) return;
 
         var name = AskName("Rename configuration",
-            "The tables and settings stay as they are.", config.Name ?? string.Empty);
+            "The tables and settings stay as they are.", config.Name ?? string.Empty, NameTaken(config));
 
         if (name is null || string.Equals(name, config.Name, StringComparison.Ordinal)) return;
 
-        if (Configurations.Any(c => !ReferenceEquals(c, config) &&
-                                    string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
+        if (NameTaken(config)(name) is { } taken)
         {
-            Status = $"There is already a configuration called '{name}'.";
+            Status = taken;
             return;
         }
 
@@ -1071,6 +1085,16 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
         Persist();
         Status = $"Renamed the configuration to '{name}'.";
     }
+
+    /// <summary>
+    /// Why a name cannot be used - another configuration than <paramref name="renaming"/> already
+    /// has it, in any case - or null when it can.
+    /// </summary>
+    internal Func<string, string?> NameTaken(ReferenceDataConfig? renaming) => name =>
+        Configurations.Any(c => !ReferenceEquals(c, renaming) &&
+                                string.Equals(c.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))
+            ? $"There is already a configuration called '{name.Trim()}'."
+            : null;
 
     private void DeleteConfiguration()
     {
@@ -1118,7 +1142,7 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
         }
         catch (Exception ex)
         {
-            Status = "Could not read the table list - " + ex.Message;
+            Status = "Could not read the table list: " + ex.Message;
             return;
         }
         finally
@@ -1208,7 +1232,7 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
         }
         catch (Exception ex)
         {
-            Status = "Could not read the table list - " + ex.Message;
+            Status = "Could not read the table list: " + ex.Message;
             return null;
         }
         finally
@@ -1268,24 +1292,7 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
 
         try
         {
-            var lines = new List<string>
-            {
-                CsvExporter.Line(
-                    "Table", "Key column(s)", "Key", "Name", "Status", "Column",
-                    $"{SourceHeader} value", $"{TargetHeader} value", "Source id", "Target id")
-            };
-
-            foreach (var row in RowsView.Cast<RecordComparison>())
-            {
-                if (row.Differences.Count == 0)
-                {
-                    lines.Add(Line(row, null));
-                    continue;
-                }
-
-                foreach (var difference in row.Differences) lines.Add(Line(row, difference));
-            }
-
+            var lines = ExportRows().Select(row => CsvExporter.Line(row)).ToList();
             CsvExporter.WriteLines(path, lines);
             Status = $"Exported {lines.Count - 1:N0} line(s) to {path}.";
         }
@@ -1295,10 +1302,47 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
         }
     }
 
-    private static string Line(RecordComparison row, ColumnComparison? difference) => CsvExporter.Line(
+    /// <summary>The rows shown, header first and one line per difference: what Export saves and Copy copies.</summary>
+    internal List<string?[]> ExportRows()
+    {
+        var rows = new List<string?[]>
+        {
+            new[]
+            {
+                "Table", "Key column(s)", "Key", "Name", "Status", "Column",
+                $"{SourceHeader} value", $"{TargetHeader} value", "Source id", "Target id"
+            }
+        };
+
+        foreach (var row in RowsView.Cast<RecordComparison>())
+        {
+            if (row.Differences.Count == 0)
+            {
+                rows.Add(Cells(row, null));
+                continue;
+            }
+
+            rows.AddRange(row.Differences.Select(difference => Cells(row, difference)));
+        }
+
+        return rows;
+    }
+
+    private static string?[] Cells(RecordComparison row, ColumnComparison? difference) =>
+    [
         row.EntityLogicalName, row.KeyLabel, row.Key, row.Name, row.StatusLabel,
         difference?.Column.LogicalName,
         difference?.SourceValue,
         difference?.TargetValue,
-        row.SourceId, row.TargetId);
+        row.SourceId, row.TargetId
+    ];
+
+    /// <summary>The rows shown as a table with its headings, to paste into Excel or a document.</summary>
+    private void CopyTable()
+    {
+        var rows = ExportRows();
+        Status = ClipboardText.TryCopy(TabSeparated.Of(rows), out var failure)
+            ? $"Copied {rows.Count - 1:N0} line(s) as a table."
+            : $"Could not copy: the clipboard is held by another application ({failure}).";
+    }
 }

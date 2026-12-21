@@ -110,6 +110,7 @@ public sealed class EntityPickerViewModel : ObservableObject
             foreach (var item in Items) item.IsSelected = false;
             NotifySelectionChanged();
         });
+        NoticeCommand = new RelayCommand(_ => HideManaged = false, _ => Notice.Length > 0);
 
         _solutionSession = SolutionSessions.FirstOrDefault();
         LoadSolutionOptions();
@@ -257,7 +258,7 @@ public sealed class EntityPickerViewModel : ObservableObject
             catch (Exception ex)
             {
                 // The list stays whole: better every table than none.
-                SolutionProblem = $"The tables in {solution.FriendlyName} could not be read - {ex.Message}";
+                SolutionProblem = $"The tables in {solution.FriendlyName} could not be read: {ex.Message}";
             }
         }
 
@@ -271,23 +272,41 @@ public sealed class EntityPickerViewModel : ObservableObject
         NotifySelectionChanged();
     }
 
-    /// <summary>"3 selected · 412 managed tables hidden".</summary>
+    // ---------------------------------------------------------------- what Hide managed hides
+
+    /// <summary>Managed tables that every other filter lets through, which Hide managed keeps out.</summary>
+    public int HiddenManagedCount => HideManaged ? Items.Count(i => IsManagedUnticked(i) && PassesOtherFilters(i)) : 0;
+
+    /// <summary>
+    /// A line above the list about the managed tables Hide managed keeps out - "412 managed tables
+    /// also match" while searching, "… hidden" otherwise - which <see cref="NoticeCommand"/> shows.
+    /// </summary>
+    public string Notice => HiddenManagedCount switch
+    {
+        0 => string.Empty,
+        var n when string.IsNullOrWhiteSpace(SearchText) => n == 1 ? "1 managed table hidden" : $"{n:N0} managed tables hidden",
+        1 => "1 managed table also matches",
+        var n => $"{n:N0} managed tables also match"
+    };
+
+    public string NoticeAction => Notice.Length > 0 ? "Show them" : string.Empty;
+
+    public string NoticeToolTip => "Turn off Hide managed tables";
+
+    /// <summary>Turns Hide managed tables off, so the managed tables come back.</summary>
+    public RelayCommand NoticeCommand { get; }
+
+    /// <summary>"3 selected · 120 of 532 tables shown".</summary>
     public string Summary
     {
         get
         {
             var chosen = Items.Count(i => i is { IsSelected: true, IsAlreadyAdded: false });
-            var parts = new List<string> { $"{chosen:N0} selected" };
-
-            if (HideManaged)
+            var parts = new List<string>
             {
-                var hidden = Items.Count(i => i.Entity.IsManaged && !i.IsSelected);
-                parts.Add($"{hidden:N0} managed tables hidden");
-            }
-            else
-            {
-                parts.Add($"{ItemsView.Cast<EntityPick>().Count():N0} of {Items.Count:N0} tables shown");
-            }
+                $"{chosen:N0} selected",
+                $"{ItemsView.Cast<EntityPick>().Count():N0} of {Items.Count:N0} tables shown"
+            };
 
             if (IsReadingSolution)
             {
@@ -322,6 +341,10 @@ public sealed class EntityPickerViewModel : ObservableObject
     public void NotifySelectionChanged()
     {
         OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(HiddenManagedCount));
+        OnPropertyChanged(nameof(Notice));
+        OnPropertyChanged(nameof(NoticeAction));
+        NoticeCommand?.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(SelectedCount));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(AddLabel));
@@ -330,12 +353,15 @@ public sealed class EntityPickerViewModel : ObservableObject
     public IReadOnlyList<EntitySummary> SelectedEntities() =>
         Items.Where(i => i is { IsSelected: true, IsAlreadyAdded: false }).Select(i => i.Entity).ToList();
 
-    private bool Filter(object obj)
+    private bool Filter(object obj) =>
+        obj is EntityPick pick && !(HideManaged && IsManagedUnticked(pick)) && PassesOtherFilters(pick);
+
+    /// <summary>A ticked managed table stays in sight, so a tick is never hidden.</summary>
+    private static bool IsManagedUnticked(EntityPick pick) => pick.Entity.IsManaged && !pick.IsSelected;
+
+    /// <summary>Every filter but Hide managed: the solution, and the search.</summary>
+    private bool PassesOtherFilters(EntityPick pick)
     {
-        if (obj is not EntityPick pick) return false;
-
-        if (HideManaged && pick.Entity.IsManaged && !pick.IsSelected) return false;
-
         // Nothing shows while the solution is read, rather than every table for a moment.
         if (IsReadingSolution && !pick.IsSelected) return false;
         if (_solutionTables is not null && !_solutionTables.Contains(pick.LogicalName) && !pick.IsSelected) return false;

@@ -62,12 +62,33 @@ public class ReferenceEntitySettingsViewModelTests
     ];
 
     [Fact]
+    public async Task Space_on_the_grid_ticks_the_selected_rows_together_or_unticks_them_all()
+    {
+        var vm = new ReferenceEntitySettingsViewModel(new ReferenceEntityConfig { LogicalName = Table }, Entity(), Fakes.Dataverse(Metadata()));
+        await vm.LoadAsync();
+        var (first, second) = (vm.Columns[0], vm.Columns[1]);
+        first.IsCompared = true;
+        second.IsCompared = false;
+
+        vm.ToggleCompared([first, second]);
+        Assert.True(first.IsCompared);
+        Assert.True(second.IsCompared);
+
+        vm.ToggleCompared([first, second]);
+        Assert.False(first.IsCompared);
+        Assert.False(second.IsCompared);
+
+        vm.ToggleCompared([]);
+        Assert.False(first.IsCompared);
+    }
+
+    [Fact]
     public async Task Loading_lists_the_columns_and_every_way_a_row_can_be_identified()
     {
         var vm = new ReferenceEntitySettingsViewModel(new ReferenceEntityConfig { LogicalName = Table }, Entity(), Fakes.Dataverse(Metadata()));
 
         Assert.True(vm.IsBusy);
-        Assert.Equal("Thing (new_thing) - comparison settings", vm.Title);
+        Assert.Equal("Thing (new_thing) — comparison settings", vm.Title);
         Assert.Equal(string.Empty, vm.CompareSummary);
         Assert.False(vm.CompareAllCommand.CanExecute(null));
 
@@ -208,7 +229,7 @@ public class ReferenceEntitySettingsViewModelTests
 
         var vm = await Loaded(new ReferenceEntityConfig { LogicalName = Table }, handler);
 
-        Assert.StartsWith("Could not read the table metadata - ", vm.Status);
+        Assert.StartsWith("Could not read the table metadata: ", vm.Status);
         Assert.False(vm.IsBusy);
         Assert.Empty(vm.Columns);
         Assert.False(vm.ResetDefaultsCommand.CanExecute(null));

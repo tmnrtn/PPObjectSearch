@@ -116,7 +116,7 @@
                     <Run Text="Row filter" FontWeight="SemiBold" />
                     <Run Text="· OData $filter, optional, applied to both environments" Foreground="{DynamicResource Muted}" />
                 </TextBlock>
-                <TextBox AutomationProperties.Name="e.g. statecode eq 0" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" Height="30"
+                <TextBox AutomationProperties.Name="Row filter" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" Height="30"
                          FontFamily="{StaticResource MonoFont}" core:Ui.Placeholder="e.g. statecode eq 0"
                          ToolTip="Applied to both environments, e.g. statecode eq 0" />
             </StackPanel>
@@ -148,9 +148,12 @@
                 </Border>
             </Grid>
 
-            <DataGrid Grid.Row="2"
+            <!-- Space ticks Compare on the selected rows; the ticks themselves are for the mouse. -->
+            <DataGrid Grid.Row="2" x:Name="ColumnsGrid"
                       ItemsSource="{Binding ColumnsView}"
                       IsReadOnly="True"
+                      AutomationProperties.Name="Columns to compare"
+                      PreviewKeyDown="Columns_PreviewKeyDown"
                       BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
 
                 <DataGrid.Columns>
@@ -158,7 +161,7 @@
                                             HeaderStyle="{StaticResource FirstHeader}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <CheckBox Margin="16,0,0,0" Focusable="False"
+                                <CheckBox Margin="16,0,0,0" Focusable="False" ToolTip="Compare this column. From the keyboard, Space on the row."
                                           IsChecked="{Binding IsCompared, UpdateSourceTrigger=PropertyChanged}" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
@@ -187,7 +190,8 @@
                                 </StackPanel>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding IsCompared}" Value="False">
-                                        <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource Faint}" />
+                                        <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource Muted}" />
+                                        <Setter TargetName="Name" Property="FontStyle" Value="Italic" />
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
@@ -199,7 +203,8 @@
                             <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsCompared}" Value="False">
-                                        <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+                                        <Setter Property="FontStyle" Value="Italic" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
