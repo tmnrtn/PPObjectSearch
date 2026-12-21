@@ -4,7 +4,7 @@
                   xmlns:local="clr-namespace:PPObjectSearch.Views"
                   xmlns:svc="clr-namespace:PPObjectSearch.Services"
                   xmlns:core="clr-namespace:PPObjectSearch.Core"
-                  ScreenTitle="Compare reference data"
+                  ScreenTitle="Compare data"
                   WindowHeight="800"
                   WindowWidth="1320"
                   WindowMinHeight="560"
@@ -14,17 +14,18 @@
         <!-- A DataGrid column lives outside the visual tree, so it reaches the view model through this. -->
         <core:BindingProxy x:Key="Proxy" Data="{Binding}" />
 
-        <!-- Status pill for a compared row. -->
+        <!-- Status pill for a compared row, in the colours Reconcile gives what it would do with it:
+             only in source is a create (green), only in target a delete (red). -->
         <Style TargetType="ContentControl" x:Key="RowStatusPill" BasedOn="{StaticResource StatusPill}">
             <Setter Property="Content" Value="{Binding StatusLabel}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Status}" Value="{x:Static svc:RecordCompareStatus.OnlyInSource}">
-                    <Setter Property="Background" Value="{DynamicResource RedSoft}" />
-                    <Setter Property="Foreground" Value="{DynamicResource Red}" />
+                    <Setter Property="Background" Value="{DynamicResource GreenSoft}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Green}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="{x:Static svc:RecordCompareStatus.OnlyInTarget}">
-                    <Setter Property="Background" Value="{DynamicResource BlueSoft}" />
-                    <Setter Property="Foreground" Value="{DynamicResource Blue}" />
+                    <Setter Property="Background" Value="{DynamicResource RedSoft}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Red}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Status}" Value="{x:Static svc:RecordCompareStatus.Different}">
                     <Setter Property="Background" Value="{DynamicResource AmberSoft}" />
@@ -137,9 +138,8 @@
                         </Grid>
                     </Popup>
                 </Grid>
-                <Button AutomationProperties.Name="More" Grid.Column="3" Width="32" Height="32" Padding="0" Margin="6,0,0,0"
-                        FontFamily="{StaticResource IconFont}" FontSize="12" Content="&#xE712;"
-                        ToolTip="More" core:Ui.OpensMenu="True">
+                <Button AutomationProperties.Name="More" Grid.Column="3" Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                        Content="&#xE712;" ToolTip="More" core:Ui.OpensMenu="True">
                     <Button.ContextMenu>
                         <ContextMenu>
                             <MenuItem Header="New configuration" Command="{Binding NewConfigurationCommand}" />
@@ -164,7 +164,9 @@
                           ItemsSource="{Binding Sessions}" SelectedItem="{Binding Target}" />
 
                 <Grid Grid.Column="9" Margin="16,0,0,0">
+                    <!-- Compare reads both sides again, so it is this screen's F5. -->
                     <Button Style="{StaticResource PrimaryButton}" Content="Compare" Height="32" Padding="16,0"
+                            AutomationProperties.AcceleratorKey="F5" ToolTip="Compare (F5)"
                             Command="{Binding CompareCommand}"
                             Visibility="{Binding IsIdle, Converter={StaticResource BoolToVis}}" />
                     <Button Content="Cancel" Height="32" Padding="16,0"
@@ -208,6 +210,10 @@
 
                         <ListBox Grid.Row="1" Margin="6,0" ItemsSource="{Binding Entities}"
                                  SelectedItem="{Binding SelectedEntity}">
+                            <!-- Enter opens the table's settings, as a double-click does. -->
+                            <ListBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding EditEntityCommand}" />
+                            </ListBox.InputBindings>
                             <ListBox.ItemContainerStyle>
                                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                                     <Setter Property="Padding" Value="8,7" />
@@ -293,10 +299,10 @@
                                              core:Ui.DotBrush="{DynamicResource Muted}" core:Ui.Count="{Binding CountDifferences, StringFormat=N0}"
                                              IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Differences}" />
                                 <RadioButton Style="{StaticResource SegmentedToggle}" Content="Only in source" GroupName="RecordStatus"
-                                             core:Ui.DotBrush="{DynamicResource Red}" core:Ui.Count="{Binding CountOnlySource, StringFormat=N0}"
+                                             core:Ui.DotBrush="{DynamicResource Green}" core:Ui.Count="{Binding CountOnlySource, StringFormat=N0}"
                                              IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=OnlySource}" />
                                 <RadioButton Style="{StaticResource SegmentedToggle}" Content="Only in target" GroupName="RecordStatus"
-                                             core:Ui.DotBrush="{DynamicResource Blue}" core:Ui.Count="{Binding CountOnlyTarget, StringFormat=N0}"
+                                             core:Ui.DotBrush="{DynamicResource Red}" core:Ui.Count="{Binding CountOnlyTarget, StringFormat=N0}"
                                              IsChecked="{Binding StatusFilter, Converter={StaticResource EnumEquals}, ConverterParameter=OnlyTarget}" />
                                 <RadioButton Style="{StaticResource SegmentedToggle}" Content="Values differ" GroupName="RecordStatus"
                                              core:Ui.DotBrush="{DynamicResource Amber}" core:Ui.Count="{Binding CountDifferent, StringFormat=N0}"
@@ -601,11 +607,30 @@
                                    Margin="0,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
                     </StackPanel>
 
-                    <Button Grid.Column="1" Content="Export CSV…" Height="30" Margin="12,0,0,0"
-                            Command="{Binding ExportCommand}" />
-                    <!-- The window's one write, marked as one. -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="8,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Style="{StaticResource WritesTag}" Margin="4,0,8,0" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Height="30" Margin="12,0,0,0" core:Ui.OpensMenu="True"
+                            ToolTip="The rows shown, one line per differing column: copied as a table, or saved as CSV">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Export" VerticalAlignment="Center" />
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="8" Margin="7,1,0,0"
+                                       Foreground="{DynamicResource Muted}" />
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Copy" />
+                                <MenuItem Header="Rows as table" Command="{Binding CopyTableCommand}"
+                                          ToolTip="The rows shown with their headings, to paste into Excel or a document" />
+                                <Separator />
+                                <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Save" />
+                                <MenuItem Header="CSV…" Command="{Binding ExportCommand}"
+                                          ToolTip="The rows shown, one line per differing column" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <!-- The window's one write, marked as one: Change in {target} · WRITES, as Queue sync marks it. -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding TargetHeader, StringFormat=Change in {0}}" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+                        <TextBlock Style="{StaticResource WritesTag}" Margin="6,0,10,0" VerticalAlignment="Center" />
                         <Button Style="{StaticResource PrimaryButton}" Height="30"
                                 Content="{Binding ReconcileLabel}"
                                 Command="{Binding ReconcileCommand}"
