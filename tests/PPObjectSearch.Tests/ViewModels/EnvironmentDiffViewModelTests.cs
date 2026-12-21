@@ -39,7 +39,7 @@ public class EnvironmentDiffViewModelTests
     {
         var vm = Diff(new FakeHttpHandler(), new FakeHttpHandler());
 
-        Assert.Equal("new_script.js - dev vs prod", vm.Title);
+        Assert.Equal("new_script.js — dev vs prod", vm.Title);
         Assert.Equal(("dev", "prod"), (vm.BeforeHeading, vm.AfterHeading));
         Assert.Equal(EnvironmentSku.Sandbox, vm.BeforeMarker);
         Assert.Equal(EnvironmentSku.Production, vm.AfterMarker);
@@ -74,6 +74,7 @@ public class EnvironmentDiffViewModelTests
         Assert.Same(change, vm.SelectedChange);
         Assert.Equal("1 change", vm.ChangeCountLabel);
         Assert.Equal("1 property differs. dev: 2 layer(s), prod: 1 layer(s).", vm.Status);
+        Assert.Equal(vm.Status + " " + DefinitionDiffViewModel.CopyHint, vm.StatusLine);
         Assert.False(vm.IsBusy);
         Assert.Contains($"msdyn_componentid eq '{Script}'", left.Requests[0].Url);
         Assert.StartsWith(ProdUrl, right.Requests[0].Url);
@@ -99,6 +100,13 @@ public class EnvironmentDiffViewModelTests
 
         Assert.Empty(vm.Changes);
         Assert.Equal("The definitions match. dev: 1 layer(s), prod: 1 layer(s).", vm.Status);
+
+        // In place of the list and panes, which have nothing to show - and no copy hint.
+        Assert.False(vm.HasChanges);
+        Assert.Equal("The definitions match", vm.EmptyHeading);
+        Assert.Equal("Every property is the same in dev and prod.", vm.EmptyText);
+        Assert.Equal(vm.Status, vm.StatusLine);
+        Assert.Equal(string.Empty, vm.LoadError);
     }
 
     [Fact]
@@ -113,6 +121,10 @@ public class EnvironmentDiffViewModelTests
         Assert.Contains("no layers here", vm.Status);
         Assert.Empty(vm.LeftLayers);
         Assert.Single(vm.RightLayers);
+
+        Assert.Equal("The definitions were not compared", vm.EmptyHeading);
+        Assert.StartsWith("dev: ", vm.LoadError);
+        Assert.Equal(vm.LoadError, vm.EmptyText);
     }
 
     [Fact]
@@ -125,6 +137,8 @@ public class EnvironmentDiffViewModelTests
 
         Assert.Equal("Mystery is not a type Dataverse exposes solution layers for, so its definition cannot be compared.", vm.Status);
         Assert.Empty(left.Requests);
+        Assert.Equal("Nothing to compare", vm.EmptyHeading);
+        Assert.Equal(vm.Status, vm.EmptyText);
     }
 
     [Fact]
