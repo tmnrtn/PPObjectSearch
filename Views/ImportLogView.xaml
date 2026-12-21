@@ -4,6 +4,7 @@
                   xmlns:core="clr-namespace:PPObjectSearch.Core"
                   xmlns:local="clr-namespace:PPObjectSearch.Views"
                   ScreenTitle="{Binding Title}"
+                  RefreshCommand="{Binding RefreshCommand}"
                   WindowHeight="660"
                   WindowWidth="1100"
                   WindowMinWidth="900"
@@ -114,13 +115,9 @@
                     </DataGrid.Columns>
                 </DataGrid>
 
-                <!-- Nothing to list: say why, and what to change. -->
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360"
-                            Visibility="{Binding HasRows, Converter={StaticResource NotBoolToVis}}">
-                    <TextBlock Text="{Binding EmptyHeading}" Style="{StaticResource SectionHeading}" HorizontalAlignment="Center" />
-                    <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
-                               TextAlignment="Center" Margin="0,4,0,0" />
-                </StackPanel>
+                <!-- Nothing to list: reading, not read and why, or why it is empty and what to change. -->
+                <ContentControl Style="{StaticResource EmptyState}"
+                                Visibility="{Binding HasRows, Converter={StaticResource NotBoolToVis}}" />
             </Grid>
 
             <Border Grid.Row="3" Style="{StaticResource StatusBar}">

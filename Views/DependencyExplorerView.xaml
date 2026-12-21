@@ -134,14 +134,10 @@
                                 </DataGrid.Columns>
                             </DataGrid>
 
-                            <!-- Nothing to list: not walked yet, or nothing depends on this. -->
+                            <!-- Nothing to list: walking, the walk failed and why, not walked yet, or nothing depends on this. -->
                             <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0"
                                     Visibility="{Binding HasImpact, Converter={StaticResource NotBoolToVis}}">
-                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="400">
-                                    <TextBlock Text="{Binding EmptyHeading}" Style="{StaticResource SectionHeading}" HorizontalAlignment="Center" />
-                                    <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
-                                               TextAlignment="Center" Margin="0,4,0,0" />
-                                </StackPanel>
+                                <ContentControl Style="{StaticResource EmptyState}" MaxWidth="400" />
                             </Border>
                         </Grid>
                     </DockPanel>

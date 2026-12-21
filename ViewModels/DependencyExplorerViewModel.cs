@@ -140,6 +140,9 @@ public sealed class DependencyExplorerViewModel : ObservableObject, IDisposable
     public ObservableCollection<DependencyNode> Impact { get; } = new();
 
     public AsyncRelayCommand ImpactCommand { get; }
+
+    /// <summary>Walks the removal impact again - Retry, after a walk that failed.</summary>
+    public AsyncRelayCommand RefreshCommand => ImpactCommand;
     public RelayCommand CancelCommand { get; }
     public RelayCommand CopyMermaidCommand { get; }
     public RelayCommand OpenCommand { get; }
@@ -198,18 +201,38 @@ public sealed class DependencyExplorerViewModel : ObservableObject, IDisposable
     /// <summary>"37 affected" once the impact is walked; empty before.</summary>
     public string ImpactCountLabel => IsImpactWalked ? $"{Impact.Count:N0} affected" : string.Empty;
 
-    /// <summary>Why the impact list is empty - walking, not walked yet, or nothing depends on this.</summary>
-    public string EmptyHeading => (IsBusy, IsImpactWalked) switch
+    private string _loadError = string.Empty;
+    /// <summary>Why the last walk failed; empty when it did not, or while walking.</summary>
+    public string LoadError
     {
-        (true, _) => "Walking the dependents",
-        (_, true) => "Nothing depends on this",
+        get => _loadError;
+        private set
+        {
+            if (!SetProperty(ref _loadError, value)) return;
+            OnPropertyChanged(nameof(EmptyHeading));
+            OnPropertyChanged(nameof(EmptyText));
+        }
+    }
+
+    /// <summary>The last walk was stopped before it was done.</summary>
+    private bool _stopped;
+
+    /// <summary>Why the impact list is empty - walking, the walk failed or was stopped, not walked yet, or nothing depends on this.</summary>
+    public string EmptyHeading => this switch
+    {
+        { IsBusy: true } => "Walking the dependents…",
+        { LoadError.Length: > 0 } => "The dependents were not walked",
+        { IsImpactWalked: true } => "Nothing depends on this",
+        _ when _stopped => "Walk stopped",
         _ => "Not walked yet"
     };
 
-    public string EmptyText => (IsBusy, IsImpactWalked) switch
+    public string EmptyText => this switch
     {
-        (true, _) => "The list fills in when the walk is done - the count so far is in the status bar.",
-        (_, true) => "Removing it breaks nothing that Dataverse tracks.",
+        { IsBusy: true } => "The list fills in when the walk is done - the count so far is in the status bar.",
+        { LoadError.Length: > 0 } => string.Empty,
+        { IsImpactWalked: true } => "Removing it breaks nothing that Dataverse tracks.",
+        _ when _stopped => "Press What breaks if I remove this? to walk them again.",
         _ => $"Press What breaks if I remove this? to follow what depends on it, and what depends on those, up to {DependencyWalker.DefaultMaxDepth} levels."
     };
 
@@ -255,6 +278,8 @@ public sealed class DependencyExplorerViewModel : ObservableObject, IDisposable
     private async Task ImpactAsync()
     {
         var cts = _cts = new CancellationTokenSource();
+        LoadError = string.Empty;
+        _stopped = false;
         IsBusy = true;
         Impact.Clear();
         _impactGraph = null; // so a walk that is stopped or fails does not read as "nothing depends on this"
@@ -294,11 +319,13 @@ public sealed class DependencyExplorerViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException)
         {
+            _stopped = true;
             Status = "Stopped.";
         }
         catch (Exception ex)
         {
             Status = "Could not walk the dependencies - " + ex.Message;
+            LoadError = ex.Message;
         }
         finally
         {

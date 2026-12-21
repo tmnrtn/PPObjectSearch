@@ -185,7 +185,14 @@ public class ImportLogViewModelTests
         Assert.False(vm.HasRows);
         Assert.Equal("0 of 1 component", vm.CountLabel);
         Assert.Equal("No failures or warnings", vm.EmptyHeading);
-        Assert.Equal("Every component imported cleanly. Clear Failures and warnings only to see them all.", vm.EmptyText);
+        Assert.Equal("Every component imported cleanly.", vm.EmptyText);
+        Assert.True(vm.CanClearFilters);
+
+        vm.ClearFiltersCommand.Execute(null);
+
+        Assert.False(vm.ProblemsOnly);
+        Assert.True(vm.HasRows);
+        Assert.False(vm.CanClearFilters);
     }
 
     [Fact]
@@ -232,7 +239,8 @@ public class ImportLogViewModelTests
 
         Assert.StartsWith("Could not read the import log - ", vm.Status);
         Assert.Contains("no read on import jobs", vm.Status);
-        Assert.Equal("The import log could not be read - the status bar says why. Read again to try once more.", vm.EmptyText);
+        Assert.Equal("The import log was not read", vm.EmptyHeading);
+        Assert.Contains("no read on import jobs", vm.LoadError);
         Assert.False(vm.IsRunning);
         Assert.True(vm.RefreshCommand.CanExecute(null));
     }
@@ -288,8 +296,9 @@ public class ImportLogViewModelTests
 
         var load = vm.LoadAsync();
 
-        Assert.Equal("Reading the import log", vm.EmptyHeading);
-        Assert.Equal("Finding the import job behind this solution history row.", vm.EmptyText);
+        Assert.True(vm.IsBusy);
+        Assert.Equal("Reading the import log…", vm.EmptyHeading);
+        Assert.Equal("Finding the import job behind this solution history row, then reading its log.", vm.EmptyText);
 
         gate.SetResult();
         await load;
