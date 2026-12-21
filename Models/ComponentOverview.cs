@@ -50,6 +50,12 @@ public sealed class OverviewTable
     /// <summary>A role's other privileges, each with its depth.</summary>
     public IReadOnlyList<Services.MiscPrivilege>? OtherPrivileges { get; init; }
 
+    /// <summary>
+    /// A model-driven app's checks: drawn with severity pills, and for each row the components it
+    /// needs that the app does not include (empty for most), in the same order as the rows.
+    /// </summary>
+    public IReadOnlyList<IReadOnlyList<string>>? Needed { get; init; }
+
     /// <summary>A sitemap: drawn as an indented tree.</summary>
     public IReadOnlyList<OverviewTreeLine>? Tree { get; init; }
 

@@ -34,6 +34,11 @@ public abstract class OverviewPart : ObservableObject
             Title = table.Title, Count = table.Count, Note = table.Note, AppRoles = table.AppRoles,
             Lines = tree.Select(l => new OverviewTreeRow(l)).ToList()
         },
+        { Needed: { } needed } => new OverviewChecksPart
+        {
+            Title = table.Title, Count = table.Count, Note = table.Note,
+            Checks = table.Rows.Select((row, i) => new OverviewCheck(row, i < needed.Count ? needed[i] : [])).ToList()
+        },
         _ => new OverviewGridPart { Title = table.Title, Count = table.Count, Note = table.Note, Rows = Grid(table) }
     };
 
@@ -63,6 +68,57 @@ public abstract class OverviewPart : ObservableObject
         while (data.Columns.Contains(name + new string(' ', padding))) padding++;
         return name + new string(' ', padding);
     }
+}
+
+/// <summary>
+/// One check on a model-driven app: its severity, what is wrong in a line, where, and - for an
+/// issue about missing parts - every component it needs, rather than the first eight.
+/// </summary>
+public sealed class OverviewCheck(IReadOnlyList<string?> row, IReadOnlyList<string> needed)
+{
+    public string Severity { get; } = row.ElementAtOrDefault(0) ?? "Warning";
+    public bool IsError => Severity == "Error";
+
+    /// <summary>The issue, short when the components it needs are listed below it.</summary>
+    public string Issue { get; } = needed.Count > 0
+        ? $"Needs {(needed.Count == 1 ? "a component" : $"{needed.Count:N0} components")} the app does not include."
+        : row.ElementAtOrDefault(1) ?? string.Empty;
+
+    public string Where { get; } = row.ElementAtOrDefault(2) ?? "—";
+
+    public IReadOnlyList<string> Needed { get; } = needed;
+    public bool HasNeeded => Needed.Count > 0;
+    public string NeededHeading => Needed.Count == 1 ? "1 needed component" : $"{Needed.Count:N0} needed components";
+
+    /// <summary>The needed components, one a line, to paste into a solution's Add existing search.</summary>
+    public RelayCommand CopyNeededCommand => _copyNeeded ??= new RelayCommand(_ => CopyText(string.Join(Environment.NewLine, Needed)));
+    private RelayCommand? _copyNeeded;
+
+    internal static void CopyText(string text) => ClipboardText.TryCopy(text, out var _);
+}
+
+/// <summary>
+/// A model-driven app's checks: the app checker's issues and the tab's own, with the count of each
+/// severity in the heading and, when there are none, a plain "No problems found".
+/// </summary>
+public sealed class OverviewChecksPart : OverviewPart
+{
+    public required IReadOnlyList<OverviewCheck> Checks { get; init; }
+
+    public int ErrorCount => Checks.Count(c => c.IsError);
+    public int WarningCount => Checks.Count - ErrorCount;
+    public bool HasErrors => ErrorCount > 0;
+    public bool HasWarnings => WarningCount > 0;
+    public bool IsClean => Checks.Count == 0;
+
+    public string ErrorsText => ErrorCount == 1 ? "1 error" : $"{ErrorCount:N0} errors";
+    public string WarningsText => WarningCount == 1 ? "1 warning" : $"{WarningCount:N0} warnings";
+
+    /// <summary>The checks as a table to paste: severity, issue (in full), where.</summary>
+    public RelayCommand CopyTableCommand => _copyTable ??= new RelayCommand(_ => OverviewCheck.CopyText(CsvExporter.ToTable(
+        Checks.Select(c => CsvExporter.Line(c.Severity, c.HasNeeded ? $"{c.Issue} {string.Join(", ", c.Needed)}" : c.Issue, c.Where))
+            .Prepend(CsvExporter.Line("Severity", "Issue", "Where")))));
+    private RelayCommand? _copyTable;
 }
 
 /// <summary>A part with no shape of its own: a grid of its rows, at full height.</summary>
