@@ -2071,7 +2071,11 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         var shell = Application.Current?.MainWindow?.DataContext as ShellViewModel;
         var sessions = shell?.Sessions.AsEnumerable() ?? [this];
         var prompt = new AuditRowPromptViewModel(_settings.LastAuditTable, Title,
-            host => SessionFor(new RecordReference(string.Empty, Guid.Empty, host), this, sessions)?.Title);
+            host => SessionFor(new RecordReference(string.Empty, Guid.Empty, host), this, sessions)?.Title)
+        {
+            CurrentSession = this,
+            SessionFor = host => SessionFor(new RecordReference(string.Empty, Guid.Empty, host), this, sessions)
+        };
         var window = new Views.AuditRowPromptWindow { DataContext = prompt, Owner = Application.Current?.MainWindow };
 
         using var closed = new CancellationTokenSource();

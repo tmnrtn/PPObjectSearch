@@ -10,8 +10,10 @@ namespace PPObjectSearch.ViewModels;
 /// table, its id and its environment - or its table, chosen from the environment's tables, and
 /// its id. A link, once given, is what is used; the table and id are then set aside. It opens
 /// with no link and no id - only the table chosen last - so a row checked before is not offered again.
-/// It says which environment the history is read from, and checks a tab is connected to a link's
-/// environment before it closes, so a link is never lost to a tab that cannot read it.
+/// It says which environment the history is read from, as that tab's own environment line, and -
+/// as the link is typed - whether any tab is connected to the link's environment. When none is, it
+/// says so once and Show becomes "Connect and show history", so a link is never lost to a tab
+/// that cannot read it.
 /// </summary>
 public sealed class AuditRowPromptViewModel : ObservableObject
 {
@@ -28,6 +30,12 @@ public sealed class AuditRowPromptViewModel : ObservableObject
         _tabFor = tabFor;
     }
 
+    /// <summary>The tab a table and id are read in, for the "Reads from" environment line.</summary>
+    public object? CurrentSession { get; init; }
+
+    /// <summary>The connected tab for an environment's host, for the "Reads from" line; null when none is connected.</summary>
+    public Func<string, object?>? SessionFor { get; init; }
+
     /// <summary>The environment's tables, for the table list - empty until read, and left empty if they cannot be.</summary>
     public ObservableCollection<EntitySummary> Tables { get; } = new();
 
@@ -41,8 +49,12 @@ public sealed class AuditRowPromptViewModel : ObservableObject
             if (!SetProperty(ref _link, value)) return;
             OnPropertyChanged(nameof(UsesLink));
             Problem = string.Empty;
-            UnconnectedHost = null;
             OnPropertyChanged(nameof(ReadsFrom));
+            OnPropertyChanged(nameof(ReadsFromSession));
+            OnPropertyChanged(nameof(UnconnectedHost));
+            OnPropertyChanged(nameof(CanConnect));
+            OnPropertyChanged(nameof(NotConnected));
+            OnPropertyChanged(nameof(ShowLabel));
         }
     }
 
@@ -70,36 +82,47 @@ public sealed class AuditRowPromptViewModel : ObservableObject
     /// <summary>A link has been given, so the table and id are not used.</summary>
     public bool UsesLink => !string.IsNullOrWhiteSpace(Link);
 
+    /// <summary>The host a link names, or null while there is no link or it names no environment yet.</summary>
+    private string? LinkHost =>
+        UsesLink && RecordReference.TryParse(Link, out var reference, out _) ? reference!.Host : null;
+
     /// <summary>
     /// Where the history will be read: the tab a link's environment is open in, or this tab for a
-    /// table and id. Empty while a link names no row yet.
+    /// table and id. Empty while a link names no row yet, and when no tab is connected to it -
+    /// <see cref="NotConnected"/> says that.
     /// </summary>
     public string ReadsFrom
     {
         get
         {
             if (!UsesLink) return _currentEnvironment is { Length: > 0 } current ? $"Reads from {current}" : string.Empty;
-            if (!RecordReference.TryParse(Link, out var reference, out _) || reference!.Host is not { } host) return string.Empty;
+            if (LinkHost is not { } host) return string.Empty;
             if (_tabFor is null) return $"Reads from {host}";
-            return _tabFor(host) is { } tab ? $"Reads from {tab}" : $"No tab is connected to {host}";
+            return _tabFor(host) is { } tab ? $"Reads from {tab}" : string.Empty;
         }
     }
 
-    private string? _unconnectedHost;
-    /// <summary>The link's environment, once Show found no tab connected to it - offered as "Connect to it".</summary>
-    public string? UnconnectedHost
-    {
-        get => _unconnectedHost;
-        private set
-        {
-            if (SetProperty(ref _unconnectedHost, value)) OnPropertyChanged(nameof(CanConnect));
-        }
-    }
+    /// <summary>The tab the history will be read in, shown as its environment line; null when it is not known.</summary>
+    public object? ReadsFromSession => UsesLink
+        ? LinkHost is { } host ? SessionFor?.Invoke(host) : null
+        : CurrentSession;
 
-    /// <summary>The link is to an environment no tab is connected to, so the dialog offers to connect one.</summary>
+    /// <summary>The link's environment when no tab is connected to it - so Show connects one first.</summary>
+    public string? UnconnectedHost =>
+        LinkHost is { } host && _tabFor is not null && _tabFor(host) is null ? host : null;
+
+    /// <summary>The link is to an environment no tab is connected to, so Show connects a new tab to it.</summary>
     public bool CanConnect => UnconnectedHost is not null;
 
-    /// <summary>They chose "Connect to it": a new tab connects to the link's environment and shows the history there.</summary>
+    /// <summary>Said once, in the dialog's notice, while the link's environment has no tab.</summary>
+    public string NotConnected => UnconnectedHost is { } host
+        ? $"No tab is connected to {host}. Connecting opens a new tab and shows the history there."
+        : string.Empty;
+
+    /// <summary>The dialog's main button: "Show audit history", or "Connect and show history" when no tab can read the link.</summary>
+    public string ShowLabel => CanConnect ? "Connect and show history" : "Show audit history";
+
+    /// <summary>They chose "Connect and show history": a new tab connects to the link's environment and shows the history there.</summary>
     public bool ConnectRequested { get; private set; }
 
     private string _problem = string.Empty;
@@ -138,18 +161,12 @@ public sealed class AuditRowPromptViewModel : ObservableObject
         Problem = problem;
         if (!ok) return false;
 
-        // A link to an environment no tab can read: say so here, with the link still in the box.
-        if (reference!.Host is { } host && _tabFor is not null && _tabFor(host) is null && !ConnectRequested)
-        {
-            Problem = $"No tab is connected to {host}. Connect to it here, or connect a tab to it and try again.";
-            UnconnectedHost = host;
-            return false;
-        }
-
-        return true;
+        // A link to an environment no tab can read is not shown here: the notice says so, and
+        // the main button connects first (TryConnectInstead).
+        return ConnectRequested || !CanConnect;
     }
 
-    /// <summary>"Connect to it": the row, to be read in a new tab connected to the link's environment.</summary>
+    /// <summary>"Connect and show history": the row, to be read in a new tab connected to the link's environment.</summary>
     public bool TryConnectInstead(out RecordReference? reference)
     {
         ConnectRequested = true;

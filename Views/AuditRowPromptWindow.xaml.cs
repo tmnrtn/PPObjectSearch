@@ -19,11 +19,10 @@ public partial class AuditRowPromptWindow : Window
 
     private void Show_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is AuditRowPromptViewModel viewModel && viewModel.TryGetReference(out _)) DialogResult = true;
-    }
+        if (DataContext is not AuditRowPromptViewModel viewModel) return;
 
-    private void Connect_Click(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is AuditRowPromptViewModel viewModel && viewModel.TryConnectInstead(out _)) DialogResult = true;
+        // No tab can read the link: the button says "Connect and show history", and does.
+        var ok = viewModel.CanConnect ? viewModel.TryConnectInstead(out _) : viewModel.TryGetReference(out _);
+        if (ok) DialogResult = true;
     }
 }
