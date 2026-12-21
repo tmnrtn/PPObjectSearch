@@ -52,7 +52,7 @@ public class ToolbarPanelTests
         var (panel, search, filters) = Toolbar(500);
 
         Assert.Equal(500 - 200 - 8, search.RenderSize.Width);
-        Assert.Equal(0, filters[0].TranslatePoint(new Point(), panel).Y, 1);
+        Assert.Equal(1, filters[0].TranslatePoint(new Point(), panel).Y, 1); // centred in a 30px row
         Assert.Equal(38, filters[1].TranslatePoint(new Point(), panel).Y, 1);
         Assert.Equal(30 + 8 + 28, panel.DesiredSize.Height);
     });

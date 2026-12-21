@@ -317,7 +317,7 @@ public sealed class ReadinessViewModel : ObservableObject, IDisposable
     {
         { IsRunning: true } => $"Checking {Solution?.DisplayLabel ?? "the solution"}…",
         { LoadError.Length: > 0 } => "The check did not finish",
-        { Report: not null } when Findings.Count > 0 => "Every finding is hidden",
+        { Report: not null } when ShownCount == 0 && Findings.Count > 0 => "Every finding is hidden",
         { Report: not null } => "Nothing found",
         _ when _stopped => "The check was stopped",
         _ => "Nothing checked yet"
@@ -327,7 +327,7 @@ public sealed class ReadinessViewModel : ObservableObject, IDisposable
     {
         { IsRunning: true } => _checking,
         { LoadError.Length: > 0 } => string.Empty,
-        { Report: { } report } when Findings.Count > 0 => $"{HiddenLabel} for {report.Solution} in {report.Target}, hidden by the severity toggles above.",
+        { Report: { } report } when ShownCount == 0 && Findings.Count > 0 => $"{HiddenLabel} for {report.Solution} in {report.Target}, hidden by the severity toggles above.",
         { Report: { } report } => $"No blockers, warnings or notes for {report.Solution} in {report.Target}." +
                                    (report.NotChecked.Count > 0 ? " Some checks could not run - see above." : string.Empty),
         _ when _stopped => "Check again to start over.",

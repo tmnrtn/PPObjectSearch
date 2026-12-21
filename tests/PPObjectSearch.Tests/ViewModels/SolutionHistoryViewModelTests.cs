@@ -10,6 +10,7 @@ using PPObjectSearch.ViewModels;
 namespace PPObjectSearch.Tests.ViewModels;
 
 /// <summary>The Solution history window: loading, the segmented filter with its counts, search and export.</summary>
+[Collection(nameof(PPObjectSearch.Core.ClipboardText))]
 public class SolutionHistoryViewModelTests
 {
     private const string Formatted = "@OData.Community.Display.V1.FormattedValue";
@@ -309,21 +310,25 @@ public class SolutionHistoryViewModelTests
     }
 
     [Fact]
-    public async Task The_empty_list_says_whether_it_is_reading_failed_hidden_or_nothing_recorded()
+    public void The_empty_list_says_whether_it_is_reading_failed_hidden_or_nothing_recorded() => AdminUiThread.Run(async () =>
     {
-        var gate = new TaskCompletionSource<HttpResponseMessage>();
-        var history = History(new FakeHttpHandler().OnAsync(HttpMethod.Get, Route, _ => gate.Task));
+        var gate = new TaskCompletionSource();
+        var history = History(new FakeHttpHandler().OnAsync(HttpMethod.Get, Route, async _ =>
+        {
+            await gate.Task;
+            return FakeHttpHandler.Json("""{"value":[]}""");
+        }));
         Assert.Equal("Not read yet", history.EmptyHeading);
 
         var load = history.LoadAsync();
         Assert.True(history.IsEmpty);
         Assert.Equal("Reading the solution history…", history.EmptyHeading);
 
-        gate.SetResult(FakeHttpHandler.Json("""{"value":[]}"""));
+        gate.SetResult();
         await load;
         Assert.Equal("No solution operations recorded", history.EmptyHeading);
         Assert.False(history.CanClearFilters);
-    }
+    });
 
     [Fact]
     public async Task A_search_that_hides_everything_offers_to_clear_it()

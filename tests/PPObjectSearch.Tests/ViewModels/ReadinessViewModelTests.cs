@@ -8,6 +8,7 @@ using PPObjectSearch.ViewModels;
 namespace PPObjectSearch.Tests.ViewModels;
 
 /// <summary>The readiness check window: choosing what to check, running it, and what it shows afterwards.</summary>
+[Collection(nameof(PPObjectSearch.Core.ClipboardText))]
 public class ReadinessViewModelTests
 {
     private const string DevUrl = "https://dev.crm11.dynamics.com";

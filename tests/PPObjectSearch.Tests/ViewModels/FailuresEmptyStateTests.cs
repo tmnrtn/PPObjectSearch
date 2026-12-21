@@ -10,6 +10,7 @@ namespace PPObjectSearch.Tests.ViewModels;
 /// What the failures list says when it has nothing to show: that it is reading, that the read
 /// failed and why, which sources a partial read reached - or that nothing failed.
 /// </summary>
+[Collection(nameof(PPObjectSearch.Core.ClipboardText))]
 public sealed class FailuresEmptyStateTests : IDisposable
 {
     private readonly Action<string> _set = ClipboardText.Set;
@@ -33,10 +34,15 @@ public sealed class FailuresEmptyStateTests : IDisposable
     }
 
     [Fact]
-    public async Task While_reading_the_empty_list_says_what_is_being_read()
+    public void While_reading_the_empty_list_says_what_is_being_read() => AdminUiThread.Run(async () =>
     {
-        var gate = new TaskCompletionSource<HttpResponseMessage>();
-        var vm = Window(new FakeHttpHandler().OnAsync(HttpMethod.Get, "", _ => gate.Task));
+        // Every source waits on the gate, and each gets a response of its own once it opens.
+        var gate = new TaskCompletionSource();
+        var vm = Window(new FakeHttpHandler().OnAsync(HttpMethod.Get, "", async _ =>
+        {
+            await gate.Task;
+            return FakeHttpHandler.Json("""{"value":[]}""");
+        }));
 
         var load = vm.LoadAsync();
 
@@ -44,10 +50,10 @@ public sealed class FailuresEmptyStateTests : IDisposable
         Assert.Equal("Reading failures…", vm.EmptyHeading);
         Assert.StartsWith("Cloud flow runs, system jobs and the plug-in trace log, from ", vm.EmptyText);
 
-        gate.SetResult(FakeHttpHandler.Json("""{"value":[]}"""));
+        gate.SetResult();
         await load;
         Assert.Equal("No failures", vm.EmptyHeading);
-    }
+    });
 
     [Fact]
     public async Task When_no_source_can_be_read_the_list_says_failures_were_not_read_and_why()
