@@ -22,7 +22,9 @@ public enum DiffSide
 public static class DiffDocument
 {
     private const double LineHeight = 19;
-    private const double GutterWidth = 36;
+    private const double NumberWidth = 36;
+    private const double MarkerWidth = 14;
+    private const double GutterWidth = NumberWidth + MarkerWidth;
 
     /// <summary>Roughly one monospace character at the document's font size.</summary>
     private const double CharWidth = 7.5;
@@ -92,16 +94,17 @@ public static class DiffDocument
             var more = new Paragraph(new Run(
                 $"… {rows.Count - MaxRenderedRows:N0} more line(s) not shown. Copy the value to see it whole."))
             {
-                Margin = new Thickness(GutterWidth, 4, 0, 0)
+                Margin = new Thickness(GutterWidth, 4, 0, 0),
+                FontStyle = FontStyles.Italic
             };
-            more.SetResourceReference(TextElement.ForegroundProperty, "Faint");
+            more.SetResourceReference(TextElement.ForegroundProperty, "Muted");
             document.Blocks.Add(more);
         }
 
         if (document.Blocks.Count == 0)
         {
-            var empty = new Paragraph(new Run("(no value)")) { Margin = new Thickness(GutterWidth, 0, 0, 0) };
-            empty.SetResourceReference(TextElement.ForegroundProperty, "Faint");
+            var empty = new Paragraph(new Run("(no value)")) { Margin = new Thickness(GutterWidth, 0, 0, 0), FontStyle = FontStyles.Italic };
+            empty.SetResourceReference(TextElement.ForegroundProperty, "Muted");
             document.Blocks.Add(empty);
         }
 
@@ -115,12 +118,11 @@ public static class DiffDocument
         var runs = side == DiffSide.Left ? row.Left : row.Right;
         var paragraph = new Paragraph { Margin = default };
 
-        paragraph.Inlines.Add(Gutter(lineNumber));
-
         if (runs is null)
         {
             // A gap: this side has no line where the other has one. The hatched, numberless row
             // holds the other pane's added or removed line in place opposite it.
+            paragraph.Inlines.Add(Gutter(lineNumber, null));
             paragraph.SetResourceReference(TextElement.BackgroundProperty, "HatchBrush");
             paragraph.Inlines.Add(new Run(string.Empty));
             return paragraph;
@@ -133,6 +135,9 @@ public static class DiffDocument
             DiffKind.Added => "DiffAddedBg",
             _ => side == DiffSide.Left ? "DiffRemovedBg" : "DiffAddedBg"
         };
+
+        // A changed line is marked in the gutter as well as by its colour: − where it went, + where it came.
+        paragraph.Inlines.Add(Gutter(lineNumber, lineBrush is null ? null : side));
 
         if (lineBrush is null)
         {
@@ -156,22 +161,43 @@ public static class DiffDocument
     }
 
     /// <summary>
-    /// The line number, as a UI element rather than text so that selecting and copying lines
-    /// takes only the value, never the numbers beside it.
+    /// The line number, and − or + on a changed line, as UI elements rather than text so that
+    /// selecting and copying lines takes only the value, never the gutter beside it.
     /// </summary>
-    private static InlineUIContainer Gutter(int? lineNumber)
+    /// <param name="changed">The side a changed line is on - − on the left, + on the right - or null for an unchanged line or a gap.</param>
+    private static InlineUIContainer Gutter(int? lineNumber, DiffSide? changed)
     {
-        var text = new TextBlock
+        var number = new TextBlock
         {
             Text = lineNumber?.ToString() ?? string.Empty,
-            Width = GutterWidth,
-            Padding = new Thickness(0, 0, 10, 0),
+            Width = NumberWidth,
+            Padding = new Thickness(0, 0, 6, 0),
             TextAlignment = TextAlignment.Right,
-            FontSize = 11,
-            IsHitTestVisible = false
+            FontSize = 11
         };
-        text.SetResourceReference(TextBlock.ForegroundProperty, "Faint");
+        number.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
 
-        return new InlineUIContainer(text) { BaselineAlignment = BaselineAlignment.TextBottom };
+        var marker = new TextBlock
+        {
+            Text = Marker(changed),
+            Width = MarkerWidth,
+            TextAlignment = TextAlignment.Center,
+            FontWeight = FontWeights.SemiBold
+        };
+        marker.SetResourceReference(TextBlock.ForegroundProperty, changed == DiffSide.Left ? "Red" : "Green");
+
+        var gutter = new StackPanel { Orientation = Orientation.Horizontal, IsHitTestVisible = false };
+        gutter.Children.Add(number);
+        gutter.Children.Add(marker);
+
+        return new InlineUIContainer(gutter) { BaselineAlignment = BaselineAlignment.TextBottom };
     }
+
+    /// <summary>What the gutter marks a line with: − for a line removed or changed from, + for one added or changed to.</summary>
+    internal static string Marker(DiffSide? changed) => changed switch
+    {
+        DiffSide.Left => "−",
+        DiffSide.Right => "+",
+        _ => string.Empty
+    };
 }
