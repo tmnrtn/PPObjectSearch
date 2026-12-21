@@ -257,7 +257,7 @@ public class ReadinessCheckAreasTests
     [Theory]
     [InlineData(ReadinessSeverity.Blocker, "Blocker")]
     [InlineData(ReadinessSeverity.Warning, "Warning")]
-    [InlineData(ReadinessSeverity.Info, "Info")]
+    [InlineData(ReadinessSeverity.Info, "Note")]
     public void A_finding_labels_its_severity(ReadinessSeverity severity, string expected)
     {
         var finding = new ReadinessFinding { Severity = severity, Area = "a", Component = "c", Message = "m" };

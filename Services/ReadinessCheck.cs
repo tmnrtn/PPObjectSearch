@@ -32,7 +32,7 @@ public sealed class ReadinessFinding
     {
         ReadinessSeverity.Blocker => "Blocker",
         ReadinessSeverity.Warning => "Warning",
-        _ => "Info"
+        _ => "Note"
     };
 }
 
