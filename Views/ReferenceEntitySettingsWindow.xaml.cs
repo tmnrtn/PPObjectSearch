@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using PPObjectSearch.ViewModels;
 
 namespace PPObjectSearch.Views;
@@ -16,5 +17,22 @@ public partial class ReferenceEntitySettingsWindow : Window
         if (!viewModel.Apply(out _)) return;
 
         DialogResult = true;
+    }
+
+    /// <summary>
+    /// The grid is read-only and its ticks take no focus, so the keyboard reaches Compare through
+    /// the row: Space ticks or unticks it on the row, or rows, selected.
+    /// </summary>
+    private void Columns_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None) return;
+        if (DataContext is not ReferenceEntitySettingsViewModel viewModel) return;
+
+        var rows = ColumnsGrid.SelectedItems.OfType<ColumnChoice>().ToList();
+        if (rows.Count == 0 && ColumnsGrid.CurrentItem is ColumnChoice current) rows.Add(current);
+        if (rows.Count == 0) return;
+
+        viewModel.ToggleCompared(rows);
+        e.Handled = true;
     }
 }
