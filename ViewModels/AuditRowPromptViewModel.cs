@@ -103,9 +103,14 @@ public sealed class AuditRowPromptViewModel : ObservableObject
     }
 
     /// <summary>The tab the history will be read in, shown as its environment line; null when it is not known.</summary>
-    public object? ReadsFromSession => UsesLink
-        ? LinkHost is { } host ? SessionFor?.Invoke(host) : null
-        : CurrentSession;
+    public object? ReadsFromSession
+    {
+        get
+        {
+            if (!UsesLink) return CurrentSession;
+            return LinkHost is { } host ? SessionFor?.Invoke(host) : null;
+        }
+    }
 
     /// <summary>The link's environment when no tab is connected to it - so Show connects one first.</summary>
     public string? UnconnectedHost =>

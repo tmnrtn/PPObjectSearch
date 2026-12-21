@@ -2187,10 +2187,11 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
         if (option is null) return;
 
         var text = label ? option.Label : option.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var other = label ? $"  ({option.Value})" : $"  ({option.Label})";
 
         Status = ClipboardText.TryCopy(text, out var failure)
-            ? $"Copied {text}" + (label ? $"  ({option.Value})" : $"  ({option.Label})")
-            : $"Could not copy {option.Label} - the clipboard is held by another application ({failure}).";
+            ? $"Copied {text}" + other
+            :$"Could not copy {option.Label} - the clipboard is held by another application ({failure}).";
     }
 
     /// <summary>

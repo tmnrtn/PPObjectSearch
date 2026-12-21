@@ -121,7 +121,7 @@ public static class CodeHighlighting
     };
 
     private static bool? _paletteIsDark;
-    private static readonly object Gate = new();
+    private static readonly Lock Gate = new();
 
     /// <summary>
     /// The definition for <paramref name="language"/>, coloured for the current theme; null for

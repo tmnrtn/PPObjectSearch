@@ -1474,18 +1474,8 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
             ShowCachedOrClear(allCached ? cached.Select(c => c!).ToList() : null, solutions);
 
             var timer = Stopwatch.StartNew();
-            var read = new List<(SolutionInfo Solution, IReadOnlyList<SolutionComponentItem> Components)>();
-            for (var i = 0; i < solutions.Count; i++)
-            {
-                var solution = solutions[i];
-                var verb = cached[i] is not null ? "Refreshing" : "Loading";
-                var of = solutions.Count > 1 ? $" ({i + 1} of {solutions.Count})" : string.Empty;
-                var progress = new Progress<int>(count => Status = $"{verb} '{solution.FriendlyName}'{of}… {count:N0}");
-
-                var components = await ReadComponentsAsync(solution, allCached ? cached[i] : null, progress, cts);
-                if (components is null) return;
-                read.Add((solution, components));
-            }
+            var read = await ReadSolutionsAsync(solutions, cached, allCached, cts);
+            if (read is null) return;
 
             timer.Stop();
             if (cts.IsCancellationRequested) return;
@@ -1515,8 +1505,31 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         }
     }
 
+    /// <summary>
+    /// Each solution's components read afresh in turn, the status showing progress. Null where a
+    /// read failed with cached rows on screen.
+    /// </summary>
+    private async Task<List<(SolutionInfo Solution, IReadOnlyList<SolutionComponentItem> Components)>?> ReadSolutionsAsync(
+        IReadOnlyList<SolutionInfo> solutions, List<CachedComponents?> cached, bool allCached, CancellationTokenSource cts)
+    {
+        var read = new List<(SolutionInfo Solution, IReadOnlyList<SolutionComponentItem> Components)>();
+        for (var i = 0; i < solutions.Count; i++)
+        {
+            var solution = solutions[i];
+            var verb = cached[i] is not null ? "Refreshing" : "Loading";
+            var of = solutions.Count > 1 ? $" ({i + 1} of {solutions.Count})" : string.Empty;
+            var progress = new Progress<int>(count => Status = $"{verb} '{solution.FriendlyName}'{of}… {count:N0}");
+
+            var components = await ReadComponentsAsync(solution, allCached ? cached[i] : null, progress, cts);
+            if (components is null) return null;
+            read.Add((solution, components));
+        }
+
+        return read;
+    }
+
     /// <summary>The cached rows while the fresh read runs, or an empty list where there is no cache.</summary>
-    private void ShowCachedOrClear(IReadOnlyList<CachedComponents>? cached, IReadOnlyList<SolutionInfo> solutions)
+    private void ShowCachedOrClear(List<CachedComponents>? cached, IReadOnlyList<SolutionInfo> solutions)
     {
         if (cached is not null)
         {
@@ -1995,8 +2008,8 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
 
     private void ExportCsv(IReadOnlyList<SolutionComponentItem>? only = null)
     {
-        var solution = SelectedSolution is null ? "objects"
-            : SelectedSolution.UniqueName + (ShowsSeveralSolutions ? $"-and-{MoreSolutions.Count}-more" : string.Empty);
+        var more = ShowsSeveralSolutions ? $"-and-{MoreSolutions.Count}-more" : string.Empty;
+        var solution = SelectedSolution is null ? "objects" : SelectedSolution.UniqueName + more;
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Filter = "CSV file (*.csv)|*.csv",

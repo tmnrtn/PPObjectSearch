@@ -210,9 +210,10 @@ public sealed class AdminPluginsViewModel : AdminPaneViewModel
         ShowingSummary = Showing(shown, _index.Set.Steps.Count, "steps");
 
         // Until Microsoft's are read, say so above the tree, with what reading them costs.
+        var stepWord = CountAll == 1 ? "step" : "steps";
         Notice = ShowMicrosoft || HasMicrosofts
             ? string.Empty
-            : $"Showing your {CountAll:N0} step{(CountAll == 1 ? string.Empty : "s")}. Microsoft's own registrations aren't read yet: there are thousands, so reading them takes a while.";
+            : $"Showing your {CountAll:N0} {stepWord}. Microsoft's own registrations aren't read yet: there are thousands, so reading them takes a while.";
         NoticeAction = Notice.Length > 0 ? "Read Microsoft's too" : string.Empty;
         NoticeToolTip = Notice.Length > 0
             ? "Read Dataverse's and Microsoft's own assemblies and steps as well - thousands, in most environments, so the read takes a while"

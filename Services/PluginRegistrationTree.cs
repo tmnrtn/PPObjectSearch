@@ -68,7 +68,12 @@ public sealed class PluginTreeNode : ObservableObject
     /// <summary>The steps under a group node, as filtered; null on steps and images.</summary>
     public int? StepCount { get; set; }
 
-    public string? CountShown => StepCount is { } n ? $"{n:N0} step{(n == 1 ? "" : "s")}" : null;
+    public string? CountShown => StepCount switch
+    {
+        null => null,
+        1 => "1 step",
+        { } n => $"{n:N0} steps"
+    };
 
     public bool IsDisabled => Item is PluginStepRegistration { IsEnabled: false };
     public bool IsAsync => Item is PluginStepRegistration { IsAsync: true };
@@ -155,10 +160,10 @@ public sealed class PluginRegistrationIndex
     public PluginAssemblyRegistration? AssemblyOf(PluginTypeRegistration type) =>
         type.AssemblyId is { } id ? _assemblies.GetValueOrDefault(id) : null;
 
+    public PluginAssemblyRegistration? AssemblyOf(PluginStepRegistration step) => TypeOf(step) is { } type ? AssemblyOf(type) : null;
+
     public PluginTypeRegistration? TypeOf(PluginStepRegistration step) =>
         step.HandlerId is { } id ? _types.GetValueOrDefault(id) : null;
-
-    public PluginAssemblyRegistration? AssemblyOf(PluginStepRegistration step) => TypeOf(step) is { } type ? AssemblyOf(type) : null;
 
     public ServiceEndpointRegistration? EndpointOf(PluginStepRegistration step) =>
         step.HandlerId is { } id ? _endpoints.GetValueOrDefault(id) : null;
@@ -228,10 +233,10 @@ public sealed class PluginRegistrationIndex
         switch (options.Grouping)
         {
             case PluginTreeGrouping.Table:
-                BuildByPair(options, result, s => s.TableShown, s => s.Message ?? "(no message)", PluginNodeKind.Table, PluginNodeKind.Message, "table", "message");
+                BuildByPair(options, result, s => s.TableShown, s => s.Message ?? "(no message)", PluginNodeKind.Table, PluginNodeKind.Message);
                 break;
             case PluginTreeGrouping.Message:
-                BuildByPair(options, result, s => s.Message ?? "(no message)", s => s.TableShown, PluginNodeKind.Message, PluginNodeKind.Table, "message", "table");
+                BuildByPair(options, result, s => s.Message ?? "(no message)", s => s.TableShown, PluginNodeKind.Message, PluginNodeKind.Table);
                 break;
             default:
                 BuildByAssembly(options, result);
@@ -258,47 +263,15 @@ public sealed class PluginRegistrationIndex
         var steps = FilteredSteps(options).ToList();
         var stepsByHandler = steps.Where(s => s.HandlerId is not null).ToLookup(s => s.HandlerId!.Value);
         var searching = !string.IsNullOrWhiteSpace(options.Search);
-        var showEmpty = options.State == PluginStepStateFilter.All;
 
         foreach (var assembly in Set.Assemblies.Where(a => options.ShowMicrosoft || !a.IsMicrosoft).OrderBy(a => a.Name, Names))
         {
-            var assemblyMatches = searching && Matches($"{assembly.Name} {assembly.Id}", options.Search);
-            var assemblyNode = new PluginTreeNode($"assembly:{assembly.Id}", PluginNodeKind.Assembly, assembly.Name, assembly, assembly.Id, null)
-            {
-                Subtitle = string.Join(" · ", new[] { assembly.Version, assembly.Isolation, assembly.Source }.Where(s => !string.IsNullOrEmpty(s)))
-            };
-
-            foreach (var type in TypesOf(assembly).Where(t => options.ShowMicrosoft || !IsMicrosoft(t)))
-            {
-                var typeMatches = assemblyMatches || (searching && Matches($"{type.TypeName} {type.FriendlyName} {type.Id}", options.Search));
-                var typeSteps = stepsByHandler[type.Id].Where(s => !searching || typeMatches || StepMatches(s, options.Search)).ToList();
-                if (typeSteps.Count == 0 && !(showEmpty && (!searching || typeMatches))) continue;
-
-                var typeNode = new PluginTreeNode($"type:{type.Id}", PluginNodeKind.Type, type.TypeName, type, type.Id, assemblyNode)
-                {
-                    Subtitle = type.IsWorkflowActivity ? "Workflow activity" : type.ShownFriendlyName
-                };
-                AddSteps(typeNode, typeSteps, result, bySequence: false, showHandler: false);
-                assemblyNode.Children.Add(typeNode);
-            }
-
-            if (assemblyNode.Children.Count == 0 && !(showEmpty && (!searching || assemblyMatches))) continue;
-            assemblyNode.StepCount = assemblyNode.Children.Sum(t => t.StepCount ?? 0);
-            result.Roots.Add(assemblyNode);
+            if (AssemblyNode(assembly, options, stepsByHandler, result) is { } assemblyNode) result.Roots.Add(assemblyNode);
         }
 
         foreach (var endpoint in Set.Endpoints.OrderBy(e => e.Name, Names))
         {
-            var endpointMatches = searching && Matches($"{endpoint.Name} {endpoint.Target} {endpoint.Id}", options.Search);
-            var endpointSteps = stepsByHandler[endpoint.Id].Where(s => !searching || endpointMatches || StepMatches(s, options.Search)).ToList();
-            if (endpointSteps.Count == 0 && !(showEmpty && (!searching || endpointMatches))) continue;
-
-            var node = new PluginTreeNode($"endpoint:{endpoint.Id}", PluginNodeKind.Endpoint, endpoint.Name, endpoint, endpoint.Id, null)
-            {
-                Subtitle = endpoint.Contract
-            };
-            AddSteps(node, endpointSteps, result, bySequence: false, showHandler: false);
-            result.Roots.Add(node);
+            if (EndpointNode(endpoint, options, stepsByHandler, result) is { } endpointNode) result.Roots.Add(endpointNode);
         }
 
         // Steps whose handler was not read: a type the account cannot see, or a handler of a kind not listed here.
@@ -319,12 +292,69 @@ public sealed class PluginRegistrationIndex
         }
     }
 
+    /// <summary>
+    /// Whether a group is listed: it has steps left, or it is listed empty because nothing narrows
+    /// the steps or its own name matches the search.
+    /// </summary>
+    private static bool IsListed(int count, PluginTreeOptions options, bool searching, bool matches) =>
+        count > 0 || (options.State == PluginStepStateFilter.All && (!searching || matches));
+
+    /// <summary>An assembly's node with its types and their steps; null when it is not listed.</summary>
+    private PluginTreeNode? AssemblyNode(
+        PluginAssemblyRegistration assembly, PluginTreeOptions options, ILookup<Guid, PluginStepRegistration> stepsByHandler, PluginTreeResult result)
+    {
+        var searching = !string.IsNullOrWhiteSpace(options.Search);
+        var assemblyMatches = searching && Matches($"{assembly.Name} {assembly.Id}", options.Search);
+        var assemblyNode = new PluginTreeNode($"assembly:{assembly.Id}", PluginNodeKind.Assembly, assembly.Name, assembly, assembly.Id, null)
+        {
+            Subtitle = string.Join(" · ", new[] { assembly.Version, assembly.Isolation, assembly.Source }.Where(s => !string.IsNullOrEmpty(s)))
+        };
+
+        foreach (var type in TypesOf(assembly).Where(t => options.ShowMicrosoft || !IsMicrosoft(t)))
+        {
+            var typeMatches = assemblyMatches || (searching && Matches($"{type.TypeName} {type.FriendlyName} {type.Id}", options.Search));
+            var typeSteps = stepsByHandler[type.Id].Where(s => !searching || typeMatches || StepMatches(s, options.Search)).ToList();
+            if (!IsListed(typeSteps.Count, options, searching, typeMatches)) continue;
+
+            var typeNode = new PluginTreeNode($"type:{type.Id}", PluginNodeKind.Type, type.TypeName, type, type.Id, assemblyNode)
+            {
+                Subtitle = type.IsWorkflowActivity ? "Workflow activity" : type.ShownFriendlyName
+            };
+            AddSteps(typeNode, typeSteps, result, bySequence: false, showHandler: false);
+            assemblyNode.Children.Add(typeNode);
+        }
+
+        if (!IsListed(assemblyNode.Children.Count, options, searching, assemblyMatches)) return null;
+        assemblyNode.StepCount = assemblyNode.Children.Sum(t => t.StepCount ?? 0);
+        return assemblyNode;
+    }
+
+    /// <summary>A service endpoint's node with its steps; null when it is not listed.</summary>
+    private PluginTreeNode? EndpointNode(
+        ServiceEndpointRegistration endpoint, PluginTreeOptions options, ILookup<Guid, PluginStepRegistration> stepsByHandler, PluginTreeResult result)
+    {
+        var searching = !string.IsNullOrWhiteSpace(options.Search);
+        var endpointMatches = searching && Matches($"{endpoint.Name} {endpoint.Target} {endpoint.Id}", options.Search);
+        var endpointSteps = stepsByHandler[endpoint.Id].Where(s => !searching || endpointMatches || StepMatches(s, options.Search)).ToList();
+        if (!IsListed(endpointSteps.Count, options, searching, endpointMatches)) return null;
+
+        var node = new PluginTreeNode($"endpoint:{endpoint.Id}", PluginNodeKind.Endpoint, endpoint.Name, endpoint, endpoint.Id, null)
+        {
+            Subtitle = endpoint.Contract
+        };
+        AddSteps(node, endpointSteps, result, bySequence: false, showHandler: false);
+        return node;
+    }
+
     /// <summary>Table then message, or message then table: only steps decide what appears.</summary>
     private void BuildByPair(
         PluginTreeOptions options, PluginTreeResult result,
         Func<PluginStepRegistration, string> outer, Func<PluginStepRegistration, string> inner,
-        PluginNodeKind outerKind, PluginNodeKind innerKind, string outerKey, string innerKey)
+        PluginNodeKind outerKind, PluginNodeKind innerKind)
     {
+        // "table" or "message", for the nodes' keys.
+        var outerKey = outerKind.ToString().ToLowerInvariant();
+        var innerKey = innerKind.ToString().ToLowerInvariant();
         var steps = FilteredSteps(options).Where(s => StepMatches(s, options.Search));
 
         foreach (var outerGroup in steps.GroupBy(outer, Names).OrderBy(g => SortLast(g.Key), Names))
@@ -360,8 +390,9 @@ public sealed class PluginRegistrationIndex
 
         foreach (var step in ordered)
         {
+            var rank = step.Rank is { } r ? $"rank {r}" : null;
             var subtitle = showHandler
-                ? string.Join(" · ", new[] { step.StageShown, step.ModeShown, step.Rank is { } r ? $"rank {r}" : null, step.Handler }
+                ? string.Join(" · ", new[] { step.StageShown, step.ModeShown, rank, step.Handler }
                     .Where(s => !string.IsNullOrEmpty(s)))
                 : step.Summary;
 
