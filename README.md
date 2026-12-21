@@ -28,8 +28,14 @@ straight into the maker portal.
   and holds its own account, so tabs in different tenants work simultaneously. *Switch account*,
   in the account menu at the top right, re-signs a single tab without touching the others.
 - **Solution picker** — defaults to the default solution; any visible solution can be selected.
+  **+ Solutions** beside it lists other solutions' objects too: tick them and press **Show**. An
+  object in several is listed once, and a **Solution** column (and the detail pane) says which of
+  them it is in. The tab remembers them, and **Only the picked solution** goes back to one. The
+  default solution, which holds everything, always lists alone. Failures' *Only …* filter, the
+  entity relationship diagram and solution documentation take every listed solution; deployment
+  settings and the readiness check work from the picked one.
   **Refresh** (F5) reads the solution list again, so one imported or created since connecting
-  appears, as well as re-reading the chosen solution's objects.
+  appears, as well as re-reading the chosen solutions' objects.
 - **Instant keyword search** — space-separated terms, all of which must match; matched against
   name, display name, schema name, object type, related table, owner and object id.
 - **Filters** — type, sub type, managed state and layer, each listing what is present with a count.

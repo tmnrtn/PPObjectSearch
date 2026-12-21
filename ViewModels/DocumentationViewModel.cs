@@ -58,11 +58,14 @@ public sealed class DocumentationViewModel : ObservableObject, IDisposable
 
         // The solution on screen, ticked - whether or not the list holds it yet.
         var solutions = session.Solutions.ToList();
-        if (session.SelectedSolution is { } selected && !solutions.Contains(selected)) solutions.Insert(0, selected);
+        foreach (var shown in session.ShownSolutions.Reverse())
+        {
+            if (!solutions.Contains(shown)) solutions.Insert(0, shown);
+        }
 
         foreach (var solution in solutions)
         {
-            var choice = new DocumentedSolution(solution) { IsChosen = ReferenceEquals(solution, session.SelectedSolution) };
+            var choice = new DocumentedSolution(solution) { IsChosen = session.ShownSolutions.Contains(solution) };
             choice.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(DocumentedSolution.IsChosen)) ChoicesChanged();

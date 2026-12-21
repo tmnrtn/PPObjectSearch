@@ -14,6 +14,9 @@ public sealed class TabState
     public string? AccountId { get; set; }
     public string? SolutionUniqueName { get; set; }
 
+    /// <summary>Other solutions listed beside it on the main screen, by unique name; null for none.</summary>
+    public List<string>? MoreSolutions { get; set; }
+
     /// <summary>
     /// The environment type last read for this tab, so its colour and badge show before it
     /// connects. Display only: the write guard always asks the Power Platform API afresh.
