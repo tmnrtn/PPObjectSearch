@@ -119,7 +119,7 @@ public sealed class AiWorkspace : IAiWorkspace
             .Where(i => Array.TrueForAll(terms, t => i.SearchIndex.Contains(t, StringComparison.Ordinal)))
             .ToList();
 
-        var solution = session.SelectedSolution?.FriendlyName ?? "the loaded solution";
+        var solution = session.SelectedSolution is null ? "the loaded solution" : session.ShownSolutionsLabel;
         if (matches.Count == 0) return $"Nothing in {solution} in {session.Title} matches \"{query}\".";
 
         var text = new StringBuilder(SearchHeading(matches.Count, solution, session.Title));
@@ -148,7 +148,9 @@ public sealed class AiWorkspace : IAiWorkspace
         }
         else
         {
-            text.Append("Solution: ").Append(session.SelectedSolution?.FriendlyName ?? "(none)").Append('\n');
+            text.Append(session.ShowsSeveralSolutions ? "Solutions: " : "Solution: ")
+                .Append(session.ShowsSeveralSolutions ? string.Join(", ", session.ShownSolutions.Select(s => s.FriendlyName)) : session.SelectedSolution?.FriendlyName ?? "(none)")
+                .Append('\n');
             if (!string.IsNullOrWhiteSpace(session.SearchText)) text.Append("Search: ").Append(session.SearchText).Append('\n');
 
             var shown = session.ItemsView.Cast<SolutionComponentItem>().ToList();

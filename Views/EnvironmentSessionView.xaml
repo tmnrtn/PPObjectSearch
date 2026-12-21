@@ -10,6 +10,8 @@
     </UserControl.InputBindings>
 
     <UserControl.Resources>
+        <!-- The session, for the grid's columns, which sit outside the visual tree. -->
+        <core:BindingProxy x:Key="SessionProxy" Data="{Binding}" />
         <!-- Detail pane key/value rows. -->
         <Style TargetType="TextBlock" x:Key="DetailKey">
             <Setter Property="Foreground" Value="{DynamicResource Muted}" />
@@ -144,6 +146,79 @@
                         </ComboBox.ItemContainerStyle>
                     </ComboBox>
 
+                    <!-- Other solutions listed beside the picked one: ticked in a list, read when Show is pressed. -->
+                    <Grid Margin="6,0,0,0">
+                        <ToggleButton x:Name="MoreSolutionsToggle" Padding="9,0"
+                                      Content="{Binding MoreSolutionsLabel}"
+                                      IsChecked="{Binding IsMoreSolutionsOpen}"
+                                      IsEnabled="{Binding CanAddSolutions}"
+                                      IsHitTestVisible="{Binding IsOpen, ElementName=MoreSolutionsPopup, Converter={StaticResource NotBool}}"
+                                      AutomationProperties.Name="Solutions listed beside the picked one"
+                                      ToolTipService.ShowOnDisabled="True">
+                            <ToggleButton.Style>
+                                <Style TargetType="ToggleButton" BasedOn="{StaticResource FilterToggle}">
+                                    <Setter Property="ToolTip" Value="List the objects of other solutions too, each object once" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ShowsSeveralSolutions}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Link}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                            <Setter Property="ToolTip" Value="{Binding ShownSolutionsLabel}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding CanAddSolutions}" Value="False">
+                                            <Setter Property="ToolTip" Value="The default solution already holds every object; pick another solution to list others beside it" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ToggleButton.Style>
+                        </ToggleButton>
+                        <Popup x:Name="MoreSolutionsPopup" PlacementTarget="{Binding ElementName=MoreSolutionsToggle}" Placement="Bottom"
+                               IsOpen="{Binding IsChecked, ElementName=MoreSolutionsToggle}" StaysOpen="False" AllowsTransparency="True"
+                               PopupAnimation="None">
+                            <Grid Margin="0,4,10,10">
+                                <Border Width="380" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border2}"
+                                        BorderThickness="1" CornerRadius="6" Padding="12,10">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="16" ShadowDepth="4" Direction="270" Opacity="0.18" />
+                                    </Border.Effect>
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,0,0,8">
+                                            <Run Text="Also list the objects of these solutions beside" /> <Run Text="{Binding SelectedSolution.FriendlyName, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=". An object in several is listed once, saying which it is in." />
+                                        </TextBlock>
+                                        <TextBox Margin="0,0,0,6" core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Filter solutions by name"
+                                                 AutomationProperties.Name="Filter solutions"
+                                                 Text="{Binding MoreSolutionFilter, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
+                                        <ListBox ItemsSource="{Binding MoreSolutionChoicesView}" MaxHeight="300"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                 AutomationProperties.Name="Solutions to list">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox IsChecked="{Binding IsChosen}" Margin="0,3"
+                                                              AutomationProperties.Name="{Binding Solution.FriendlyName}">
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Solution.DisplayLabel}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource Muted}"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                    </CheckBox>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <DockPanel Margin="0,10,0,0">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Show" Padding="14,0"
+                                                    Command="{Binding ApplyMoreSolutionsCommand}"
+                                                    ToolTip="List the ticked solutions' objects beside the picked one's" />
+                                            <Button Style="{StaticResource LinkButton}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                    Content="Only the picked solution" Command="{Binding ClearMoreSolutionsCommand}"
+                                                    Visibility="{Binding ShowsSeveralSolutions, Converter={StaticResource BoolToVis}}" />
+                                        </DockPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Popup>
+                    </Grid>
+
                     <!-- What can be done with the solution picked: the shell's view model rides in Tag for Readiness. -->
                     <Button Margin="12,0,0,0" Padding="9,0" core:Ui.OpensMenu="True"
                             Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
@@ -161,11 +236,11 @@
                                 <MenuItem Header="Entity relationship diagram…" Command="{Binding EntityDiagramCommand}"
                                           ToolTip="Draw the tables of the selected solution, and any others you tick, with the lookups and many-to-many relationships between them - and save it as SVG, PNG or Mermaid" />
                                 <MenuItem Header="Deployment settings…" Command="{Binding ExportDeploymentSettingsCommand}"
-                                          ToolTip="Write the settings file pac solution import --settings-file takes for the selected solution: a value for each environment variable and a connection for each connection reference - this environment's, or blank as a template." />
+                                          ToolTip="Write the settings file pac solution import --settings-file takes for the picked solution: a value for each environment variable and a connection for each connection reference - this environment's, or blank as a template." />
                                 <MenuItem Header="Readiness check…" InputGestureText="Ctrl+Shift+R"
                                           Command="{Binding PlacementTarget.Tag.ReadinessCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
                                           CommandParameter="{Binding}"
-                                          ToolTip="Will the selected solution import cleanly into another environment, and work there?" />
+                                          ToolTip="Will the picked solution import cleanly into another environment, and work there?" />
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
@@ -604,6 +679,11 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
+                    <!-- Which of the listed solutions an object is in: shown only while several are listed. -->
+                    <DataGridTextColumn Header="Solution" Binding="{Binding InSolutions}" Width="160" SortMemberPath="InSolutions"
+                                        ElementStyle="{StaticResource CellMuted}"
+                                        Visibility="{Binding Data.ShowsSeveralSolutions, Source={StaticResource SessionProxy}, Converter={StaticResource BoolToVis}}" />
+
                     <DataGridTemplateColumn Header="Type" Width="150" SortMemberPath="ComponentTypeName">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
@@ -693,6 +773,10 @@
                                     <TextBlock Text="{Binding SecondaryLabel}" Style="{StaticResource Mono}"
                                                Foreground="{DynamicResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"
                                                Visibility="{Binding SecondaryLabel, Converter={StaticResource EmptyToCollapsed}}" />
+                                    <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="11"
+                                               Visibility="{Binding InSolutions, Converter={StaticResource EmptyToCollapsed}}">
+                                        <Run Text="In" /> <Run Text="{Binding InSolutions, Mode=OneWay}" Foreground="{DynamicResource Text}" />
+                                    </TextBlock>
 
                                     <WrapPanel Margin="0,8,0,0">
                                         <ContentControl Style="{StaticResource Chip}" Margin="0,0,4,4">

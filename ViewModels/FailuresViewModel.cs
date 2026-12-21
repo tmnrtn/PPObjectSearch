@@ -219,7 +219,9 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
     /// <summary>A solution other than the default one is on screen, so failures can be narrowed to it.</summary>
     public bool HasSolution => _session.SelectedSolution is { IsDefaultSolution: false };
 
-    public string SolutionLabel => HasSolution ? $"Only {_session.SelectedSolution!.DisplayLabel}" : string.Empty;
+    public string SolutionLabel => HasSolution
+        ? $"Only {(_session.ShowsSeveralSolutions ? _session.ShownSolutionsLabel : _session.SelectedSolution!.DisplayLabel)}"
+        : string.Empty;
 
     private bool _solutionOnly;
     /// <summary>Only the flows, workflows and plug-ins in the solution on screen - read again when changed.</summary>
@@ -234,7 +236,7 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
 
     private void OnSessionChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is not (nameof(EnvironmentSessionViewModel.SelectedSolution) or null)) return;
+        if (e.PropertyName is not (nameof(EnvironmentSessionViewModel.SelectedSolution) or nameof(EnvironmentSessionViewModel.ShownSolutions) or null)) return;
         OnPropertyChanged(nameof(HasSolution));
         OnPropertyChanged(nameof(SolutionLabel));
     }
@@ -294,7 +296,7 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
             : "Include flow runs, workflow jobs or plug-ins above.",
         _ when _unread.Count > 0 => PartlyReadText(_read, _unread),
         _ when SolutionOnly && HasSolution =>
-            $"Nothing in {_session.SelectedSolution?.DisplayLabel} failed in this period. Try a longer period, or the whole environment.",
+            $"Nothing in {(_session.ShowsSeveralSolutions ? _session.ShownSolutionsLabel : _session.SelectedSolution?.DisplayLabel)} failed in this period. Try a longer period, or the whole environment.",
         _ => "Nothing failed in this period. Try a longer period, or include more sources."
     };
 
