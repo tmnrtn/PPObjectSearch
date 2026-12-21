@@ -108,7 +108,7 @@
                 <!-- Not connected: URL + Connect. -->
                 <StackPanel Orientation="Horizontal"
                             Visibility="{Binding IsConnected, Converter={StaticResource NotBoolToVis}}">
-                    <TextBox AutomationProperties.Name="https://contoso.crm11.dynamics.com" x:Name="EnvironmentBox" Width="340"
+                    <TextBox AutomationProperties.Name="Environment URL" x:Name="EnvironmentBox" Width="340"
                              core:Ui.Placeholder="https://contoso.crm11.dynamics.com"
                              Text="{Binding EnvironmentUrl, UpdateSourceTrigger=PropertyChanged}"
                              ToolTip="e.g. https://contoso.crm11.dynamics.com">
@@ -123,7 +123,7 @@
                 <!-- Connected: solution + refresh. -->
                 <StackPanel Orientation="Horizontal"
                             Visibility="{Binding IsConnected, Converter={StaticResource BoolToVis}}">
-                    <ComboBox MinWidth="250" MaxWidth="360"
+                    <ComboBox MinWidth="180" MaxWidth="360"
                               core:Ui.InlineLabel="Solution"
                               ItemsSource="{Binding SolutionsView}"
                               SelectedItem="{Binding SelectedSolution}"
@@ -187,7 +187,7 @@
                                        VerticalAlignment="Center" />
                         </Border>
                         <TextBlock Text="{Binding AccountName}" Foreground="{DynamicResource Muted}" Margin="6,0,0,0"
-                                   MaxWidth="220" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                   MaxWidth="160" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="8" Margin="8,1,0,0"
                                    Foreground="{DynamicResource Muted}" />
                     </StackPanel>
@@ -223,16 +223,22 @@
         </Grid>
 
         <!-- ============================================================ toolbar -->
-        <Grid Grid.Row="1" Margin="16,0,16,10">
+        <!-- The search box and filters take the room the buttons leave, and wrap onto a second line when narrow. -->
+        <Grid Grid.Row="1" Margin="16,0,16,4">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <WrapPanel Grid.Column="0" Orientation="Horizontal">
+                <WrapPanel.Resources>
+                    <!-- Each filter keeps a gap beneath it, so a wrapped line does not touch the one above. -->
+                    <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+                        <Setter Property="Margin" Value="0,0,6,6" />
+                    </Style>
+                </WrapPanel.Resources>
                 <!-- Esc, ↑↓ and Enter are handled in code: they drive the dropdown first. -->
-                <TextBox AutomationProperties.Name="Search" x:Name="SearchBox" Width="280" Margin="0,0,6,0"
+                <TextBox AutomationProperties.Name="Search objects" x:Name="SearchBox" Width="280" Margin="0,0,6,6"
                          core:Ui.Icon="&#xE721;" core:Ui.KeyHint="Esc" core:Ui.Placeholder="Search"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                          GotKeyboardFocus="SearchBox_GotKeyboardFocus"
@@ -365,7 +371,7 @@
                     </Grid>
                 </Popup>
 
-                <ComboBox MinWidth="120" MaxWidth="260" Margin="0,0,6,0" Padding="7,0"
+                <ComboBox MinWidth="120" MaxWidth="260" Padding="7,0"
                           core:Ui.InlineLabel="Type" core:Ui.Placeholder="All types"
                           core:Ui.IsActive="{Binding SelectedTypeFilter.IsAll, Converter={StaticResource IsFalse}}"
                           ItemsSource="{Binding TypeFiltersView}"
@@ -378,7 +384,7 @@
                           IsEnabled="{Binding IsConnected}"
                           ToolTip="Object type. Type to narrow the list." />
 
-                <ComboBox Margin="0,0,6,0" Padding="7,0"
+                <ComboBox Padding="7,0"
                           core:Ui.InlineLabel="Sub type"
                           core:Ui.SelectionText="{Binding SelectedSubTypeFilter.ShortLabel}"
                           core:Ui.IsActive="{Binding SelectedSubTypeFilter.IsAll, Converter={StaticResource IsFalse}}"
@@ -388,7 +394,7 @@
                           IsEnabled="{Binding HasSubTypes}"
                           ToolTip="Categorisation within the selected object type, e.g. cloud flow or business rule for a process." />
 
-                <ComboBox Margin="0,0,6,0" Padding="7,0"
+                <ComboBox Padding="7,0"
                           core:Ui.InlineLabel="State"
                           core:Ui.SelectionText="{Binding SelectedStateFilter.ShortLabel}"
                           core:Ui.IsActive="{Binding SelectedStateFilter.IsAll, Converter={StaticResource IsFalse}}"
@@ -398,7 +404,7 @@
                           IsEnabled="{Binding IsConnected}"
                           ToolTip="Managed and unmanaged" />
 
-                <ComboBox Margin="0,0,6,0" Padding="7,0"
+                <ComboBox Padding="7,0"
                           core:Ui.InlineLabel="Layer"
                           core:Ui.SelectionText="{Binding SelectedLayerFilter.ShortLabel}"
                           core:Ui.IsActive="{Binding SelectedLayerFilter.IsAll, Converter={StaticResource IsFalse}}"
@@ -420,7 +426,7 @@
                 </ComboBox>
 
                 <!-- On: the active filter look, like the boxes beside it. -->
-                <ToggleButton Style="{StaticResource FilterToggle}" Margin="0,0,6,0" IsChecked="{Binding FavouritesOnly}"
+                <ToggleButton Style="{StaticResource FilterToggle}" Margin="0,0,6,6" IsChecked="{Binding FavouritesOnly}"
                               IsEnabled="{Binding IsConnected}" ToolTip="Show only starred objects"
                               AutomationProperties.Name="Favourites only">
                     <StackPanel Orientation="Horizontal">
@@ -430,12 +436,12 @@
                     </StackPanel>
                 </ToggleButton>
 
-                <Button Style="{StaticResource LinkButton}" Content="Clear" Command="{Binding ClearFiltersCommand}"
+                <Button Style="{StaticResource LinkButton}" Content="Clear" Command="{Binding ClearFiltersCommand}" Margin="0,0,0,6"
                         Visibility="{Binding HasActiveFilters, Converter={StaticResource BoolToVis}}" />
             </WrapPanel>
 
             <!-- The environment's own tools (solution history, admin) are in the sidebar; solution tools in the header. -->
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,6">
                 <Button Content="Check layers"
                         Command="{Binding CheckUnmanagedLayersCommand}"
                         ToolTip="Queries Dataverse's solution layers for every object currently on screen that hasn't been checked yet - one request per object, so narrowing the filters first is faster. Results are kept until the environment reconnects." />
@@ -443,9 +449,25 @@
                         Command="{Binding CancelLayerCheckCommand}"
                         Visibility="{Binding IsCheckingLayers, Converter={StaticResource BoolToVis}}"
                         ToolTip="Stop checking layers" />
-                <Button Content="Export CSV…" Margin="6,0,0,0"
-                        Command="{Binding ExportCsvCommand}"
-                        ToolTip="Exports the rows currently on screen, filters and all." />
+                <Button Margin="6,0,0,0" core:Ui.OpensMenu="True" AutomationProperties.Name="Export"
+                        ToolTip="The rows on screen, filters and all - as a table or a CSV file">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Export" VerticalAlignment="Center" />
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="8" Margin="7,1,0,0"
+                                   Foreground="{DynamicResource Muted}" />
+                    </StackPanel>
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Copy" />
+                            <MenuItem Header="Rows as table" Command="{Binding CopyRowsAsTableCommand}"
+                                      ToolTip="The rows on screen, tab-separated with a header row - pastes into Excel as a table" />
+                            <Separator />
+                            <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Save" />
+                            <MenuItem Header="CSV…" Command="{Binding ExportCsvCommand}"
+                                      ToolTip="The rows on screen, filters and all" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
                 <Button AutomationProperties.Name="Show or hide the detail pane" Content="&#xE8A0;" Margin="6,0,0,0"
                         Command="{Binding ToggleDetailPaneCommand}"
                         ToolTip="Show or hide the detail pane">
@@ -502,8 +524,8 @@
                     <ContextMenu>
                         <!-- Open · copy · the selection · then, kept apart at the bottom, what writes. -->
                         <MenuItem Header="Open details" Command="{Binding ShowDetailsCommand}" FontWeight="SemiBold"
-                                  InputGestureText="Double-click" />
-                        <MenuItem Header="Open in maker portal" Command="{Binding OpenLinkCommand}" />
+                                  InputGestureText="Enter" />
+                        <MenuItem Header="Open in maker portal ↗" Command="{Binding OpenLinkCommand}" />
                         <MenuItem Header="Audit history" Command="{Binding AuditHistoryCommand}"
                                   ToolTip="Who changed it and how - each audited change, where Dataverse auditing records it"
                                   Visibility="{Binding CanShowAuditHistory, Converter={StaticResource BoolToVis}}" />
@@ -609,14 +631,14 @@
                     <DataGridTemplateColumn Header="Layer" Width="144" SortMemberPath="UnmanagedLayerLabel">
                         <DataGridTemplateColumn.HeaderStyle>
                             <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
-                                <Setter Property="ToolTip" Value="Whether the object has an unmanaged layer. — until Check layers has been run." />
+                                <Setter Property="ToolTip" Value="Whether the object has an unmanaged layer. Not checked until Check layers has been run." />
                             </Style>
                         </DataGridTemplateColumn.HeaderStyle>
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Margin="8,0" VerticalAlignment="Center">
                                     <Ellipse x:Name="LayerDot" Style="{StaticResource Dot}" Margin="0,1,6,0" Visibility="Collapsed" />
-                                    <TextBlock x:Name="LayerText" Text="—" Foreground="{DynamicResource Muted}"
+                                    <TextBlock x:Name="LayerText" Text="Not checked" Foreground="{DynamicResource Muted}"
                                                TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                                 <DataTemplate.Triggers>
@@ -684,7 +706,7 @@
                                         <ContentControl Margin="0,0,4,4">
                                             <ContentControl.Style>
                                                 <Style TargetType="ContentControl" BasedOn="{StaticResource Chip}">
-                                                    <Setter Property="Content" Value="Not checked for layers" />
+                                                    <Setter Property="Content" Value="Not checked" />
                                                     <Setter Property="Foreground" Value="{DynamicResource Muted}" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding HasUnmanagedLayer}" Value="True">
@@ -710,9 +732,9 @@
                                         </Grid.ColumnDefinitions>
                                         <!-- Details is where the app does its work, so it leads; the portal is a step away. -->
                                         <Button Style="{StaticResource PrimaryButton}" Content="Open details"
-                                                ToolTip="Solutions, layers and dependencies - and runs, design, source or columns, by type (double-click a row)"
+                                                ToolTip="Solutions, layers and dependencies - and runs, design, source or columns, by type (Enter or double-click a row)"
                                                 Command="{Binding DataContext.ShowDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
-                                        <Button Grid.Column="1" Content="Open in maker portal" Margin="6,0,0,0"
+                                        <Button Grid.Column="1" Content="Open in maker portal ↗" Margin="6,0,0,0"
                                                 ToolTip="Open this object in make.powerapps.com"
                                                 Command="{Binding DataContext.OpenLinkCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                                     </Grid>
@@ -774,6 +796,8 @@
                                     <TextBlock Text="{Binding ErrorLine}" FontSize="11" Foreground="{DynamicResource Red}"
                                                Margin="0,6,0,0" TextWrapping="Wrap" MaxHeight="44" TextTrimming="CharacterEllipsis"
                                                ToolTip="{Binding Run.ErrorMessage}"
+                                               core:CopyOnClick.IsEnabled="True" core:CopyOnClick.Text="{Binding Run.ErrorMessage}"
+                                               AutomationProperties.Name="{Binding Run.ErrorMessage}"
                                                Visibility="{Binding ErrorLine, Converter={StaticResource EmptyToCollapsed}}" />
                                 </StackPanel>
                             </Border>
@@ -785,7 +809,9 @@
                                 <TextBlock Text="{Binding DataContext.SelectedVariableValue, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                            ToolTip="{Binding DataContext.SelectedVariable.EffectiveSource, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                            FontFamily="{StaticResource MonoFont}" FontSize="11" Margin="0,4,0,0"
-                                           TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis" />
+                                           TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis"
+                                           core:CopyOnClick.IsEnabled="True"
+                                           core:CopyOnClick.Text="{Binding DataContext.SelectedVariableValue, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                             </StackPanel>
 
                             <!-- Straight to a tab of the details window. -->
