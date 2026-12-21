@@ -121,6 +121,19 @@ public class EnvironmentAdminNavigationTests
     // ---------------------------------------------------------------- users
 
     [Fact]
+    public async Task The_admin_centre_cannot_be_opened_before_the_environment_id_is_known()
+    {
+        var admin = Admin(Handler());
+        await admin.LoadAsync();
+
+        admin.Users.SelectedUser = admin.Users.Items[0];
+        await Settle(admin);
+
+        Assert.False(admin.Users.OpenInAdminCenterCommand.CanExecute(null));
+        Assert.Contains("environment id could not be resolved", admin.Users.AdminCenterToolTip);
+    }
+
+    [Fact]
     public async Task Disabled_users_can_be_listed_alone_and_cleared_filters_fall_back_to_all()
     {
         var admin = Admin(Handler());

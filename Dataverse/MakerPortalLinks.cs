@@ -187,6 +187,19 @@ public sealed class MakerPortalLinkBuilder
     }
 
     /// <summary>
+    /// The environment's page in the Power Platform admin centre, as the admin API's own clientUris
+    /// give it. The admin centre has no documented link to one user, so this is as close as it gets.
+    /// China's admin centre is not known here, so it has no link.
+    /// </summary>
+    public static string? BuildAdminCenterUrl(string? environmentId, Core.Cloud? cloud = null)
+    {
+        if (string.IsNullOrWhiteSpace(environmentId)) return null;
+        if ((cloud ?? Core.Clouds.Public).AdminPortal is not { } admin) return null;
+
+        return admin + "/environments/" + Uri.EscapeDataString(environmentId.Trim()) + "/hub";
+    }
+
+    /// <summary>
     /// The category lives on SubType - every process reports its type as "Process". Dataverse
     /// labels category 5 "Modern Flow"; the portals call it a cloud flow, so accept either.
     /// </summary>
