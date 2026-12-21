@@ -262,4 +262,96 @@ public class SolutionHistoryViewModelTests
 
         Assert.Equal(before, history.Status);
     }
+
+    // ---------------------------------------------------------------- opening, copying, the empty list
+
+    [Fact]
+    public async Task Enter_or_a_double_click_on_an_import_opens_its_log_and_on_anything_else_does_nothing()
+    {
+        var history = await Loaded(History());
+        var opened = new List<SolutionHistoryEntry>();
+        history.ShowImportLog = opened.Add;
+        var import = history.Entries[1];
+        var uninstall = history.Entries[2];
+
+        Assert.True(history.OpenRowCommand.CanExecute(import));
+        Assert.False(history.OpenRowCommand.CanExecute(uninstall));
+
+        history.OpenRowCommand.Execute(import);
+        history.SelectedEntry = history.Entries[0];
+        history.OpenRowCommand.Execute(null);
+
+        Assert.Equal([import, history.Entries[0]], opened);
+    }
+
+    [Fact]
+    public async Task The_operations_shown_copy_as_a_table()
+    {
+        var set = PPObjectSearch.Core.ClipboardText.Set;
+        string? copied = null;
+        PPObjectSearch.Core.ClipboardText.Set = text => copied = text;
+        try
+        {
+            var history = await Loaded(History());
+            history.StatusFilter = SolutionHistoryFilter.Imports;
+
+            history.CopyRowsCommand.Execute(null);
+
+            var lines = copied!.Split(Environment.NewLine);
+            Assert.StartsWith("Result\tSolution\tVersion\tOperation\t", lines[0]);
+            Assert.Equal(3, lines.Length);
+            Assert.Equal("Copied 2 rows as a table.", history.Status);
+        }
+        finally
+        {
+            PPObjectSearch.Core.ClipboardText.Set = set;
+        }
+    }
+
+    [Fact]
+    public async Task The_empty_list_says_whether_it_is_reading_failed_hidden_or_nothing_recorded()
+    {
+        var gate = new TaskCompletionSource<HttpResponseMessage>();
+        var history = History(new FakeHttpHandler().OnAsync(HttpMethod.Get, Route, _ => gate.Task));
+        Assert.Equal("Not read yet", history.EmptyHeading);
+
+        var load = history.LoadAsync();
+        Assert.True(history.IsEmpty);
+        Assert.Equal("Reading the solution history…", history.EmptyHeading);
+
+        gate.SetResult(FakeHttpHandler.Json("""{"value":[]}"""));
+        await load;
+        Assert.Equal("No solution operations recorded", history.EmptyHeading);
+        Assert.False(history.CanClearFilters);
+    }
+
+    [Fact]
+    public async Task A_search_that_hides_everything_offers_to_clear_it()
+    {
+        var history = await Loaded(History());
+        history.StatusFilter = SolutionHistoryFilter.Failed;
+        history.SearchText = "nothing like this";
+
+        Assert.True(history.IsEmpty);
+        Assert.Equal("No operations match", history.EmptyHeading);
+        Assert.True(history.CanClearFilters);
+
+        history.ClearFiltersCommand.Execute(null);
+
+        Assert.Equal(string.Empty, history.SearchText);
+        Assert.Equal(SolutionHistoryFilter.All, history.StatusFilter);
+        Assert.False(history.IsEmpty);
+        Assert.Equal("5 of 5", history.Summary);
+    }
+
+    [Fact]
+    public async Task A_failed_read_gives_its_reason_in_place_of_the_list()
+    {
+        var history = History(new FakeHttpHandler().OnError(HttpMethod.Get, Route, HttpStatusCode.Forbidden, "No privilege"));
+
+        await history.LoadAsync();
+
+        Assert.Equal("The solution history was not read", history.EmptyHeading);
+        Assert.Contains("No privilege", history.LoadError);
+    }
 }
