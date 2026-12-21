@@ -49,6 +49,8 @@ public sealed partial class DataverseClient
         public List<(string Role, IReadOnlySet<string> Privileges)>? RolePrivileges { get; set; }
         public IReadOnlyList<OverviewTreeLine>? Sitemap { get; set; }
         public List<IReadOnlyList<string?>>? CheckerIssues { get; set; }
+        /// <summary>For each checker issue, the components it needs that the app does not include - all of them.</summary>
+        public List<IReadOnlyList<string>>? CheckerNeeded { get; set; }
         public OverviewTable? Commands { get; set; }
         public OverviewTable? Settings { get; set; }
         public OverviewTable? Scripts { get; set; }
@@ -712,7 +714,23 @@ public sealed partial class DataverseClient
     {
         using var doc = await GetOneAsync($"ValidateApp(AppModuleId={app.Id})", ct).ConfigureAwait(false);
         app.CheckerIssues = CheckerIssues(doc.RootElement);
+        app.CheckerNeeded = CheckerNeeded(doc.RootElement);
     }
+
+    /// <summary>For each issue, in <see cref="CheckerIssues"/>'s order, every component it needs that the app does not include.</summary>
+    internal static List<IReadOnlyList<string>> CheckerNeeded(JsonElement root)
+    {
+        var response = root.TryGetProperty("AppValidationResponse", out var r) ? r : root;
+        if (!response.TryGetProperty("ValidationIssueList", out var list) || list.ValueKind != JsonValueKind.Array) return [];
+
+        return list.EnumerateArray().Select(issue => (IReadOnlyList<string>)RequiredNames(issue)).ToList();
+    }
+
+    /// <summary>The components an issue says are required, by type and name, each once.</summary>
+    private static List<string> RequiredNames(JsonElement issue) =>
+        issue.TryGetProperty("RequiredComponents", out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Select(RequiredName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+            : [];
 
     /// <summary>A ValidateApp response's issues as severity, message and the component it is about.</summary>
     internal static List<IReadOnlyList<string?>> CheckerIssues(JsonElement root)
@@ -748,9 +766,7 @@ public sealed partial class DataverseClient
     /// </summary>
     internal static string RequiredMessage(JsonElement issue)
     {
-        var required = issue.TryGetProperty("RequiredComponents", out var list) && list.ValueKind == JsonValueKind.Array
-            ? list.EnumerateArray().Select(RequiredName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList()
-            : [];
+        var required = RequiredNames(issue);
 
         if (required.Count > 0)
         {
@@ -783,19 +799,28 @@ public sealed partial class DataverseClient
     /// <summary>The app checker's issues and this tab's own - an app turned off, sitemap items no role shows or that open tables the app lacks.</summary>
     private static OverviewTable? Checks(AppReading app)
     {
-        var rows = new List<IReadOnlyList<string?>>();
-        if (app.IsInactive) rows.Add(["Warning", "The app is turned off (Inactive), so no one can open it", null]);
+        // Each issue with the components it needs, so the part can list them all.
+        var rows = new List<(IReadOnlyList<string?> Row, IReadOnlyList<string> Needed)>();
+        if (app.IsInactive) rows.Add((["Warning", "The app is turned off (Inactive), so no one can open it", "App"], []));
 
         foreach (var line in app.Sitemap ?? [])
         {
             foreach (var note in line.Notes.Where(n => n.Kind == OverviewNoteKind.Problem))
             {
-                rows.Add(["Warning", $"Navigation item: {note.Text}", line.Text]);
+                rows.Add((["Warning", $"Navigation item: {note.Text}", $"Navigation: {line.Text}"], []));
             }
         }
 
-        if (app.CheckerIssues is { } issues) rows.AddRange(issues);
-        else if (rows.Count == 0) return null;
+        if (app.CheckerIssues is { } issues)
+        {
+            rows.AddRange(issues.Select((issue, i) => (issue, app.CheckerNeeded is { } needed && i < needed.Count ? needed[i] : (IReadOnlyList<string>)[])));
+        }
+        else if (rows.Count == 0)
+        {
+            return null;
+        }
+
+        var ordered = rows.OrderBy(r => r.Row[0] == "Error" ? 0 : 1).ToList();
 
         return new OverviewTable
         {
@@ -804,7 +829,8 @@ public sealed partial class DataverseClient
                 ? "The app checker could not be run, so only this tab's own checks are shown."
                 : "Dataverse's app checker - the app designer's Check - and this tab's own checks of the sitemap.",
             Columns = ["Severity", "Issue", "Component"],
-            Rows = rows.OrderBy(r => r[0] == "Error" ? 0 : 1).ToList()
+            Rows = ordered.Select(r => r.Row).ToList(),
+            Needed = ordered.Select(r => r.Needed).ToList()
         };
     }
 

@@ -156,6 +156,9 @@ public sealed class AppSettings
     /// <summary>Whether the main window's object detail pane is showing.</summary>
     public bool IsDetailPaneOpen { get; set; } = true;
 
+    /// <summary>Whether the main window's sidebar is folded to a rail of icons (Ctrl+B).</summary>
+    public bool IsSidebarCollapsed { get; set; }
+
     /// <summary>
     /// The browser profile each environment's links and sign-ins open in, keyed by host. An
     /// environment without an entry uses the system default browser.

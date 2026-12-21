@@ -137,6 +137,10 @@
                     </StackPanel>
                     <Button.ContextMenu>
                         <ContextMenu>
+                            <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Copy" />
+                            <MenuItem Header="Rows as table" Command="{Binding CopyTableCommand}"
+                                      ToolTip="The rows shown on this tab, to paste into a spreadsheet, email or chat" />
+                            <Separator />
                             <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Save" />
                             <MenuItem Header="CSV: the rows shown on this tab…" Command="{Binding ExportCsvCommand}" />
                         </ContextMenu>
@@ -157,7 +161,7 @@
                             <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="10,0">
                                 <DockPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
-                                <Button AutomationProperties.Name="{Binding BackToolTip}" Content="&#xE72B;" Width="26" Height="26" Command="{Binding BackCommand}"
+                                <Button AutomationProperties.Name="{Binding BackToolTip}" Content="&#xE72B;" Width="28" Height="28" Command="{Binding BackCommand}"
                                         ToolTip="{Binding BackToolTip}" ToolTipService.ShowOnDisabled="True">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
@@ -173,7 +177,7 @@
                                         </Style>
                                     </Button.Style>
                                 </Button>
-                                <Button AutomationProperties.Name="{Binding ForwardToolTip}" Content="&#xE72A;" Width="26" Height="26" Margin="2,0,0,0" Command="{Binding ForwardCommand}"
+                                <Button AutomationProperties.Name="{Binding ForwardToolTip}" Content="&#xE72A;" Width="28" Height="28" Margin="2,0,0,0" Command="{Binding ForwardCommand}"
                                         ToolTip="{Binding ForwardToolTip}" ToolTipService.ShowOnDisabled="True">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource GhostButton}">
@@ -209,15 +213,12 @@
                         </Grid.RowDefinitions>
 
                         <StackPanel Grid.Row="0">
-                            <Grid Margin="16,10,16,10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <!-- Search first, so it is never the one that wraps; the filters wrap below it in a narrow window. -->
+                            <core:ToolbarPanel Margin="16,10,16,10">
+                                <TextBox core:ToolbarPanel.Fill="True" MinWidth="240" Height="30"
+                                         AutomationProperties.Name="Name, email, UPN, title, object id or app id"
+                                         core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Name, email, UPN, title, object id or app id"
+                                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
                                 <Border Style="{StaticResource Segmented}">
                                     <StackPanel Orientation="Horizontal">
@@ -233,13 +234,13 @@
                                 </StackPanel>
                             </Border>
 
-                            <ComboBox Grid.Column="1" Margin="8,0,0,0" MinWidth="120" Padding="7,0"
+                            <ComboBox MinWidth="120" Padding="7,0"
                                       core:Ui.InlineLabel="Type" ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding SelectedType}"
                                       ToolTip="Application user, or the access mode: Read-Write, Administrative, Read, Non-interactive…" />
-                            <ComboBox Grid.Column="2" Margin="8,0,0,0" MinWidth="150" MaxWidth="300" Padding="7,0"
+                            <ComboBox MinWidth="150" MaxWidth="300" Padding="7,0"
                                       core:Ui.InlineLabel="Business unit" ItemsSource="{Binding UnitOptions}" SelectedItem="{Binding SelectedUnit}" />
                             <!-- Licences to filter by, read from Entra the first time it opens; several can be ticked, so not a combo box. -->
-                            <Grid Grid.Column="3" Margin="8,0,0,0">
+                            <Grid>
                                 <ToggleButton x:Name="LicenseToggle" Padding="8,0"
                                               IsChecked="{Binding IsLicensePickerOpen}"
                                               IsHitTestVisible="{Binding IsOpen, ElementName=LicensePopup, Converter={StaticResource NotBool}}"
@@ -333,11 +334,7 @@
                                 </Popup>
                             </Grid>
 
-                            <TextBox AutomationProperties.Name="Name, email, UPN, title, object id or app id" Grid.Column="4" Height="30" Margin="8,0,0,0"
-                                     core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Name, email, UPN, title, object id or app id"
-                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
-
-                        </Grid>
+                            </core:ToolbarPanel>
                         <!-- Users a search or the licence filter finds, but the status filter hides. -->
                         <ContentControl Style="{StaticResource Notice}" Margin="16,0,16,10" />
                         </StackPanel>
@@ -406,8 +403,27 @@
                                         </Grid.RowDefinitions>
 
                                         <StackPanel Grid.Row="0" Margin="16,14,16,10">
-                                            <TextBlock Text="{Binding SelectedUser.FullName}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
-                                                       core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                            <DockPanel>
+                                                <!-- The ids people paste elsewhere, without opening Details. -->
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" VerticalAlignment="Top" Margin="8,0,0,0"
+                                                        core:Ui.OpensMenu="True" AutomationProperties.Name="Copy an id"
+                                                        ToolTip="Copy the user's Entra object id, their id in this environment, or their app id">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Text="Copy id" VerticalAlignment="Center" />
+                                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="8" Margin="6,1,0,0"
+                                                                   Foreground="{DynamicResource Muted}" />
+                                                    </StackPanel>
+                                                    <Button.ContextMenu>
+                                                        <ContextMenu>
+                                                            <MenuItem Header="Entra object id" Command="{Binding CopyUserIdCommand}" CommandParameter="Entra" />
+                                                            <MenuItem Header="User id (systemuserid)" Command="{Binding CopyUserIdCommand}" CommandParameter="User" />
+                                                            <MenuItem Header="App id" Command="{Binding CopyUserIdCommand}" CommandParameter="App" />
+                                                        </ContextMenu>
+                                                    </Button.ContextMenu>
+                                                </Button>
+                                                <TextBlock Text="{Binding SelectedUser.FullName}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                           core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                            </DockPanel>
                                             <TextBlock Text="{Binding SelectedUser.DomainName}" Style="{StaticResource Mono}" Foreground="{DynamicResource Muted}"
                                                        Margin="0,2,0,0" TextWrapping="Wrap" core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
                                             <WrapPanel Margin="0,8,0,0">
@@ -415,20 +431,15 @@
                                                 <ContentControl Style="{StaticResource UserStatusPill}" Margin="0,0,4,4" DataContext="{Binding SelectedUser}" />
                                             </WrapPanel>
 
-                                            <!-- Two pairs to a row; the long values span. -->
+                                            <!-- The four facts asked about most; the rest is under Details. -->
                                             <Grid Margin="0,6,0,0">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="90" />
                                                     <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="96" />
+                                                    <ColumnDefinition Width="80" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
                                                     <RowDefinition Height="Auto" />
                                                     <RowDefinition Height="Auto" />
                                                 </Grid.RowDefinitions>
@@ -443,70 +454,24 @@
                                                 <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource DetailValue}" Margin="0,0,10,6"
                                                            Text="{Binding SelectedUser.LicenseType, TargetNullValue=—}"
                                                            ToolTip="The licence type on the user record in Dataverse - not the licences they hold in Entra, which Licences below lists." />
-                                                <TextBlock Grid.Row="1" Grid.Column="2" Text="Email" Style="{StaticResource DetailKey}" />
-                                                <TextBlock Grid.Row="1" Grid.Column="3" Margin="0,0,0,6" TextTrimming="CharacterEllipsis"
-                                                           Text="{Binding SelectedUser.Email, TargetNullValue=—}" ToolTip="{Binding SelectedUser.Email}"
-                                                           core:CopyOnClick.IsEnabled="True" />
-                                                <TextBlock Grid.Row="2" Text="Last sign-in" Style="{StaticResource DetailKey}"
+                                                <TextBlock Grid.Row="1" Grid.Column="2" Text="Last sign-in" Style="{StaticResource DetailKey}"
                                                            ToolTip="From the audit log: the last time they opened the environment's apps." />
-                                                <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource DetailValue}" Margin="0,0,10,6"
+                                                <TextBlock Grid.Row="1" Grid.Column="3" Style="{StaticResource DetailValue}"
                                                            Text="{Binding LastSignIn}" ToolTip="{Binding LastSignInToolTip}" />
-                                                <TextBlock Grid.Row="2" Grid.Column="2" Text="Created" Style="{StaticResource DetailKey}" />
-                                                <TextBlock Grid.Row="2" Grid.Column="3" Style="{StaticResource DetailValue}"
-                                                           Text="{Binding SelectedUser.CreatedOn, StringFormat={}{0:yyyy-MM-dd HH:mm}, TargetNullValue=—}" />
-                                                <TextBlock Grid.Row="3" Text="Entra id" Style="{StaticResource DetailKey}" />
-                                                <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource DetailValue}"
-                                                           FontFamily="{StaticResource MonoFont}" FontSize="11"
-                                                           Text="{Binding SelectedUser.AadObjectId, TargetNullValue=—}" />
-                                                <TextBlock Grid.Row="4" Text="User id" Style="{StaticResource DetailKey}"
-                                                           ToolTip="The user's id in this environment (systemuserid)." />
-                                                <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource DetailValue}"
-                                                           FontFamily="{StaticResource MonoFont}" FontSize="11"
-                                                           Text="{Binding SelectedUser.SystemUserId}" />
-                                                <TextBlock Grid.Row="5" Text="App id" Style="{StaticResource DetailKey}"
-                                                           ToolTip="The app registration's application (client) id."
-                                                           Visibility="{Binding SelectedUser.ApplicationId, Converter={StaticResource EmptyToCollapsed}}" />
-                                                <TextBlock Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource DetailValue}"
-                                                           FontFamily="{StaticResource MonoFont}" FontSize="11"
-                                                           Text="{Binding SelectedUser.ApplicationId}"
-                                                           Visibility="{Binding SelectedUser.ApplicationId, Converter={StaticResource EmptyToCollapsed}}" />
-                                                <TextBlock Grid.Row="6" Text="Mailbox" Style="{StaticResource DetailKey}" />
-                                                <StackPanel Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,0,0,6">
-                                                    <StackPanel Orientation="Horizontal" DataContext="{Binding Mailbox}"
-                                                                Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
-                                                        <ContentControl Style="{StaticResource ApprovalPill}" Content="{Binding ApprovalLabel, TargetNullValue=Not approved}" />
-                                                        <ContentControl Style="{StaticResource TestPill}" Content="{Binding TestLabel}" Margin="4,0,0,0" />
-                                                    </StackPanel>
-                                                    <Button Style="{StaticResource LinkButton}" Content="Show mailbox →" Margin="6,0,0,0" Height="20" Padding="2,0"
-                                                            Command="{Binding ShowMailboxCommand}"
-                                                            Visibility="{Binding SelectedUser.DefaultMailboxId, Converter={StaticResource EmptyToCollapsed}}" />
-                                                    <TextBlock Text="—">
-                                                        <TextBlock.Style>
-                                                            <Style TargetType="TextBlock">
-                                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding SelectedUser.DefaultMailboxId}" Value="{x:Null}">
-                                                                        <Setter Property="Visibility" Value="Visible" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </StackPanel>
                                             </Grid>
 
                                             <!-- What else can be read about them, side by side; nothing here writes. -->
-                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                                <Button Style="{StaticResource SmallButton}" Content="Effective access" Command="{Binding EffectiveAccessCommand}"
+                                            <WrapPanel Margin="0,4,0,0">
+                                                <Button Style="{StaticResource SmallButton}" Content="Effective access" Margin="0,0,6,4" Command="{Binding EffectiveAccessCommand}"
                                                         ToolTip="What this user can do to each table, in Security lookup: the widest depth any of their roles grants, directly or through a team" />
-                                                <Button Style="{StaticResource SmallButton}" Content="Owned records" Margin="6,0,0,0" Command="{Binding OwnedRecordsCommand}"
+                                                <Button Style="{StaticResource SmallButton}" Content="Owned records" Margin="0,0,6,4" Command="{Binding OwnedRecordsCommand}"
                                                         ToolTip="Count the records this user owns, table by table - not those owned by their teams" />
-                                                <Button Style="{StaticResource SmallButton}" Content="Open in Power Apps" Margin="6,0,0,0" Command="{Binding OpenRecordCommand}"
+                                                <Button Style="{StaticResource SmallButton}" Content="Open in Power Apps ↗" Margin="0,0,6,4" Command="{Binding OpenRecordCommand}"
                                                         ToolTip="The user's record in the environment, in your browser - Manage Roles there assigns their security roles" />
-                                            </StackPanel>
+                                            </WrapPanel>
                                         </StackPanel>
 
-                                        <!-- Access | Membership | Licences: one at a time, at full height. -->
+                                        <!-- Access | Membership | Licences | Details: one at a time, at full height. -->
                                         <Border Grid.Row="1" Padding="16,8" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,1">
                                             <DockPanel>
                                                 <Border Style="{StaticResource Segmented}">
@@ -523,6 +488,9 @@
                                                                      core:Ui.Count="{Binding Licenses.Count}"
                                                                      ToolTip="The licences assigned to the user in Entra, directly or through a group, with the service plans each switches on. Read from Microsoft Graph."
                                                                      IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Licenses}" />
+                                                        <RadioButton Style="{StaticResource SegmentedToggle}" Content="Details" GroupName="UserDetail"
+                                                                     ToolTip="Email, created date, mailbox and the user's ids, each copied on click."
+                                                                     IsChecked="{Binding DetailView, Converter={StaticResource EnumEquals}, ConverterParameter=Details}" />
                                                     </StackPanel>
                                                 </Border>
                                             </DockPanel>
@@ -696,6 +664,66 @@
                                                 </Grid>
                                             </Grid>
 
+                                            <!-- Details: the rest of the user's record, each value copied on click. -->
+                                            <ScrollViewer Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Details}"
+                                                          VerticalScrollBarVisibility="Auto">
+                                                <Grid Margin="16,12,16,12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="90" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <TextBlock Grid.Row="0" Text="Email" Style="{StaticResource DetailKey}" />
+                                                    <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource DetailValue}" TextWrapping="Wrap"
+                                                               Text="{Binding SelectedUser.Email, TargetNullValue=—}" core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                                    <TextBlock Grid.Row="1" Text="Created" Style="{StaticResource DetailKey}" />
+                                                    <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource DetailValue}"
+                                                               Text="{Binding SelectedUser.CreatedOn, StringFormat={}{0:yyyy-MM-dd HH:mm}, TargetNullValue=—}" />
+                                                    <TextBlock Grid.Row="2" Text="Entra id" Style="{StaticResource DetailKey}" />
+                                                    <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource DetailValue}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                                               Text="{Binding SelectedUser.AadObjectId, TargetNullValue=—}" core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                                    <TextBlock Grid.Row="3" Text="User id" Style="{StaticResource DetailKey}"
+                                                               ToolTip="The user's id in this environment (systemuserid)." />
+                                                    <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource DetailValue}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                                               Text="{Binding SelectedUser.SystemUserId}" core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                                    <TextBlock Grid.Row="4" Text="App id" Style="{StaticResource DetailKey}"
+                                                               ToolTip="The app registration's application (client) id."
+                                                               Visibility="{Binding SelectedUser.ApplicationId, Converter={StaticResource EmptyToCollapsed}}" />
+                                                    <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource DetailValue}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                                               Text="{Binding SelectedUser.ApplicationId}" core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left"
+                                                               Visibility="{Binding SelectedUser.ApplicationId, Converter={StaticResource EmptyToCollapsed}}" />
+                                                    <TextBlock Grid.Row="5" Text="Mailbox" Style="{StaticResource DetailKey}" />
+                                                    <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,6">
+                                                        <StackPanel Orientation="Horizontal" DataContext="{Binding Mailbox}"
+                                                                    Visibility="{Binding Converter={StaticResource EmptyToCollapsed}}">
+                                                            <ContentControl Style="{StaticResource ApprovalPill}" Content="{Binding ApprovalLabel, TargetNullValue=Not approved}" />
+                                                            <ContentControl Style="{StaticResource TestPill}" Content="{Binding TestLabel}" Margin="4,0,0,0" />
+                                                        </StackPanel>
+                                                        <Button Style="{StaticResource LinkButton}" Content="Show mailbox →" Margin="6,0,0,0" Height="20" Padding="2,0"
+                                                                Command="{Binding ShowMailboxCommand}"
+                                                                Visibility="{Binding SelectedUser.DefaultMailboxId, Converter={StaticResource EmptyToCollapsed}}" />
+                                                        <TextBlock Text="—">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding SelectedUser.DefaultMailboxId}" Value="{x:Null}">
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </ScrollViewer>
                                             <Grid Visibility="{Binding DetailView, Converter={StaticResource EnumToVis}, ConverterParameter=Licenses}">
                                                 <DataGrid Style="{StaticResource NestedGrid}" ItemsSource="{Binding Licenses}" IsReadOnly="True">
                                                     <DataGrid.Columns>
@@ -764,13 +792,10 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0" Margin="16,10,16,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <core:ToolbarPanel Grid.Row="0" Margin="16,10,16,10">
+                            <TextBox core:ToolbarPanel.Fill="True" MinWidth="240" AutomationProperties.Name="Team, business unit, administrator, email or group id" Height="30"
+                                     core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Team, business unit, administrator, email or group id"
+                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
                             <Border Style="{StaticResource Segmented}">
                                 <StackPanel Orientation="Horizontal">
@@ -792,14 +817,9 @@
                                 </StackPanel>
                             </Border>
 
-                            <ComboBox Grid.Column="1" Margin="8,0,0,0" MinWidth="150" MaxWidth="300" Padding="7,0"
+                            <ComboBox MinWidth="150" MaxWidth="300" Padding="7,0"
                                       core:Ui.InlineLabel="Business unit" ItemsSource="{Binding UnitOptions}" SelectedItem="{Binding SelectedUnit}" />
-
-                            <TextBox AutomationProperties.Name="Team, business unit, administrator, email or group id" Grid.Column="2" Height="30" Margin="8,0,0,0"
-                                     core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Team, business unit, administrator, email or group id"
-                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
-
-                        </Grid>
+                        </core:ToolbarPanel>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
                         <ProgressBar Grid.Row="1" Style="{StaticResource BusyBar}"
@@ -937,7 +957,7 @@
                                                 <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                                     <Button Style="{StaticResource SmallButton}" Content="Owned records" Command="{Binding OwnedRecordsCommand}"
                                                             ToolTip="Count the records this team owns, table by table" />
-                                                    <Button Style="{StaticResource SmallButton}" Content="Open in Power Apps" Margin="6,0,0,0" Command="{Binding OpenRecordCommand}"
+                                                    <Button Style="{StaticResource SmallButton}" Content="Open in Power Apps ↗" Margin="6,0,0,0" Command="{Binding OpenRecordCommand}"
                                                             ToolTip="The team's record in the environment, in your browser - Manage Roles there assigns its security roles" />
                                                 </StackPanel>
                                             </StackPanel>
@@ -1092,12 +1112,10 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0" Margin="16,10,16,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <core:ToolbarPanel Grid.Row="0" Margin="16,10,16,10">
+                            <TextBox core:ToolbarPanel.Fill="True" MinWidth="240" AutomationProperties.Name="Role or business unit" Height="30"
+                                     core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Role or business unit"
+                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
                             <Border Style="{StaticResource Segmented}">
                                 <StackPanel Orientation="Horizontal">
@@ -1112,12 +1130,7 @@
                                                  IsChecked="{Binding ManagedFilter, Converter={StaticResource EnumEquals}, ConverterParameter=Unmanaged}" />
                                 </StackPanel>
                             </Border>
-
-                            <TextBox AutomationProperties.Name="Role or business unit" Grid.Column="1" Height="30" Margin="8,0,0,0"
-                                     core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Role or business unit"
-                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
-
-                        </Grid>
+                        </core:ToolbarPanel>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
                         <ProgressBar Grid.Row="1" Style="{StaticResource BusyBar}"
@@ -1347,14 +1360,10 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0" Margin="16,10,16,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <core:ToolbarPanel Grid.Row="0" Margin="16,10,16,10">
+                            <TextBox core:ToolbarPanel.Fill="True" MinWidth="240" AutomationProperties.Name="Name, address, owner or profile" Height="30"
+                                     core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Name, address, owner or profile"
+                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
                             <Border Style="{StaticResource Segmented}">
                                 <StackPanel Orientation="Horizontal">
@@ -1373,18 +1382,14 @@
                                 </StackPanel>
                             </Border>
 
-                            <ComboBox Grid.Column="1" Margin="8,0,0,0" MinWidth="150" Padding="7,0"
+                            <ComboBox MinWidth="150" Padding="7,0"
                                       core:Ui.InlineLabel="Approval" ItemsSource="{Binding ApprovalOptions}" SelectedItem="{Binding SelectedApproval}"
                                       ToolTip="Whether an administrator has approved the mailbox's email address for server-side sync." />
-                            <ComboBox Grid.Column="2" Margin="8,0,0,0" MinWidth="150" Padding="7,0"
+
+                            <ComboBox MinWidth="150" Padding="7,0"
                                       core:Ui.InlineLabel="Test" ItemsSource="{Binding TestOptions}" SelectedItem="{Binding SelectedTest}"
                                       ToolTip="What the last Test &amp; Enable said, over the directions the mailbox delivers." />
-
-                            <TextBox AutomationProperties.Name="Name, address, owner or profile" Grid.Column="3" Height="30" Margin="8,0,0,0"
-                                     core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Name, address, owner or profile"
-                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
-
-                        </Grid>
+                        </core:ToolbarPanel>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
                         <ProgressBar Grid.Row="1" Style="{StaticResource BusyBar}"
@@ -1578,13 +1583,10 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid Grid.Row="0" Margin="16,10,16,10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <core:ToolbarPanel Grid.Row="0" Margin="16,10,16,10">
+                            <TextBox core:ToolbarPanel.Fill="True" MinWidth="240" AutomationProperties.Name="Queue, address, owner or business unit" Height="30"
+                                     core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Queue, address, owner or business unit"
+                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
                             <Border Style="{StaticResource Segmented}">
                                 <StackPanel Orientation="Horizontal">
@@ -1600,14 +1602,9 @@
                                 </StackPanel>
                             </Border>
 
-                            <CheckBox Grid.Column="1" Content="Active only" IsChecked="{Binding ActiveOnly}" Margin="12,0,0,0"
+                            <CheckBox Content="Active only" IsChecked="{Binding ActiveOnly}"
                                       VerticalAlignment="Center" />
-
-                            <TextBox AutomationProperties.Name="Queue, address, owner or business unit" Grid.Column="2" Height="30" Margin="12,0,0,0"
-                                     core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Queue, address, owner or business unit"
-                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
-
-                        </Grid>
+                        </core:ToolbarPanel>
 
                         <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
                         <ProgressBar Grid.Row="1" Style="{StaticResource BusyBar}"
@@ -2254,13 +2251,10 @@
                         </Grid.RowDefinitions>
 
                         <StackPanel Grid.Row="0">
-                            <Grid Margin="16,10,16,10">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
+                            <core:ToolbarPanel Margin="16,10,16,10">
+                                <TextBox core:ToolbarPanel.Fill="True" MinWidth="240" AutomationProperties.Name="Step, message, table, column, type or assembly" Height="30"
+                                         core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Step, message, table, column, type or assembly"
+                                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
 
                                 <!-- Filters only: how the tree is arranged sits in its own header, below. -->
                                 <Border Style="{StaticResource Segmented}">
@@ -2278,16 +2272,11 @@
                                 </Border>
 
                                 <!-- Once Microsoft's are read, including them is only a filter; until then the notice below reads them. -->
-                                <ToggleButton Grid.Column="1" Style="{StaticResource FilterToggle}" Content="Include Microsoft's"
-                                              IsChecked="{Binding ShowMicrosoft}" Margin="12,0,0,0"
+                                <ToggleButton Style="{StaticResource FilterToggle}" Content="Include Microsoft's"
+                                              IsChecked="{Binding ShowMicrosoft}"
                                               Visibility="{Binding HasMicrosofts, Converter={StaticResource BoolToVis}}"
                                               ToolTip="Show Dataverse's and Microsoft's own assemblies and steps too" />
-
-                                <TextBox AutomationProperties.Name="Step, message, table, column, type or assembly" Grid.Column="2" Height="30" Margin="12,0,0,0"
-                                         core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Step, message, table, column, type or assembly"
-                                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}" />
-
-                            </Grid>
+                            </core:ToolbarPanel>
                             <!-- Microsoft's own registrations, until they are read: what reading them costs, and the button. -->
                             <ContentControl Style="{StaticResource Notice}" Margin="16,0,16,10" />
                         </StackPanel>

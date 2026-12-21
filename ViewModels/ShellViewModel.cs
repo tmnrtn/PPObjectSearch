@@ -76,6 +76,7 @@ public sealed class ShellViewModel : ObservableObject
             foreach (var session in Sessions) session.RaiseAiAllowed();
         };
         ToggleAiPanelCommand = new RelayCommand(_ => IsAiPanelOpen = !IsAiPanelOpen);
+        ToggleSidebarCommand = new RelayCommand(_ => IsSidebarCollapsed = !IsSidebarCollapsed);
         OpenAiSettingsCommand = new RelayCommand(_ => ShowAiSettings(null));
         AiAssistantViewModel.OpenSettings = kind => ShowAiSettings(kind);
         Screens.PropertyChanged += (_, e) =>
@@ -144,6 +145,25 @@ public sealed class ShellViewModel : ObservableObject
         {
             if (Ai.Settings.IsPanelOpen == value) return;
             Ai.Settings.IsPanelOpen = value;
+            _settings.Save(_settingsPath);
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>Folds the sidebar to a rail of icons, or opens it again (Ctrl+B).</summary>
+    public RelayCommand ToggleSidebarCommand { get; }
+
+    /// <summary>
+    /// Whether the sidebar is a 48px rail of icons rather than the full list, giving the screen its
+    /// width back. Remembered in settings.
+    /// </summary>
+    public bool IsSidebarCollapsed
+    {
+        get => _settings.IsSidebarCollapsed;
+        set
+        {
+            if (_settings.IsSidebarCollapsed == value) return;
+            _settings.IsSidebarCollapsed = value;
             _settings.Save(_settingsPath);
             OnPropertyChanged();
         }

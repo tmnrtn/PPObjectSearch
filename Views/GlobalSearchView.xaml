@@ -4,27 +4,43 @@
                   xmlns:local="clr-namespace:PPObjectSearch.Views"
                   xmlns:core="clr-namespace:PPObjectSearch.Core"
                   ScreenTitle="Search all environments"
+                  RefreshCommand="{Binding RefreshCommand}"
                   WindowHeight="720"
                   WindowWidth="1180">
 
     <local:ScreenView.Resources>
-        <!-- An "In" pill. The active one is inverted: Text background, Surface text. -->
-        <Style TargetType="Button" x:Key="ScopePill">
+        <!--
+            An "In" pill: one of a group, so a radio button - a screen reader hears which is picked,
+            and the arrow keys move between them. The picked one is inverted: Text background,
+            Surface text. A tab that is not connected cannot be picked and says so in words.
+        -->
+        <Style TargetType="RadioButton" x:Key="ScopePill">
             <Setter Property="Height" Value="24" />
             <Setter Property="Padding" Value="9,0" />
-            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="GroupName" Value="GlobalSearchScope" />
             <Setter Property="Background" Value="{DynamicResource Surface}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Border2}" />
             <Setter Property="Foreground" Value="{DynamicResource Text}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1" CornerRadius="12" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter VerticalAlignment="Center" />
-                        </Border>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid>
+                            <Border x:Name="Ring" Margin="-3" CornerRadius="15" BorderThickness="2"
+                                    BorderBrush="{DynamicResource Accent}" Visibility="Collapsed" />
+                            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="1" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -32,17 +48,17 @@
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Background" Value="{DynamicResource Hover}" />
                 </Trigger>
-                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Trigger Property="IsChecked" Value="True">
                     <Setter Property="Background" Value="{DynamicResource Text}" />
                     <Setter Property="BorderBrush" Value="{DynamicResource Text}" />
                     <Setter Property="Foreground" Value="{DynamicResource Surface}" />
                     <Setter Property="FontWeight" Value="SemiBold" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsConnected}" Value="False">
-                    <Setter Property="Opacity" Value="0.5" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
                     <Setter Property="Cursor" Value="Arrow" />
-                    <Setter Property="ToolTip" Value="Not connected" />
-                </DataTrigger>
+                    <Setter Property="ToolTip" Value="Not connected - connect its tab, then Refresh (F5)" />
+                </Trigger>
             </Style.Triggers>
         </Style>
     </local:ScreenView.Resources>
@@ -58,31 +74,50 @@
 
             <!-- Heading, then the search -->
             <StackPanel Grid.Row="0" Margin="16,14,16,10">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="Search all environments" Style="{StaticResource WindowHeading}" />
-                    <ContentControl Style="{StaticResource Chip}" Content="Read-only" Foreground="{DynamicResource Muted}" Margin="8,2,0,0" ToolTip="Searches the lists already loaded in each tab - nothing is written" />
-                </StackPanel>
+                <DockPanel>
+                    <!-- Read the tabs again, then export. -->
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;"
+                                Command="{Binding RefreshCommand}"
+                                ToolTip="Refresh (F5)" />
+                        <Button Margin="6,0,0,0" core:Ui.OpensMenu="True" AutomationProperties.Name="Export"
+                                ToolTip="The rows showing, as a table or a CSV file">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Export" VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="8" Margin="7,1,0,0"
+                                           Foreground="{DynamicResource Muted}" />
+                            </StackPanel>
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Copy" />
+                                    <MenuItem Header="Rows as table" Command="{Binding CopyTableCommand}"
+                                              ToolTip="The rows showing, tab-separated with a header row - pastes into Excel as a table" />
+                                    <Separator />
+                                    <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Save" />
+                                    <MenuItem Header="CSV…" Command="{Binding ExportCommand}"
+                                              ToolTip="The rows showing, with the environment and solution each came from" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Search all environments" Style="{StaticResource WindowHeading}" />
+                        <ContentControl Style="{StaticResource Chip}" Content="Read-only" Foreground="{DynamicResource Muted}" Margin="8,2,0,0" ToolTip="Searches the lists already loaded in each tab - nothing is written" />
+                    </StackPanel>
+                </DockPanel>
                 <Grid Margin="0,10,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
                     <TextBox AutomationProperties.Name="Search every connected environment" x:Name="SearchBox" Height="34" FontSize="13" Padding="9,0"
                              core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Search every connected environment"
                              core:Ui.TrailingText="Environment names match too"
                              Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                              ToolTip="Space separated keywords. Environment names match too, so you can narrow to one." />
-
-                    <Button Grid.Column="1" Content="Export CSV…" Height="34" Margin="8,0,0,0"
-                            Command="{Binding ExportCommand}" />
                 </Grid>
             </StackPanel>
 
             <!-- Scope -->
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="16,0,16,10">
-                <TextBlock Text="In" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <ItemsControl ItemsSource="{Binding Scopes}" Focusable="False">
+            <DockPanel Grid.Row="1" Margin="16,0,16,4">
+                <TextBlock Text="In" Foreground="{DynamicResource Muted}" VerticalAlignment="Top" Margin="0,4,8,0" />
+                <ItemsControl ItemsSource="{Binding Scopes}" Focusable="False" AutomationProperties.Name="Environments to search">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel />
@@ -90,9 +125,12 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Button Style="{StaticResource ScopePill}"
-                                    Command="{Binding DataContext.SelectScopeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                    CommandParameter="{Binding}">
+                            <RadioButton x:Name="Pill" Style="{StaticResource ScopePill}"
+                                         IsChecked="{Binding IsSelected, Mode=OneWay}" IsEnabled="{Binding IsConnected}"
+                                         AutomationProperties.Name="{Binding Label}"
+                                         AutomationProperties.ItemStatus="{Binding CountLabel}"
+                                         Command="{Binding DataContext.SelectScopeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                         CommandParameter="{Binding}">
                                 <StackPanel Orientation="Horizontal">
                                     <Border x:Name="Swatch" Style="{StaticResource EnvBar}" Width="7" Height="7"
                                             CornerRadius="2" Margin="0,0,6,0" Tag="{Binding EnvironmentSku}" />
@@ -100,14 +138,20 @@
                                     <TextBlock x:Name="Count" Text="{Binding CountLabel}" Margin="6,0,0,0"
                                                Foreground="{DynamicResource Muted}" FontWeight="Normal"
                                                VerticalAlignment="Center" />
+                                    <TextBlock x:Name="NotConnected" Text="Not connected" Margin="6,0,0,0" FontStyle="Italic"
+                                               Foreground="{DynamicResource Muted}" FontWeight="Normal" VerticalAlignment="Center"
+                                               Visibility="Collapsed" />
                                 </StackPanel>
-                            </Button>
+                            </RadioButton>
                             <DataTemplate.Triggers>
                                 <DataTrigger Binding="{Binding IsAll}" Value="True">
                                     <Setter TargetName="Swatch" Property="Visibility" Value="Collapsed" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsConnected}" Value="False">
                                     <Setter TargetName="Swatch" Property="Background" Value="{DynamicResource Border2}" />
+                                    <Setter TargetName="Count" Property="Visibility" Value="Collapsed" />
+                                    <Setter TargetName="NotConnected" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="Pill" Property="AutomationProperties.ItemStatus" Value="Not connected" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
                                     <Setter TargetName="Count" Property="Foreground" Value="{DynamicResource Surface}" />
@@ -116,12 +160,30 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </StackPanel>
+            </DockPanel>
 
-            <DataGrid Grid.Row="2"
+            <DataGrid Grid.Row="2" x:Name="ResultsGrid"
                       ItemsSource="{Binding RowsView}"
+                      SelectedItem="{Binding SelectedRow}"
                       IsReadOnly="True"
+                      AutomationProperties.Name="Matching objects"
                       BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
+
+                <!-- Double-click or Enter: the object's details, from the tab it was found in. -->
+                <DataGrid.InputBindings>
+                    <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenCommand}"
+                                  CommandParameter="{Binding SelectedItem, ElementName=ResultsGrid}" />
+                    <KeyBinding Key="Enter" Command="{Binding OpenCommand}"
+                                CommandParameter="{Binding SelectedItem, ElementName=ResultsGrid}" />
+                </DataGrid.InputBindings>
+
+                <!-- No CommandParameter: the menu closes before the command runs; the commands read SelectedRow. -->
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Open details" InputGestureText="Enter" Command="{Binding OpenCommand}" />
+                        <MenuItem Header="Open in maker portal ↗" Command="{Binding OpenLinkCommand}" />
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
 
                 <DataGrid.RowStyle>
                     <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
@@ -153,22 +215,8 @@
                                             SortDirection="Ascending">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <TextBlock Style="{StaticResource Cell}">
-                                    <Hyperlink Command="{Binding DataContext.OpenLinkCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                                               CommandParameter="{Binding}"
-                                               ToolTip="{Binding Item.MakerUrl}">
-                                        <Hyperlink.Style>
-                                            <Style TargetType="Hyperlink" BasedOn="{StaticResource {x:Type Hyperlink}}">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Item.MakerUrl}" Value="{x:Null}">
-                                                        <Setter Property="Foreground" Value="{DynamicResource Text}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Hyperlink.Style>
-                                        <Run Text="{Binding Item.PrimaryLabel, Mode=OneWay}" />
-                                    </Hyperlink>
-                                </TextBlock>
+                                <TextBlock Style="{StaticResource Cell}" Text="{Binding Item.PrimaryLabel}"
+                                           ToolTip="Enter or double-click opens its details" />
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
@@ -216,8 +264,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding SkippedMessage}" Foreground="{DynamicResource Muted}"
-                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding StatusLine}" Style="{StaticResource StatusText}" ToolTip="{Binding StatusLine}" />
                     <TextBlock Grid.Column="1" Text="{Binding Summary}" FontWeight="SemiBold" Margin="12,0,0,0"
                                VerticalAlignment="Center" />
                 </Grid>

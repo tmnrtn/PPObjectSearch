@@ -4,6 +4,7 @@
                   xmlns:core="clr-namespace:PPObjectSearch.Core"
                   xmlns:local="clr-namespace:PPObjectSearch.Views"
                   ScreenTitle="{Binding Title}"
+                  RefreshCommand="{Binding RefreshCommand}"
                   WindowHeight="760"
                   WindowWidth="1200"
                   WindowMinHeight="520"
@@ -12,7 +13,7 @@
     <local:ScreenView.Resources>
         <!-- A source in the summary band: a round toggle with a tick and its count. -->
         <Style TargetType="ToggleButton" x:Key="SourcePill">
-            <Setter Property="Height" Value="26" />
+            <Setter Property="Height" Value="28" />
             <Setter Property="Margin" Value="6,0,0,0" />
             <Setter Property="Padding" Value="9,0" />
             <Setter Property="Background" Value="{DynamicResource Surface}" />
@@ -24,7 +25,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ToggleButton">
                         <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1" CornerRadius="13" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                                BorderThickness="1" CornerRadius="14" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="Tick" Text="✓" FontSize="10" Width="10" Foreground="{DynamicResource Link}"
                                            VerticalAlignment="Center" Visibility="Hidden" />
@@ -98,7 +99,7 @@
                             Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
                     <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="6,0,0,0"
                             Command="{Binding LoadCommand}" ToolTip="Refresh (F5)" />
-                    <Button Margin="6,0,0,0" core:Ui.OpensMenu="True" ToolTip="CSV: every failure · Markdown: the overview">
+                    <Button Margin="6,0,0,0" core:Ui.OpensMenu="True" ToolTip="Copy the failing components, or save every failure or the overview">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Export" VerticalAlignment="Center" />
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="8" Margin="7,1,0,0"
@@ -106,6 +107,10 @@
                         </StackPanel>
                         <Button.ContextMenu>
                             <ContextMenu>
+                                <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Copy" />
+                                <MenuItem Header="Rows as table" Command="{Binding CopyRowsCommand}"
+                                          ToolTip="The failing components listed, tab-separated with a header row, to paste into a spreadsheet" />
+                                <Separator />
                                 <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Save" />
                                 <MenuItem Header="CSV: every failure…" Command="{Binding ExportCsvCommand}"
                                           ToolTip="Every failure shown, one per line" />
@@ -232,13 +237,9 @@
                     </DataGrid.Columns>
                 </DataGrid>
 
-                <!-- Nothing to list: say why, and what to change. -->
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360"
-                            Visibility="{Binding HasComponents, Converter={StaticResource NotBoolToVis}}">
-                    <TextBlock Text="{Binding EmptyHeading}" Style="{StaticResource SectionHeading}" HorizontalAlignment="Center" />
-                    <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
-                               TextAlignment="Center" Margin="0,4,0,0" />
-                </StackPanel>
+                <!-- Nothing to list: reading, not read and why, or nothing failed and what to change. -->
+                <ContentControl Style="{StaticResource EmptyState}"
+                                Visibility="{Binding HasComponents, Converter={StaticResource NotBoolToVis}}" />
 
                 <!-- The selected component: its failures grouped by error, and the latest ones. -->
                 <Border Grid.Column="1" BorderBrush="{DynamicResource Border}" BorderThickness="1,1,0,0">
@@ -306,9 +307,11 @@
                                                     <TextBlock Text="{Binding Events[0].StepLabel}" FontWeight="SemiBold"
                                                                TextTrimming="CharacterEllipsis" />
                                                 </DockPanel>
+                                                <!-- Cut to three lines: a click, or Enter, copies the whole error. -->
                                                 <TextBlock Text="{Binding Error}" FontSize="11" Foreground="{DynamicResource Red}"
-                                                           TextWrapping="Wrap" Margin="0,3,0,0" MaxHeight="60"
-                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Events[0].ErrorDetail}" />
+                                                           TextWrapping="Wrap" Margin="0,3,0,0" MaxHeight="60" HorizontalAlignment="Left"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Events[0].ErrorDetail}"
+                                                           core:CopyOnClick.IsEnabled="True" core:CopyOnClick.Text="{Binding Events[0].ErrorDetail}" />
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
@@ -327,9 +330,18 @@
                                                         Content="Run →" Margin="8,0,0,0"
                                                         Command="{Binding DataContext.OpenEventCommand, RelativeSource={RelativeSource AncestorType=local:ScreenView}}"
                                                         CommandParameter="{Binding}"
-                                                        ToolTip="Open this failure in the details window" />
-                                                <TextBlock Text="{Binding Cause}" TextTrimming="CharacterEllipsis"
-                                                           ToolTip="{Binding ErrorDetail}" />
+                                                        ToolTip="Open this failure in the details window">
+                                                    <AutomationProperties.Name>
+                                                        <MultiBinding StringFormat="Open the run of {0} that failed {1:yyyy-MM-dd HH:mm}">
+                                                            <Binding Path="ComponentName" />
+                                                            <Binding Path="When" />
+                                                        </MultiBinding>
+                                                    </AutomationProperties.Name>
+                                                </Button>
+                                                <!-- Cut to the row: a click, or Enter, copies the whole error. -->
+                                                <TextBlock Text="{Binding Cause}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left"
+                                                           ToolTip="{Binding ErrorDetail}"
+                                                           core:CopyOnClick.IsEnabled="True" core:CopyOnClick.Text="{Binding ErrorDetail}" />
                                             </DockPanel>
                                         </Border>
                                     </DataTemplate>

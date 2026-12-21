@@ -56,7 +56,9 @@ public class ChangesViewModelTests
             : handler.OnJson(HttpMethod.Get, "msdyn_solutionhistories", History());
     }
 
-    private static ChangesViewModel Window(FakeHttpHandler handler, bool withDefault = true) =>
+    internal static FakeHttpHandler Timeline() => Handler();
+
+    internal static ChangesViewModel Window(FakeHttpHandler handler, bool withDefault = true) =>
         new(TestSessions.Connected(handler, solution: withDefault ? Default : null));
 
     [Fact]
@@ -228,6 +230,47 @@ public class ChangesViewModelTests
     }
 
     [Fact]
+    public async Task Unmanaged_only_says_how_many_changes_it_hides_and_shows_them_again()
+    {
+        var vm = Window(Handler());
+        await vm.LoadAsync();
+
+        Assert.Equal(string.Empty, vm.Notice);
+
+        vm.UnmanagedOnly = true;
+
+        Assert.Equal(2, vm.HiddenByUnmanagedOnly);
+        Assert.Equal("2 changes hidden by Unmanaged only - managed, or solution operations", vm.Notice);
+        Assert.Equal("Show them", vm.NoticeAction);
+
+        vm.SelectedType = "Process";
+
+        Assert.Equal("1 change hidden by Unmanaged only - managed, or a solution operation", vm.Notice);
+
+        vm.NoticeCommand.Execute(null);
+
+        Assert.False(vm.UnmanagedOnly);
+        Assert.Equal(string.Empty, vm.Notice);
+        Assert.Equal("Notify on approval", Assert.Single(vm.EntriesView.Cast<ChangeEntry>()).What);
+    }
+
+    [Fact]
+    public async Task A_failed_read_says_why_in_place_of_the_list_until_it_is_read_again()
+    {
+        var handler = new FakeHttpHandler()
+            .OnError(HttpMethod.Get, "msdyn_solutioncomponentsummaries", HttpStatusCode.Forbidden, "no summaries for you");
+        var vm = Window(handler);
+
+        await vm.LoadAsync();
+
+        Assert.False(vm.HasEntries);
+        Assert.Equal("The changes were not read", vm.EmptyHeading);
+        Assert.Contains("no summaries for you", vm.LoadError);
+        Assert.Equal(vm.LoadError, vm.EmptyText);
+        Assert.True(vm.RefreshCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task Nothing_changed_says_to_try_a_longer_range()
     {
         var vm = Window(new FakeHttpHandler()
@@ -269,7 +312,7 @@ public class ChangesViewModelTests
         var load = vm.LoadAsync();
 
         Assert.True(vm.IsBusy);
-        Assert.Equal("Reading changes", vm.EmptyHeading);
+        Assert.Equal("Reading changes…", vm.EmptyHeading);
         Assert.Equal("Components changed and solutions imported in the last 7 days are being read.", vm.EmptyText);
         Assert.StartsWith("Reading components changed since ", vm.StatusLine);
         Assert.False(vm.RefreshCommand.CanExecute(null));

@@ -174,4 +174,17 @@ public sealed class CsvExporterTests : IDisposable
 
         Assert.Equal(Header + Environment.NewLine, WriteAndRead());
     }
+
+    [Fact]
+    public void ToTable_turns_export_lines_into_tab_separated_rows_with_quotes_undone()
+    {
+        var lines = new[]
+        {
+            CsvExporter.Line("Name", "Note"),
+            CsvExporter.Line("Smith, Jo", "said \"hi\""),
+            CsvExporter.Line("two\nlines", "tab\there")
+        };
+
+        Assert.Equal(string.Join(Environment.NewLine, "Name\tNote", "Smith, Jo\tsaid \"hi\"", "two lines\ttab here"), CsvExporter.ToTable(lines));
+    }
 }

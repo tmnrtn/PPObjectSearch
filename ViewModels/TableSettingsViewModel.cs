@@ -112,6 +112,8 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
         RunCommand = new AsyncRelayCommand(_ => RunAsync(), _ => CanRun);
         CancelCommand = new RelayCommand(_ => _cts?.Cancel(), _ => IsRunning);
         ExportCommand = new RelayCommand(_ => Export(), _ => HasResults);
+        CopyTableCommand = new RelayCommand(_ => CopyTable(), _ => HasResults);
+        NoticeCommand = new RelayCommand(_ => FindingsOnly = false, _ => Notice.Length > 0);
         ClearFilterCommand = new RelayCommand(_ => FilterText = string.Empty);
 
         var preferences = settings.TableSettings ?? new TableSettingsPreferences();
@@ -133,6 +135,9 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
     public AsyncRelayCommand RunCommand { get; }
     public RelayCommand CancelCommand { get; }
     public RelayCommand ExportCommand { get; }
+
+    /// <summary>The view on screen as a table on the clipboard - the Copy half of Export.</summary>
+    public RelayCommand CopyTableCommand { get; }
     public RelayCommand ClearFilterCommand { get; }
 
     // ---------------------------------------------------------------- what to read
@@ -244,6 +249,7 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
             if (!SetProperty(ref _selectedTab, value)) return;
             OnPropertyChanged(nameof(ShowsSetting));
             OnPropertyChanged(nameof(CountLabel));
+            UpdateNotice();
         }
     }
 
@@ -442,7 +448,7 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
                     : $"Choose the solutions in {ScopeSession.Title} whose tables to cover, or cover every custom table instead.";
             }
 
-            return "Check reads each environment's tables, links and search index - nothing is written.";
+            return "Check reads each environment's tables, links and search index. Nothing is written.";
         }
     }
 
@@ -498,7 +504,7 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
 
             Problems = string.Join("\n", snapshots.SelectMany(s => s.Problems.Select(p => $"{s.Environment}: {p}")));
             ReadSummary = $"Read {Count(tables.Count, "table")} in {Count(snapshots.Length, "environment")} in " +
-                          $"{clock.Elapsed.TotalSeconds:0.0} s - {Count(TableFindings, "table")} differ" +
+                          $"{clock.Elapsed.TotalSeconds:0.0} s: {Count(TableFindings, "table")} differ" +
                           (TableFindings == 1 ? "s" : string.Empty) +
                           $", {Count(GapCount, "unaudited column")}, {Count(LinkProblems + SearchProblems, "sync problem")}";
             Status = string.Empty;
@@ -510,7 +516,7 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             Log.Error("Table settings review could not run", ex);
-            Status = "The review could not run - " + ex.Message;
+            Status = "The review could not run: " + ex.Message;
         }
         finally
         {
@@ -520,6 +526,7 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(HasResults));
             OnPropertyChanged(nameof(IsEmpty));
             ExportCommand.RaiseCanExecuteChanged();
+            CopyTableCommand.RaiseCanExecuteChanged();
         }
     }
 
@@ -649,6 +656,7 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
                                             Matches(l.Environment, l.Table.Table, l.Profile.Name, l.Profile.FolderLabel)));
         Fill(SearchRows, _allSearch.Where(s => (!FindingsOnly || s.HasProblem) && Matches(s.Environment, s.Table, s.TableLabel)));
         Fill(EnvironmentRows, _allEnvironments.Where(r => (!FindingsOnly || IsFinding(r)) && Matches(r.Name, r.Detail)));
+        CountHidden(Matches);
 
         OnPropertyChanged(nameof(TableFindings));
         OnPropertyChanged(nameof(ColumnFindings));
@@ -658,6 +666,59 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(EnvironmentFindings));
         OnPropertyChanged(nameof(CountLabel));
     }
+
+    // ---------------------------------------------------------------- what Findings only hides
+
+    /// <summary>Per view, the rows the filter text lets through that Findings only keeps out.</summary>
+    private readonly Dictionary<TableSettingsTab, int> _hidden = new();
+
+    private void CountHidden(Func<string?[], bool> matches)
+    {
+        _hidden[TableSettingsTab.Tables] = _allTables.Count(r => matches([r.Name, r.Detail])) - TableRows.Count;
+        _hidden[TableSettingsTab.Columns] = _allColumns.Count(r => matches([r.Name, r.Detail])) - ColumnRows.Count;
+        _hidden[TableSettingsTab.Links] = _allLinks.Count(l =>
+            matches([l.Environment, l.Table.Table, l.Profile.Name, l.Profile.FolderLabel])) - LinkRows.Count;
+        _hidden[TableSettingsTab.Search] = _allSearch.Count(s => matches([s.Environment, s.Table, s.TableLabel])) - SearchRows.Count;
+        _hidden[TableSettingsTab.Environments] = _allEnvironments.Count(r => matches([r.Name, r.Detail])) - EnvironmentRows.Count;
+        UpdateNotice();
+    }
+
+    private void UpdateNotice()
+    {
+        var hidden = FindingsOnly && _hidden.TryGetValue(SelectedTab, out var n) ? n : 0;
+
+        Notice = hidden <= 0 ? string.Empty : SelectedTab switch
+        {
+            TableSettingsTab.Columns => $"{Count(hidden, "column")} without findings hidden",
+            TableSettingsTab.Links => $"{Count(hidden, "linked table")} without problems hidden",
+            TableSettingsTab.Search => $"{Count(hidden, "indexed table")} without problems hidden",
+            TableSettingsTab.Environments => $"{Count(hidden, "setting")} without findings hidden",
+            _ => $"{Count(hidden, "table")} without findings hidden"
+        };
+    }
+
+    private string _notice = string.Empty;
+    /// <summary>
+    /// A line above the views about the rows Findings only hides from the one on screen - "12
+    /// tables without findings hidden" - which <see cref="NoticeCommand"/> shows. Empty when it hides none.
+    /// </summary>
+    public string Notice
+    {
+        get => _notice;
+        private set
+        {
+            if (!SetProperty(ref _notice, value)) return;
+            OnPropertyChanged(nameof(NoticeAction));
+            NoticeCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    public string NoticeAction => Notice.Length > 0 ? "Show them" : string.Empty;
+
+    public string NoticeToolTip => "Turn off Findings only";
+
+    /// <summary>Turns Findings only off, so the hidden rows come back.</summary>
+    public RelayCommand NoticeCommand { get; }
 
     private static void Fill<T>(ObservableCollection<T> target, IEnumerable<T> rows)
     {
@@ -692,19 +753,23 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
     // ---------------------------------------------------------------- export
 
     /// <summary>The current view as CSV lines - what Export writes.</summary>
-    internal IReadOnlyList<string> ExportLines()
+    internal IReadOnlyList<string> ExportLines() => ExportRows().Select(row => CsvExporter.Line(row)).ToList();
+
+    /// <summary>The current view as a tab-separated table with its header - what Copy puts on the clipboard.</summary>
+    internal string ExportTable() => Services.TableText.Of(ExportRows());
+
+    /// <summary>The current view's cells, header first: one source for the CSV and the copied table.</summary>
+    private List<string?[]> ExportRows()
     {
         var environments = ResultEnvironments;
 
-        IEnumerable<string> Matrix(IEnumerable<SettingRow> rows, string name, string detail)
+        IEnumerable<string?[]> Matrix(IEnumerable<SettingRow> rows, string name, string detail)
         {
-            string?[] header = [name, detail, .. environments, "Consistent", "Difference"];
-            yield return CsvExporter.Line(header);
+            yield return [name, detail, .. environments, "Consistent", "Difference"];
 
             foreach (var r in rows)
             {
-                string?[] values = [r.Name, r.Detail, .. r.Cells.Select(c => c.Text), r.IsConsistent ? "Yes" : "No", r.Difference];
-                yield return CsvExporter.Line(values);
+                yield return [r.Name, r.Detail, .. r.Cells.Select(c => c.Text), r.IsConsistent ? "Yes" : "No", r.Difference];
             }
         }
 
@@ -715,26 +780,37 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
             TableSettingsTab.Environments => Matrix(EnvironmentRows, "Setting", "Meaning").ToList(),
             TableSettingsTab.Gaps =>
             [
-                CsvExporter.Line("Environment", TableHeader, "Table display name", "Column", "Column display name", "Managed"),
-                .. GapRows.Select(g => CsvExporter.Line(g.Environment, g.Table, g.TableLabel, g.Column, g.ColumnLabel, g.IsManaged ? "Yes" : "No"))
+                ["Environment", TableHeader, "Table display name", "Column", "Column display name", "Managed"],
+                .. GapRows.Select(g => new string?[] { g.Environment, g.Table, g.TableLabel, g.Column, g.ColumnLabel, g.IsManaged ? "Yes" : "No" })
             ],
             TableSettingsTab.Links =>
             [
-                CsvExporter.Line("Environment", "Profile", "Folder", "Profile state", TableHeader, "Sync state", "Initial sync",
-                    "Lake rows", "Dataverse rows", "Last synced", "Counted", "Problem"),
-                .. LinkRows.Select(l => CsvExporter.Line(l.Environment, l.Profile.Name, l.Profile.FolderLabel, l.Profile.State,
+                ["Environment", "Profile", "Folder", "Profile state", TableHeader, "Sync state", "Initial sync",
+                    "Lake rows", "Dataverse rows", "Last synced", "Counted", "Problem"],
+                .. LinkRows.Select(l => new string?[] { l.Environment, l.Profile.Name, l.Profile.FolderLabel, l.Profile.State,
                     l.Table.Table, l.Table.SyncState, l.Table.InitialSyncState, l.Table.LakeRecordCount?.ToString(),
-                    l.Table.SourceRecordCount?.ToString(), l.Table.LastSynced?.ToString("u"), l.IsCounted ? "Yes" : "No", l.Problem))
+                    l.Table.SourceRecordCount?.ToString(), l.Table.LastSynced?.ToString("u"), l.IsCounted ? "Yes" : "No", l.Problem })
             ],
             _ =>
             [
-                CsvExporter.Line("Environment", TableHeader, "Display name", "Search on", "Index status", "Last synced",
-                    "Indexed columns", "Problem"),
-                .. SearchRows.Select(s => CsvExporter.Line(s.Environment, s.Table, s.TableLabel,
+                ["Environment", TableHeader, "Display name", "Search on", "Index status", "Last synced",
+                    "Indexed columns", "Problem"],
+                .. SearchRows.Select(s => new string?[] { s.Environment, s.Table, s.TableLabel,
                     s.IsEnabled switch { true => "Yes", false => "No", null => "" }, s.StatusLabel,
-                    s.LastSynced?.ToString("u"), s.ColumnsLabel, s.Problem))
+                    s.LastSynced?.ToString("u"), s.ColumnsLabel, s.Problem })
             ]
         };
+    }
+
+    /// <summary>The view on screen, headings and all, to paste into Excel or a document.</summary>
+    private void CopyTable()
+    {
+        if (!HasResults) return;
+
+        var rows = ExportRows().Count - 1;
+        Status = ClipboardText.TryCopy(ExportTable(), out var failure)
+            ? $"Copied {Count(rows, "row")} as a table."
+            : $"Could not copy: the clipboard is held by another application ({failure}).";
     }
 
     private void Export()
@@ -756,7 +832,7 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Status = "Could not export - " + ex.Message;
+            Status = "Could not export: " + ex.Message;
         }
     }
 }

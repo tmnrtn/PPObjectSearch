@@ -22,6 +22,13 @@ public class ScreenView : UserControl
             if (((ScreenView)d).Screen is { } screen) screen.Title = e.NewValue as string ?? string.Empty;
         }));
 
+    /// <summary>
+    /// What F5 runs on this screen - its view model's refresh, bound from the view's root. A screen
+    /// that declares none falls back to the Refresh button showing nearest the top.
+    /// </summary>
+    public static readonly DependencyProperty RefreshCommandProperty = DependencyProperty.Register(
+        nameof(RefreshCommand), typeof(ICommand), typeof(ScreenView), new PropertyMetadata(null));
+
     private bool _shown;
 
     public ScreenView()
@@ -42,6 +49,13 @@ public class ScreenView : UserControl
         set => SetValue(ScreenTitleProperty, value);
     }
 
+    /// <summary>What F5 runs, ahead of looking for a Refresh button.</summary>
+    public ICommand? RefreshCommand
+    {
+        get => (ICommand?)GetValue(RefreshCommandProperty);
+        set => SetValue(RefreshCommandProperty, value);
+    }
+
     /// <summary>The size a window showing this screen opens at.</summary>
     public double WindowWidth { get; set; } = 1180;
     public double WindowHeight { get; set; } = 720;
@@ -52,19 +66,26 @@ public class ScreenView : UserControl
     public OpenScreen? Screen { get; private set; }
 
     /// <summary>
-    /// F5 on any screen: its Refresh button - the one nearest the top that is showing, so the
-    /// header's rather than a section's, and the visible tab's on a screen with tabs.
+    /// F5 on any screen: the refresh it declares, else its Refresh button - the one nearest the top
+    /// that is showing, so the header's rather than a section's, and the visible tab's on a screen
+    /// with tabs.
     /// </summary>
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
         if (e.Handled || e.Key != Key.F5 || Keyboard.Modifiers != ModifierKeys.None) return;
 
-        if (FindRefresh(this) is { Command: { } command } button && command.CanExecute(button.CommandParameter))
-        {
-            command.Execute(button.CommandParameter);
-            e.Handled = true;
-        }
+        e.Handled = RunRefresh(RefreshCommand, null) ||
+                    (FindRefresh(this) is { } button && RunRefresh(button.Command, button.CommandParameter));
+    }
+
+    /// <summary>Runs a refresh that can run now; false when there is none, so F5 is left to others.</summary>
+    internal static bool RunRefresh(ICommand? command, object? parameter)
+    {
+        if (command is null || !command.CanExecute(parameter)) return false;
+
+        command.Execute(parameter);
+        return true;
     }
 
     /// <summary>The first Refresh button showing, breadth first - so a header's comes before a section's.</summary>

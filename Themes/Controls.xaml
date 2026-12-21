@@ -2144,8 +2144,13 @@
     </Style>
 
     <!--
-        In place of a grid with no rows: why it is empty, centred, and a Clear filters link where
-        filters are the cause. Binds EmptyHeading, EmptyText, CanClearFilters and ClearFiltersCommand.
+        In place of a list with nothing to show, one of three things, all from the view model:
+        reading (IsBusy) - EmptyHeading ("Reading failures…") over EmptyText, what is being read;
+        failed (LoadError not empty) - EmptyHeading and the reason in a red banner, with Retry
+        (RefreshCommand) and Copy error;
+        empty - EmptyHeading, EmptyText saying why, and a Clear filters link where filters are the
+        cause (CanClearFilters, ClearFiltersCommand).
+        A view model without IsBusy or LoadError only ever shows the last.
     -->
     <Style TargetType="ContentControl" x:Key="EmptyState">
         <Setter Property="Focusable" Value="False" />
@@ -2156,14 +2161,52 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
-                    <StackPanel>
-                        <TextBlock Text="{Binding EmptyHeading}" Style="{StaticResource SectionHeading}" HorizontalAlignment="Center" />
-                        <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
-                                   TextAlignment="Center" Margin="0,4,0,0" />
-                        <Button Style="{StaticResource LinkButton}" Content="Clear filters" Command="{Binding ClearFiltersCommand}"
-                                HorizontalAlignment="Center" Margin="0,6,0,0"
-                                Visibility="{Binding CanClearFilters, Converter={StaticResource BoolToVis}}" />
-                    </StackPanel>
+                    <Grid>
+                        <StackPanel x:Name="Empty">
+                            <TextBlock Text="{Binding EmptyHeading}" Style="{StaticResource SectionHeading}" HorizontalAlignment="Center"
+                                       TextWrapping="Wrap" TextAlignment="Center" />
+                            <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                                       TextAlignment="Center" Margin="0,4,0,0" />
+                            <Button Style="{StaticResource LinkButton}" Content="Clear filters" Command="{Binding ClearFiltersCommand}"
+                                    HorizontalAlignment="Center" Margin="0,6,0,0"
+                                    Visibility="{Binding CanClearFilters, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="Reading" Visibility="Collapsed">
+                            <TextBlock Text="{Binding EmptyHeading}" Style="{StaticResource SectionHeading}" HorizontalAlignment="Center"
+                                       TextWrapping="Wrap" TextAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                            <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
+                                       TextAlignment="Center" Margin="0,4,0,0" />
+                            <ProgressBar Style="{DynamicResource BusyBar}" Width="160" Margin="0,12,0,0"
+                                         AutomationProperties.Name="Reading" />
+                        </StackPanel>
+
+                        <Border x:Name="Failed" Style="{StaticResource ErrorBanner}" Padding="12,10"
+                                Visibility="{Binding LoadError, Converter={StaticResource EmptyToCollapsed}, FallbackValue=Collapsed}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding EmptyHeading}" FontWeight="SemiBold" Foreground="{DynamicResource Red}"
+                                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+                                <TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           core:CopyOnClick.IsEnabled="True" />
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Style="{StaticResource SmallButton}" Content="Retry" Command="{Binding RefreshCommand}"
+                                            ToolTip="Read again (F5)" />
+                                    <Button Style="{StaticResource SmallButton}" Content="Copy error" Margin="6,0,0,0"
+                                            core:CopyButton.Text="{Binding LoadError}" ToolTip="The reason, to the clipboard" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger SourceName="Failed" Property="Visibility" Value="Visible">
+                            <Setter TargetName="Empty" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                            <Setter TargetName="Empty" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Failed" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Reading" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

@@ -11,7 +11,9 @@ straight into the maker portal.
   MFA sessions are reused. Tokens are cached encrypted with DPAPI, so restarts reconnect silently.
 - **Environment sidebar** — open as many environments as you like; each is an entry in the sidebar,
   restored on the next launch in the order you left them (`Ctrl+T` new, `Ctrl+W` or the entry's ✕
-  to close; drag an entry or use `Ctrl+Shift+PgUp` / `PgDn` to reorder).
+  to close; drag an entry or use `Ctrl+Shift+PgUp` / `PgDn` to reorder). `Ctrl+B` (or the ‹ at
+  its top) folds the sidebar to a 48px rail of icons, each named in its tooltip, giving the screen
+  its width back; opening Ask AI in a window narrower than 1440px folds it until Ask AI closes.
 - **Browser profile per environment** — right-click an environment and choose **Open links in**
   to pick an Edge or Chrome profile (or the default browser). Maker portal and Power Automate
   links for that environment open there, and so do its sign-in prompts - so each tenant signs in
@@ -312,7 +314,26 @@ shortcut. ↑/↓ choose, Enter runs, Esc closes. Paste a link to a row, or type
 
 **F5** refreshes whatever screen is showing - the search list, an object's details, Environment
 admin's tab, a log or a report - as its **Refresh (F5)** button does, and the status bar says
-what was read.
+what was read. On Compare objects and Compare data, F5 compares.
+
+**Enter** opens a row wherever a double-click does: the search list (the details of every selected
+row), Compare objects, Removal impact, an import in Solution history (its Import log), a table in
+Compare data (its settings), and Search all environments, which opens the object's details from
+the tab it was found in.
+
+Every screen's **Export ▾** has a **Copy** group - **Rows as table** puts the rows shown on the
+clipboard, tab-separated with a header, to paste into a spreadsheet, email or chat - and a
+**Save** group (CSV, or Markdown where a screen offers it). What was exported, or why it could
+not be, goes in the status bar.
+
+A list with nothing in it says why: *Reading…* while it reads, the reason with **Retry** and
+**Copy error** when the read failed, and only then that there is nothing to show - so Failures
+never says *No failures* about a read that did not happen. Where a filter hides rows that would
+otherwise show - Recent changes' *Unmanaged only*, Readiness's severity toggles, Table settings'
+*Findings only*, Add tables' *Hide managed tables* - a notice above the list says how many, with
+**Show them**. Search boxes and filters wrap to a second line in a narrow window rather than being
+cut off. Buttons that open the browser end in ↗. In a definition or layer diff, a changed line
+carries − or + in the gutter as well as its colour, and the status bar counts the changes.
 
 ## How objects are read
 
@@ -350,8 +371,12 @@ environment.
    every compared column). The filter above the grid switches between the statuses, and each
    table in the list shows how many of its rows differ.
 
-**Export CSV** writes one line per differing column — table, key, name, status, column, and each
-environment's value — so the output can be sorted and filtered outside the app.
+**Export ▾** copies the rows as a table, or saves one line per differing column — table, key,
+name, status, column, and each environment's value — as CSV, so the output can be sorted and
+filtered outside the app. *Only in source* is green and *only in target* red, as Reconcile shows
+them as creates and deletes. **Reconcile N rows…** sits beside *Change in {target} · WRITES*. A
+configuration is saved under a **Name**; a name already taken is said in the dialog, which stays
+open. In a table's settings, Space ticks or unticks **Compare** on the selected columns.
 
 Some details worth knowing:
 
@@ -438,6 +463,10 @@ than what was true before the writes.
   deleted. Rows Dataverse removed through cascading relationships are not restored, and edits
   made to the same columns since the run are overwritten. It asks first, in the same
   confirmation as every other write, with a count of each kind of write it will reverse.
+  **Stop after this change** ends an undo between steps: the status says how many changes are
+  still in place, those rows read *Still in place*, and **Undo run…** can be run again for them.
+  An undo that fails says so on its row. On production, or an environment of unknown type, the
+  apply button names the environment: *Apply 12 changes to Contoso Prod*.
 - **What else a delete reaches is counted first.** Switching Delete on reads the table's
   relationships and counts the rows that point at the ones being deleted: those Dataverse would
   delete with them (cascade), those that would make the delete fail (restrict), and those that
@@ -497,8 +526,10 @@ time it is opened, and links move between them: a user's role opens it on the Se
 a user's team on the Teams tab, a team's member on the Users tab, a role's holder on the Users or
 Teams tab, a queue's mailbox on the Mailboxes tab, a mailbox's owner on the Users or Queues tab. **Back** and
 **Forward** (Alt+Left / Alt+Right, or the mouse's back and forward buttons) retrace those links.
-**Export ▾** in the header saves the tab showing - users, teams, roles, mailboxes, queues or
-plug-in steps, as its filters leave it - as CSV.
+**Export ▾** in the header copies the tab showing - users, teams, roles, mailboxes, queues or
+plug-in steps, as its filters leave it - as a table to paste (**Rows as table**), or saves it as
+CSV. Each tab's search box comes first in its toolbar; in a narrow window the filters wrap to a
+second row below it rather than running off the edge.
 
 - **Users** — every user, searchable by name, email, UPN, title, Entra object id, an
   application user's app (client) id or user id, filtered by user type (application user, or the
@@ -514,7 +545,8 @@ plug-in steps, as its filters leave it - as CSV.
   Dataverse plan, so it counts their holders as licensed.
   Application users need no licence and are left out, as is anyone whose licences could not be
   read; **Export** adds each user's Entra licences once they are read. A user shows their
-  mailbox's approval and test result, then three tabs. **Access** lists their security roles,
+  business unit, title, licence type and last sign-in, **Copy id ▾** (their Entra object id, user
+  id or app id), then four tabs. **Access** lists their security roles,
   direct and through each team, each in the business unit it is held in, and below them their
   field security profiles (direct and through teams - access to secured columns, which roles do
   not grant). **Membership** lists their Dataverse teams, and below them the Entra groups they are
@@ -523,7 +555,8 @@ plug-in steps, as its filters leave it - as CSV.
   Graph only once the tab is opened. Selecting a group team there offers **Entra team sync…** at
   the pane's foot, marked *WRITES*. **Licences** lists the user's licences in Entra, directly or
   through a group, with the service plans each switches on - also read from Graph only once
-  opened. **Last sign-in** comes from the audit log - the latest *User Access via Web* entry, so
+  opened. **Details** holds the rest of the record - email, created date, the mailbox's approval
+  and test result, and every id - each value copied on click. **Last sign-in** comes from the audit log - the latest *User Access via Web* entry, so
   integrations and background jobs running as the user (*via Web Services*) do not count - and
   says *Not audited* where the environment does not log user access. **Effective access…** opens
   Security lookup on the user's effective access.
@@ -532,7 +565,7 @@ plug-in steps, as its filters leave it - as CSV.
   membership type, whether it is a business unit's default team, and then its members (with
   their status), the security roles every member holds through it, and its field security
   profiles. An Entra group team opens straight in Entra team sync.
-- **Open in Power Apps** (on a selected user or team) opens their record in the environment, in
+- **Open in Power Apps ↗** (on a selected user or team) opens their record in the environment, in
   the browser, where **Manage Roles** assigns their security roles - Environment admin itself
   only reads.
 - **Owned records…** (on a selected user or team) counts the rows that user or team owns, in
@@ -662,7 +695,10 @@ not in the team are then shown as *kept*, and only additions go to the confirmat
 added and removed one at a time with a direct associate on
 the queue membership relationship, and each reports its own result; afterwards the preview is
 read again. **Undo run…** then reverses the run - adding back who it removed and removing who it
-added - after the same confirmation as every other write.
+added - after the same confirmation as every other write, and stops between steps like
+Reconcile's. **Apply N changes…** opens a dialog of the same name (*Apply changes (add only)* with
+Additive only), and **Retry failed** runs the changes that failed again. Entra team sync's
+dialogs are named for their buttons too, and it has one **Refresh (F5)** in its header.
 
 ## Where is this used? (search inside definitions)
 
@@ -826,11 +862,12 @@ command palette) asks for the row in one of two ways:
   so checking another row of the same table needs only its id.
 
 It opens with the link and id empty, so a row checked before is not offered again. Under the
-fields it says which tab the history is read from - this one for a table and id, the tab connected
-to a link's environment for a link. What is missing or wrong is said there too, and the dialog
-stays open until it names a row a tab can read: a link to an environment no tab is connected to
-keeps the link in the box and offers **Connect to it**, which opens a new tab on that environment
-and shows the history there.
+fields, **Reads from** shows the tab the history is read in as that tab's environment line -
+colour, name and type - this one for a table and id, the tab connected to a link's environment
+for a link. A link that names no row is said in red, and the dialog stays open. A link to an
+environment no tab is connected to is said as it is typed, in a blue notice, and the main button
+becomes **Connect and show history**, which opens a new tab on that environment and shows the
+history there.
 
 Or skip the question: paste the link, or type the table and id, into the **command palette**
 (`Ctrl+K`) and press Enter. A link is read in the tab connected to its environment, whichever tab
@@ -875,9 +912,9 @@ environment-specific settings, option lists. A table's details window opens it o
   **Stop** ends a read in progress.
 - **Export** the rows and columns shown, after both filters, as CSV or as a Markdown table with the
   environment and filters above it.
-- **The row** - click a row and a pane beside the grid shows its values, with **Open in Dynamics
-  365** and **Audit history** as buttons, its lookups as links and its related rows listed.
-- **Open** - press Enter or double-click a row (or right-click it, **Open in Dynamics 365**) to open
+- **The row** - click a row and a pane beside the grid shows its values, with **Open in Power
+  Apps ↗** and **Audit history** as buttons, its lookups as links and its related rows listed.
+- **Open** - press Enter or double-click a row (or right-click it, **Open in Power Apps ↗**) to open
   it on its form, in the environment's browser profile if one is set. It opens in your default app; where
   there is none, Dataverse asks which app.
 - **Follow a lookup** - a lookup's name is a link: click it (or right-click, **Open link**) to open
@@ -938,11 +975,17 @@ shows or not:
   a check;
 - the classic settings the entry carries (Client, SKUs, AvailableOffline...).
 
+A model-driven app's **Checks** come first: the app checker's issues and the tab's own, with the
+number of errors and warnings beside the heading, a pill on each, and where it is. An issue about
+components the app does not include says how many, and folds the full list under it with **Copy
+list**, to find them with a solution's *Add existing*. **Copy table** copies them all. An app with
+none says *No problems found*.
+
 **See it as a user…** picks a user and dims what they would not see, from every role they hold
 directly and through their teams, with groups and areas left empty dimmed too.
 
-**Play app** opens a canvas app in the player rather than the studio, or a model-driven app in the
-environment, and **Open in Environment
+Buttons that open the browser end in ↗. **Play app ↗** opens a canvas app in the player rather than the studio, or a model-driven app in the
+environment, and **Show in Environment
 admin** opens a security role in the [Environment admin](#environment-admin) role view, with its
 users, teams and business units.
 
@@ -979,9 +1022,12 @@ solution, and the environment it is going to. Both are only read. It reports:
   changes (up to 400 components).
 
 Above the findings is the verdict - *Not ready* with its blocker and warning counts, or *Ready
-to import* - with a toggle for each severity. Each finding is a *Blocker*, *Warning* or *Info*;
-double-click one to open the component's details. An area that could not be checked is listed as such rather than passing silently.
-**Export Markdown…** saves the report for a pull request or change ticket.
+to import* - with a toggle for each severity. Each finding is a *Blocker*, *Warning* or *Note*;
+double-click one, or press Enter, to open the component's details. Toggles that hide findings
+are said in a notice ("1 note hidden"), and the count reads *9 of 12 findings*. An area that could
+not be checked is listed as such rather than passing silently.
+**Export ▾** copies the findings as a table or saves the report as Markdown for a pull request or
+change ticket.
 
 ## Table settings
 
@@ -998,7 +1044,7 @@ need no solution. The choice is remembered.
 
 Each view has a column per environment, in sidebar order, and a **Difference** column naming the
 exception - "Off in Prod; missing from UAT". **Findings only** keeps just the rows that differ or
-need a look; the filter box narrows every view; **Export CSV…** saves the view on screen.
+need a look; the filter box narrows every view; **Export ▾** copies or saves the view on screen.
 
 - **Tables** - **Show** picks the setting: *Audit*, *Change tracking*, *Synapse Link*,
   *Dataverse search*, or *All settings* packed into one cell (`A C L S`, a dot where one is off).

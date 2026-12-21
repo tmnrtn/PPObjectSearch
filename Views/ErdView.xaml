@@ -4,6 +4,7 @@
                   xmlns:local="clr-namespace:PPObjectSearch.Views"
                   xmlns:core="clr-namespace:PPObjectSearch.Core"
                   ScreenTitle="{Binding Title}"
+                  RefreshCommand="{Binding RefreshCommand}"
                   WindowWidth="1240"
                   WindowHeight="780"
                   WindowMinWidth="900"
@@ -195,14 +196,14 @@
                             <StackPanel Orientation="Horizontal">
                                 <Button Style="{StaticResource SmallButton}" Content="−" Width="26" Padding="0" BorderThickness="0"
                                         Height="22" Background="Transparent" Command="{Binding ZoomOutCommand}"
-                                        ToolTip="Zoom out (Ctrl+wheel)" />
+                                        AutomationProperties.Name="Zoom out" ToolTip="Zoom out (Ctrl+wheel)" />
                                 <Rectangle Width="1" Fill="{DynamicResource Border2}" />
                                 <Button Style="{StaticResource SmallButton}" Content="{Binding ZoomLabel}" MinWidth="46" BorderThickness="0"
                                         Height="22" Background="Transparent" Command="{Binding ResetZoomCommand}" ToolTip="Back to 100%" />
                                 <Rectangle Width="1" Fill="{DynamicResource Border2}" />
                                 <Button Style="{StaticResource SmallButton}" Content="+" Width="26" Padding="0" BorderThickness="0"
                                         Height="22" Background="Transparent" Command="{Binding ZoomInCommand}"
-                                        ToolTip="Zoom in (Ctrl+wheel)" />
+                                        AutomationProperties.Name="Zoom in" ToolTip="Zoom in (Ctrl+wheel)" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -210,18 +211,20 @@
                     <!-- Nothing drawn: not yet, still reading, or every table unticked. -->
                     <Border Background="{DynamicResource Bg}"
                             Visibility="{Binding HasDiagram, Converter={StaticResource NotBoolToVis}}">
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
-                            <TextBlock Text="{Binding EmptyHeading}" Style="{StaticResource SectionHeading}" HorizontalAlignment="Center" />
-                            <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
-                                       TextAlignment="Center" Margin="0,4,0,0" />
-                        </StackPanel>
+                        <ContentControl Style="{StaticResource EmptyState}" MaxWidth="420" />
                     </Border>
                 </Grid>
             </Grid>
 
             <Border Grid.Row="3" Style="{StaticResource StatusBar}">
-                <TextBlock Text="{Binding Status}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"
-                           VerticalAlignment="Center" ToolTip="{Binding Status}" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource StatusText}" ToolTip="{Binding Status}" />
+                    <TextBlock Grid.Column="1" Text="{Binding CountLabel}" Style="{StaticResource StatusCount}" />
+                </Grid>
             </Border>
         </Grid>
     </Border>

@@ -391,7 +391,7 @@ public sealed class ReferenceDataCompareViewModelTests : IDisposable
         Assert.Equal("1 warning — the result may be partial", vm.WarningsTitle);
         Assert.Equal("new_missing: skipped - Not in the source environment.", vm.WarningsPreview);
         Assert.StartsWith("Compared 0 tables in ", vm.Status);
-        Assert.EndsWith(" - no rows read.", vm.Status);
+        Assert.EndsWith(": no rows read.", vm.Status);
         Assert.Null(vm.Entities[0].DifferenceCount);
         Assert.Equal("None", vm.Entities[0].Result);
         Assert.Equal(string.Empty, vm.Entities[0].ResultLabel);
@@ -413,7 +413,7 @@ public sealed class ReferenceDataCompareViewModelTests : IDisposable
 
         await vm.CompareCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Comparison failed - ", vm.Status);
+        Assert.StartsWith("Comparison failed: ", vm.Status);
         Assert.Contains("no read privilege", vm.Status);
         Assert.False(vm.IsBusy);
         Assert.Empty(vm.Rows);
@@ -440,7 +440,7 @@ public sealed class ReferenceDataCompareViewModelTests : IDisposable
         await vm.CompareCommand.ExecuteAsync(null);
 
         Assert.True(cancellable);
-        Assert.Equal("Cancelled - showing what had been read.", vm.Status);
+        Assert.Equal("Cancelled. Showing what had been read.", vm.Status);
         Assert.False(vm.IsBusy);
         Assert.DoesNotContain(source.Requests, r => r.Url.Contains("LogicalName='new_other'"));
     }
@@ -467,7 +467,7 @@ public sealed class ReferenceDataCompareViewModelTests : IDisposable
         gate.SetResult();
         await compare;
 
-        Assert.Equal("Cancelled - showing what had been read.", vm.Status);
+        Assert.Equal("Cancelled. Showing what had been read.", vm.Status);
         Assert.DoesNotContain(source.Requests, r => r.Url.Contains("LogicalName='new_other'"));
         Assert.False(vm.IsBusy);
         Assert.False(vm.CancelCommand.CanExecute(null));
@@ -573,7 +573,7 @@ public sealed class ReferenceDataCompareViewModelTests : IDisposable
 
         await vm.ReconcileCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Could not prepare the write - ", vm.Status);
+        Assert.StartsWith("Could not prepare the write: ", vm.Status);
         Assert.Contains("no metadata", vm.Status);
         Assert.False(vm.IsBusy);
     }
@@ -641,16 +641,16 @@ public sealed class ReferenceDataCompareViewModelTests : IDisposable
         var asked = new List<string>();
         vm.NewConfigurationCommand.Execute(null);
 
-        vm.AskName = (title, _, _) => { asked.Add(title); return null; };
+        vm.AskName = (title, _, _, _) => { asked.Add(title); return null; };
         vm.SaveConfigurationCommand.Execute(null);
 
-        vm.AskName = (_, _, _) => "   ";
+        vm.AskName = (_, _, _, _) => "   ";
         vm.SaveConfigurationCommand.Execute(null);
 
         Assert.Equal(AskedOnce, asked);
         Assert.Single(vm.Configurations);
 
-        vm.AskName = (_, _, _) => "Fresh";
+        vm.AskName = (_, _, _, _) => "Fresh";
         vm.SaveConfigurationCommand.Execute(null);
 
         Assert.Equal(ExistingThenFresh, vm.Configurations.Select(c => c.Name));
@@ -697,7 +697,7 @@ public sealed class ReferenceDataCompareViewModelTests : IDisposable
         var settings = Settings(Config(), Config("Other"));
         var vm = Window(Side(SourceRows), Side(TargetRows), settings);
         string? offered = null;
-        vm.AskName = (_, _, initial) => { offered = initial; return "Renamed"; };
+        vm.AskName = (_, _, initial, _) => { offered = initial; return "Renamed"; };
 
         vm.RenameConfigurationCommand.Execute(null);
 
@@ -717,22 +717,48 @@ public sealed class ReferenceDataCompareViewModelTests : IDisposable
         var vm = Window(Side(SourceRows), Side(TargetRows), Config(), Config("Other"));
         var selected = vm.SelectedConfiguration;
 
-        vm.AskName = (_, _, _) => "other";
+        vm.AskName = (_, _, _, _) => "other";
         vm.RenameConfigurationCommand.Execute(null);
 
         Assert.Equal("There is already a configuration called 'other'.", vm.Status);
 
-        vm.AskName = (_, _, _) => "Lookups";
+        vm.AskName = (_, _, _, _) => "Lookups";
         vm.RenameConfigurationCommand.Execute(null);
-        vm.AskName = (_, _, _) => null;
+        vm.AskName = (_, _, _, _) => null;
         vm.RenameConfigurationCommand.Execute(null);
 
         Assert.Same(selected, vm.SelectedConfiguration);
         Assert.Equal(NamesUnchanged, vm.Configurations.Select(c => c.Name));
 
         vm.NewConfigurationCommand.Execute(null);
-        vm.AskName = (_, _, _) => throw new InvalidOperationException("Nothing is selected to rename.");
+        vm.AskName = (_, _, _, _) => throw new InvalidOperationException("Nothing is selected to rename.");
         vm.RenameConfigurationCommand.Execute(null);
+    }
+
+    [Fact]
+    public void The_name_dialog_is_told_which_names_are_taken_so_it_can_say_so_and_stay_open()
+    {
+        var vm = Window(Side(SourceRows), Side(TargetRows), Config(), Config("Other"));
+        Func<string, string?>? renaming = null;
+        vm.AskName = (_, _, _, validate) => { renaming = validate; return null; };
+
+        vm.RenameConfigurationCommand.Execute(null);
+
+        Assert.NotNull(renaming);
+        Assert.Equal("There is already a configuration called 'other'.", renaming(" other "));
+        Assert.Null(renaming("Lookups"));
+        Assert.Null(renaming("Fresh"));
+
+        Func<string, string?>? saving = null;
+        vm.NewConfigurationCommand.Execute(null);
+        vm.AskName = (_, _, _, validate) => { saving = validate; return "lookups"; };
+
+        vm.SaveConfigurationCommand.Execute(null);
+
+        Assert.NotNull(saving);
+        Assert.Equal("There is already a configuration called 'Lookups'.", saving("Lookups"));
+        Assert.Equal("There is already a configuration called 'lookups'.", vm.Status);
+        Assert.Equal(NamesUnchanged, vm.Configurations.Select(c => c.Name));
     }
 
     [Fact]
@@ -892,7 +918,7 @@ public sealed class ReferenceDataCompareViewModelTests : IDisposable
 
         await vm.AddEntitiesCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Could not read the table list - ", vm.Status);
+        Assert.StartsWith("Could not read the table list: ", vm.Status);
         Assert.False(vm.IsBusy);
     }
 
@@ -929,7 +955,7 @@ public sealed class ReferenceDataCompareViewModelTests : IDisposable
         Assert.True(vm.EditEntityCommand.CanExecute(null));
         await vm.EditEntityCommand.ExecuteAsync(null);
 
-        Assert.Equal("Thing (new_thing) - comparison settings", opened!.Title);
+        Assert.Equal("Thing (new_thing) — comparison settings", opened!.Title);
         Assert.NotNull(entity.Entity);
         Assert.False(vm.IsDirty);
 
@@ -962,7 +988,7 @@ public sealed class ReferenceDataCompareViewModelTests : IDisposable
 
         await vm.EditEntityCommand.ExecuteAsync(vm.Entities[0]);
 
-        Assert.Contains(statuses, s => s.StartsWith("Could not read the table list - "));
+        Assert.Contains(statuses, s => s.StartsWith("Could not read the table list: "));
         Assert.Equal("new_thing is not in dev, so its settings cannot be read.", vm.Status);
         Assert.False(vm.IsBusy);
     }

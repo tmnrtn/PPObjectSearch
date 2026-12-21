@@ -34,8 +34,27 @@ public abstract class DefinitionDiffViewModel : ObservableObject
     public virtual object? BeforeMarker => null;
     public virtual object? AfterMarker => null;
 
-    /// <summary>"3 changes", for the tab header.</summary>
+    /// <summary>"3 changes", for the status bar's count.</summary>
     public string ChangeCountLabel => Changes.Count == 1 ? "1 change" : $"{Changes.Count:N0} changes";
+
+    /// <summary>Something differs - the list and the panes show; otherwise the empty state does, in their place.</summary>
+    public bool HasChanges => Changes.Count > 0;
+
+    /// <summary>What shows in place of the panes when nothing differs - or, in a subclass, why nothing is listed.</summary>
+    public virtual string EmptyHeading => "The definitions match";
+
+    public virtual string EmptyText => "No property differs between the two sides.";
+
+    /// <summary>The status bar's reminder that the panes are text to select from.</summary>
+    public const string CopyHint = "Select text in either pane to copy it.";
+
+    /// <summary>A status line with the copy reminder after it, while there is something in the panes to copy.</summary>
+    protected string WithCopyHint(string text) => (HasChanges, text.Length) switch
+    {
+        (false, _) => text,
+        (_, 0) => CopyHint,
+        _ => $"{text} {CopyHint}"
+    };
 
     public RelayCommand CopyBeforeCommand { get; }
     public RelayCommand CopyAfterCommand { get; }
@@ -76,6 +95,9 @@ public abstract class DefinitionDiffViewModel : ObservableObject
 
         SelectedChange = Changes.FirstOrDefault();
         OnPropertyChanged(nameof(ChangeCountLabel));
+        OnPropertyChanged(nameof(HasChanges));
+        OnPropertyChanged(nameof(EmptyHeading));
+        OnPropertyChanged(nameof(EmptyText));
     }
 
     /// <summary>Copying a value whole is what most people want from this window; selecting it in

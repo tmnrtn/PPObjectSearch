@@ -35,12 +35,14 @@ public class LayerChangesViewModelTests
 
         var vm = new LayerChangesViewModel("Account form", layer, below);
 
-        Assert.Equal("Account form - changes in 'Contoso Patch'", vm.Title);
+        Assert.Equal("Account form — changes in 'Contoso Patch'", vm.Title);
         Assert.Equal("Contoso Core", vm.BeforeHeading);
         Assert.Equal("Contoso Patch", vm.AfterHeading);
         Assert.Equal("Compared against the layer beneath it: 'Contoso Core'.", vm.BelowLabel);
         Assert.Equal("2 properties changed by this layer.", vm.Summary);
         Assert.Equal("2 changes", vm.ChangeCountLabel);
+        Assert.True(vm.HasChanges);
+        Assert.Equal("2 properties changed by this layer. Select text in either pane to copy it.", vm.StatusLine);
         Assert.Equal("name", vm.Changes[0].PropertyName);
         Assert.Same(vm.Changes[0], vm.SelectedChange);
         Assert.Same(below, vm.Below);
@@ -100,6 +102,9 @@ public class LayerChangesViewModelTests
         Assert.Null(vm.SelectedChange);
         Assert.Equal("0 changes", vm.ChangeCountLabel);
         Assert.Equal("Dataverse returned no definition for this layer, so its changes cannot be shown.", vm.Summary);
+        Assert.Equal("No definition", vm.EmptyHeading);
+        Assert.Equal(vm.Summary, vm.EmptyText);
+        Assert.Equal(vm.Summary, vm.StatusLine);
     }
 
     [Fact]

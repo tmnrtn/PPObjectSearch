@@ -286,7 +286,7 @@
                                  option number, its column, or the row's id. Double-click a row to open it; click a link to follow it. -->
                             <DataGrid.ContextMenu>
                                 <ContextMenu>
-                                    <MenuItem Header="Open in Dynamics 365" Command="{Binding OpenRecordCommand}" InputGestureText="Enter"
+                                    <MenuItem Header="Open in Power Apps ↗" Command="{Binding OpenRecordCommand}" InputGestureText="Enter"
                                               ToolTip="The row on its form, in the browser. Double-clicking the row does the same." />
                                     <MenuItem Header="Open link" Command="{Binding FollowLinkCommand}"
                                               ToolTip="A lookup's row, or this row's related rows, here - Back returns" />
@@ -342,7 +342,7 @@
                             <TextBlock Text="{Binding CurrentRowLabel}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding TableDisplayName}" Foreground="{DynamicResource Muted}" Margin="0,2,0,10" />
                             <WrapPanel Margin="0,0,0,12">
-                                <Button Style="{StaticResource PrimaryButton}" Content="Open in Dynamics 365" Margin="0,0,6,6"
+                                <Button Style="{StaticResource PrimaryButton}" Content="Open in Power Apps ↗" Margin="0,0,6,6"
                                         Command="{Binding OpenRecordCommand}" ToolTip="The row on its form, in the browser (Enter)" />
                                 <Button Content="Audit history" Margin="0,0,6,6" Command="{Binding AuditHistoryCommand}"
                                         ToolTip="Who changed this row, when, and from what to what - where auditing is on" />

@@ -65,8 +65,25 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
                     <Button Content="Stop" Margin="6,0,0,0" Command="{Binding CancelCommand}"
                             Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
-                    <Button Content="Export CSV…" Margin="6,0,0,0" Command="{Binding ExportCommand}"
-                            ToolTip="The view on screen, as filtered, for Excel" />
+                    <Button Margin="6,0,0,0" core:Ui.OpensMenu="True" IsEnabled="{Binding HasResults}"
+                            ToolTip="The view on screen, as filtered: copied as a table, or saved as CSV">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Export" VerticalAlignment="Center" />
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="8" Margin="7,1,0,0"
+                                       Foreground="{DynamicResource Muted}" />
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Copy" />
+                                <MenuItem Header="Rows as table" Command="{Binding CopyTableCommand}"
+                                          ToolTip="The view on screen with its headings, to paste into Excel or a document" />
+                                <Separator />
+                                <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Save" />
+                                <MenuItem Header="CSV…" Command="{Binding ExportCommand}"
+                                          ToolTip="The view on screen, as filtered, for Excel" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
                 </StackPanel>
             </Grid>
 
@@ -152,76 +169,81 @@
             </Border>
 
             <!-- ============================================================ how to show it -->
-            <Grid Grid.Row="3" Margin="18,4,18,8"
-                  Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="280" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <StackPanel Grid.Row="3" Margin="18,4,18,8"
+                        Visibility="{Binding HasResults, Converter={StaticResource BoolToVis}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="280" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <TextBox Height="30" Padding="8,0" core:Ui.Icon="&#xE71C;" core:Ui.Placeholder="Filter tables, columns, environments"
-                         AutomationProperties.Name="Filter"
-                         Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
+                    <TextBox Height="30" Padding="8,0" core:Ui.Icon="&#xE71C;" core:Ui.Placeholder="Filter tables, columns, environments"
+                             AutomationProperties.Name="Filter"
+                             Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged, Delay=150}" />
 
-                <ToggleButton Grid.Column="1" Style="{StaticResource FilterToggle}" Margin="8,0,0,0" Height="30"
-                              Content="Findings only" IsChecked="{Binding FindingsOnly}"
-                              ToolTip="Only what differs between environments, or is not keeping up" />
+                    <ToggleButton Grid.Column="1" Style="{StaticResource FilterToggle}" Margin="8,0,0,0" Height="30"
+                                  Content="Findings only" IsChecked="{Binding FindingsOnly}"
+                                  ToolTip="Only what differs between environments, or is not keeping up" />
 
-                <ComboBox Grid.Column="2" Width="230" Height="30" Margin="8,0,0,0" Padding="7,0"
-                          core:Ui.InlineLabel="Show"
-                          AutomationProperties.Name="Setting to show"
-                          ItemsSource="{Binding Source={x:Static vm:TableSettingsViewModel.Kinds}}"
-                          SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Kind}"
-                          Visibility="{Binding ShowsSetting, Converter={StaticResource BoolToVis}}" />
+                    <ComboBox Grid.Column="2" Width="230" Height="30" Margin="8,0,0,0" Padding="7,0"
+                              core:Ui.InlineLabel="Show"
+                              AutomationProperties.Name="Setting to show"
+                              ItemsSource="{Binding Source={x:Static vm:TableSettingsViewModel.Kinds}}"
+                              SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Kind}"
+                              Visibility="{Binding ShowsSetting, Converter={StaticResource BoolToVis}}" />
 
-                <!-- All settings packs four letters into a cell: the key to them. -->
-                <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center"
-                            TextElement.FontSize="11" TextElement.Foreground="{DynamicResource Muted}">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsAllKind}" Value="True" />
-                                        <Condition Binding="{Binding ShowsSetting}" Value="True" />
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </MultiDataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
-                    <TextBlock Margin="0,0,10,0" VerticalAlignment="Center"><Run Text="A" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" /> <Run Text="Audit" /></TextBlock>
-                    <TextBlock Margin="0,0,10,0" VerticalAlignment="Center"><Run Text="C" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" /> <Run Text="Change tracking" /></TextBlock>
-                    <TextBlock Margin="0,0,10,0" VerticalAlignment="Center"><Run Text="L" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" /> <Run Text="Synapse Link" /></TextBlock>
-                    <TextBlock Margin="0,0,10,0" VerticalAlignment="Center"><Run Text="S" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" /> <Run Text="Search" /></TextBlock>
-                    <TextBlock Margin="0,0,10,0" VerticalAlignment="Center"><Run Text="·" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" /> <Run Text="off" /></TextBlock>
-                </StackPanel>
-
-                <Button Grid.Column="4" Height="30" Padding="10,0" core:Ui.OpensMenu="True"
-                        AutomationProperties.Name="Link folders counted"
-                        ToolTip="Which links count as linked - untick a folder to leave its links out (a Fabric link beside the Synapse one, say)"
-                        Visibility="{Binding HasFolders, Converter={StaticResource BoolToVis}}">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="Link folders counted" />
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Margin="8,1,0,0"
-                                   Foreground="{DynamicResource Muted}" />
+                    <!-- All settings packs four letters into a cell: the key to them. -->
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center"
+                                TextElement.FontSize="11" TextElement.Foreground="{DynamicResource Muted}">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsAllKind}" Value="True" />
+                                            <Condition Binding="{Binding ShowsSetting}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <TextBlock Margin="0,0,10,0" VerticalAlignment="Center"><Run Text="A" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" /> <Run Text="Audit" /></TextBlock>
+                        <TextBlock Margin="0,0,10,0" VerticalAlignment="Center"><Run Text="C" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" /> <Run Text="Change tracking" /></TextBlock>
+                        <TextBlock Margin="0,0,10,0" VerticalAlignment="Center"><Run Text="L" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" /> <Run Text="Synapse Link" /></TextBlock>
+                        <TextBlock Margin="0,0,10,0" VerticalAlignment="Center"><Run Text="S" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" /> <Run Text="Search" /></TextBlock>
+                        <TextBlock Margin="0,0,10,0" VerticalAlignment="Center"><Run Text="·" FontFamily="{StaticResource MonoFont}" FontWeight="SemiBold" Foreground="{DynamicResource Text}" /> <Run Text="off" /></TextBlock>
                     </StackPanel>
-                    <Button.ContextMenu>
-                        <ContextMenu ItemsSource="{Binding Folders}">
-                            <ContextMenu.ItemContainerStyle>
-                                <Style TargetType="MenuItem" BasedOn="{StaticResource CheckItem}">
-                                    <Setter Property="Header" Value="{Binding Name}" />
-                                    <Setter Property="IsChecked" Value="{Binding IsCounted}" />
-                                </Style>
-                            </ContextMenu.ItemContainerStyle>
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                </Button>
-            </Grid>
+
+                    <Button Grid.Column="4" Height="30" Padding="10,0" core:Ui.OpensMenu="True"
+                            AutomationProperties.Name="Link folders counted"
+                            ToolTip="Which links count as linked - untick a folder to leave its links out (a Fabric link beside the Synapse one, say)"
+                            Visibility="{Binding HasFolders, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Link folders counted" />
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="9" Margin="8,1,0,0"
+                                       Foreground="{DynamicResource Muted}" />
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu ItemsSource="{Binding Folders}">
+                                <ContextMenu.ItemContainerStyle>
+                                    <Style TargetType="MenuItem" BasedOn="{StaticResource CheckItem}">
+                                        <Setter Property="Header" Value="{Binding Name}" />
+                                        <Setter Property="IsChecked" Value="{Binding IsCounted}" />
+                                    </Style>
+                                </ContextMenu.ItemContainerStyle>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </Grid>
+
+                <!-- What Findings only hides from this view, with the way to show it. -->
+                <ContentControl Style="{StaticResource Notice}" Margin="0,8,0,0" />
+            </StackPanel>
 
             <ProgressBar Grid.Row="4" Style="{StaticResource BusyBar}"
                          Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
@@ -334,7 +356,7 @@
                                             </Border>
                                             <DataTemplate.Triggers>
                                                 <DataTrigger Binding="{Binding Name.IsCounted}" Value="False">
-                                                    <Setter TargetName="Folder" Property="Foreground" Value="{DynamicResource Faint}" />
+                                                    <Setter TargetName="Folder" Property="Foreground" Value="{DynamicResource Muted}" />
                                                     <Setter TargetName="Folder" Property="FontStyle" Value="Italic" />
                                                 </DataTrigger>
                                             </DataTemplate.Triggers>
@@ -342,12 +364,12 @@
                                     </GroupStyle.HeaderTemplate>
                                 </GroupStyle>
                             </DataGrid.GroupStyle>
-                            <!-- Rows in a folder that is not counted: Faint italic. -->
+                            <!-- Rows in a folder that is not counted: Muted italic. -->
                             <DataGrid.RowStyle>
                                 <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsCounted}" Value="False">
-                                            <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
                                             <Setter Property="FontStyle" Value="Italic" />
                                         </DataTrigger>
                                     </Style.Triggers>

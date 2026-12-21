@@ -63,6 +63,8 @@ public sealed class ErdViewModelTests : IDisposable
         Assert.False(erd.HasDiagram);
         Assert.False(erd.SaveSvgCommand.CanExecute(null));
         Assert.Equal("Nothing drawn yet", erd.EmptyHeading);
+        Assert.Equal(string.Empty, erd.CountLabel);
+        Assert.StartsWith("Entity relationship diagram — ", erd.Title);
     }
 
     [Fact]
@@ -93,6 +95,8 @@ public sealed class ErdViewModelTests : IDisposable
         // The lookup to contact; the many-to-many is the platform's, so it is left out.
         Assert.Contains("1 table(s) and 1 relationship(s), with 1 table(s) outside the solutions.", erd.Status);
         Assert.Equal("Case Management", erd.Placed.Title);
+        Assert.Equal("2 tables · 1 relationship", erd.CountLabel);
+        Assert.Equal(string.Empty, erd.LoadError);
     });
 
     [Fact]
@@ -191,6 +195,10 @@ public sealed class ErdViewModelTests : IDisposable
 
         Assert.StartsWith("Could not read the tables - ", erd.Status);
         Assert.False(erd.IsBusy);
+        Assert.Equal("The tables were not read", erd.EmptyHeading);
+        Assert.Contains("no access", erd.LoadError);
+        Assert.Equal(erd.LoadError, erd.EmptyText);
+        Assert.Same(erd.DrawCommand, erd.RefreshCommand);
     });
 
     [Fact]

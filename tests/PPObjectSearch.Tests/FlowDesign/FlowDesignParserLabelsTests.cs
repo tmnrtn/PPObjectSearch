@@ -89,7 +89,7 @@ public class FlowDesignParserLabelsTests
 
         var node = Single($$"""{ "type": "Foreach", "foreach": "{{input}}", "actions": {} }""");
 
-        Assert.Equal(new string('x', 117) + "...", node.Detail);
+        Assert.Equal(new string('x', 119) + "…", node.Detail);
     }
 
     [Theory]

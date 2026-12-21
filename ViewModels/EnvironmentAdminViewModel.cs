@@ -29,7 +29,7 @@ public enum QueueTypeFilter { All, Public, Private }
 public enum TeamTypeFilter { All, Owner, Access, Entra }
 
 /// <summary>What the selected user's pane lists below their properties.</summary>
-public enum UserDetailView { Access, Membership, Licenses }
+public enum UserDetailView { Access, Membership, Licenses, Details }
 
 /// <summary>What the selected team's pane lists below its properties.</summary>
 public enum TeamDetailView { Members, Roles, FieldSecurity }
@@ -139,6 +139,19 @@ public sealed class EnvironmentAdminViewModel : ObservableObject, IDisposable
     /// <summary>The tab showing - users, teams, roles, mailboxes, queues or plug-in steps - as the filters leave it, to a CSV file.</summary>
     public RelayCommand ExportCsvCommand => _exportCsvCommand ??= new RelayCommand(_ => ExportCsv());
     private RelayCommand? _exportCsvCommand;
+
+    /// <summary>The tab showing, as its filters leave it, to the clipboard as a table to paste.</summary>
+    public RelayCommand CopyTableCommand => _copyTableCommand ??= new RelayCommand(_ => CopyTable());
+    private RelayCommand? _copyTableCommand;
+
+    private void CopyTable()
+    {
+        var pane = Pane(SelectedTab);
+        var lines = pane.CsvLines();
+        pane.ReportExport(ClipboardText.TryCopy(CsvExporter.ToTable(lines), out var failure)
+            ? $"Copied {lines.Count - 1:N0} row(s) as a table."
+            : "Could not copy - " + failure);
+    }
 
     /// <summary>Asks where to save; replaced in tests. Null when cancelled.</summary>
     internal Func<string, string?> ChooseFile { get; set; } = suggested =>
@@ -420,6 +433,7 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
             _ => { if (SelectedUser is { } user) Owner.Session.OpenSecurityLookup(user); },
             _ => SelectedUser is not null);
         OpenRecordCommand = new RelayCommand(_ => Owner.Session.OpenUrl(SelectedUserUrl), _ => SelectedUser is not null);
+        CopyUserIdCommand = new RelayCommand(p => CopyUserId(p as string), p => UserId(p as string) is { Length: > 0 });
         ClearLicensesCommand = new RelayCommand(_ => ClearLicenseChoices());
         RoleAssignments.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AccessCount));
         FieldProfiles.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AccessCount));
@@ -436,6 +450,28 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
 
     /// <summary>The selected user's record in the environment, where Manage Roles assigns their security roles.</summary>
     public RelayCommand OpenRecordCommand { get; }
+
+    /// <summary>"Copy id ▾": the selected user's Entra object id ("Entra"), systemuserid ("User") or app id ("App").</summary>
+    public RelayCommand CopyUserIdCommand { get; }
+
+    /// <summary>One of the selected user's ids, by the name the Copy id menu passes; null when they have none.</summary>
+    internal string? UserId(string? which) => which switch
+    {
+        "Entra" => SelectedUser?.AadObjectId?.ToString(),
+        "User" => SelectedUser?.SystemUserId.ToString(),
+        "App" => SelectedUser?.ApplicationId?.ToString(),
+        _ => null
+    };
+
+    private void CopyUserId(string? which)
+    {
+        if (SelectedUser is not { } user || UserId(which) is not { Length: > 0 } id) return;
+
+        var name = which switch { "Entra" => "Entra object id", "App" => "app id", _ => "user id" };
+        Status = ClipboardText.TryCopy(id, out var failure)
+            ? $"Copied {user.FullName}'s {name}"
+            : $"Could not copy {user.FullName}'s {name}: {failure}";
+    }
 
     internal string? SelectedUserUrl =>
         SelectedUser is { } user ? TableDataViewModel.RecordUrl(Client.EnvironmentUrl, "systemuser", user.SystemUserId) : null;
@@ -808,6 +844,7 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
             OwnedRecordsCommand.RaiseCanExecuteChanged();
             EffectiveAccessCommand.RaiseCanExecuteChanged();
             OpenRecordCommand.RaiseCanExecuteChanged();
+            CopyUserIdCommand.RaiseCanExecuteChanged();
             Owner.Work.Track(LoadDetailsAsync(value));
             ShowLicensesFor(value);
             ShowGroupsFor(value);

@@ -63,7 +63,7 @@ public sealed partial class DataverseClient
 
         if (expectedRows is null || expectedRows <= AggregateCountLimit)
         {
-            progress?.Report($"Counting {table.LogicalName}...");
+            progress?.Report($"Counting {table.LogicalName}…");
 
             var aggregate = await TryAggregateCountAsync(table, ct).ConfigureAwait(false);
             if (aggregate is { } rows) return new RowCountResult(rows, 1, timer.Elapsed, "aggregate count");
@@ -122,7 +122,7 @@ public sealed partial class DataverseClient
             }
 
             requests++;
-            progress?.Report($"Counting {table.LogicalName}... page {page:N0}");
+            progress?.Report($"Counting {table.LogicalName}… page {page:N0}");
 
             // Only the key, ordered on it so a page number means the same rows on every request.
             var fetch = $"<fetch page='{page}' count='{CountPageSize}' no-lock='true'>" +

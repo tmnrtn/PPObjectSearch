@@ -105,20 +105,44 @@ public sealed class AuditRowPromptViewModelTests
         Assert.Equal("Reads from Contoso Prod", prompt.ReadsFrom);
 
         prompt.Link = "https://fabrikam.crm4.dynamics.com/main.aspx?etn=incident&id=" + Id;
-        Assert.Equal("No tab is connected to fabrikam.crm4.dynamics.com", prompt.ReadsFrom);
+        Assert.Equal("", prompt.ReadsFrom);
+        Assert.Equal("No tab is connected to fabrikam.crm4.dynamics.com. Connecting opens a new tab and shows the history there.",
+            prompt.NotConnected);
 
         prompt.Link = "not a link yet";
         Assert.Equal("", prompt.ReadsFrom);
+        Assert.Equal("", prompt.NotConnected);
     }
 
     [Fact]
-    public void A_link_no_tab_can_read_keeps_the_dialog_open_and_offers_to_connect()
+    public void The_environment_line_shows_the_tab_the_history_is_read_in()
+    {
+        var current = new object();
+        var other = new object();
+        var prompt = new AuditRowPromptViewModel("incident", "Contoso Prod", _ => "Fabrikam")
+        {
+            CurrentSession = current,
+            SessionFor = host => host == "fabrikam.crm4.dynamics.com" ? other : null
+        };
+
+        Assert.Same(current, prompt.ReadsFromSession);
+
+        prompt.Link = "https://fabrikam.crm4.dynamics.com/main.aspx?etn=incident&id=" + Id;
+        Assert.Same(other, prompt.ReadsFromSession);
+    }
+
+    [Fact]
+    public void A_link_no_tab_can_read_says_so_as_it_is_typed_and_the_button_connects()
     {
         var prompt = new AuditRowPromptViewModel(tabFor: _ => null) { Link = Link };
 
-        Assert.False(prompt.TryGetReference(out _));
-        Assert.Contains("No tab is connected to contoso.crm11.dynamics.com", prompt.Problem);
         Assert.True(prompt.CanConnect);
+        Assert.Contains("No tab is connected to contoso.crm11.dynamics.com", prompt.NotConnected);
+        Assert.Equal("Connect and show history", prompt.ShowLabel);
+
+        // Not shown in a tab that cannot read it, and not called an error either.
+        Assert.False(prompt.TryGetReference(out _));
+        Assert.Equal("", prompt.Problem);
         Assert.Equal(Link, prompt.Link);
 
         Assert.True(prompt.TryConnectInstead(out var reference));
@@ -127,15 +151,13 @@ public sealed class AuditRowPromptViewModelTests
     }
 
     [Fact]
-    public void Changing_the_link_withdraws_the_offer_to_connect()
+    public void A_link_a_tab_can_read_shows_the_history_there()
     {
-        var prompt = new AuditRowPromptViewModel(tabFor: _ => null) { Link = Link };
-        Assert.False(prompt.TryGetReference(out _));
-
-        prompt.Link = Link + " ";
+        var prompt = new AuditRowPromptViewModel(tabFor: _ => "Contoso Prod") { Link = Link };
 
         Assert.False(prompt.CanConnect);
-        Assert.Equal("", prompt.Problem);
+        Assert.Equal("Show audit history", prompt.ShowLabel);
+        Assert.True(prompt.TryGetReference(out _));
     }
 
     [Fact]

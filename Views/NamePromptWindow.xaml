@@ -9,7 +9,11 @@
         <StackPanel>
             <StackPanel Margin="18,16,18,16">
                 <TextBlock x:Name="Prompt" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,10" />
-                <TextBox x:Name="NameBox" />
+                <TextBlock Text="Name" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,4" />
+                <TextBox x:Name="NameBox" AutomationProperties.Name="Name" TextChanged="NameBox_TextChanged" />
+                <!-- Why the name cannot be used - a configuration already has it - under the box, in red. -->
+                <TextBlock x:Name="Problem" Foreground="{DynamicResource Red}" TextWrapping="Wrap" Margin="0,6,0,0"
+                           Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
             </StackPanel>
 
             <Border Style="{StaticResource Footer}">

@@ -63,7 +63,7 @@ public sealed class EnvironmentDiffViewModel : DefinitionDiffViewModel
     public ObservableCollection<ComponentLayer> LeftLayers { get; } = new();
     public ObservableCollection<ComponentLayer> RightLayers { get; } = new();
 
-    public string Title => $"{ComponentLabel} - {LeftEnvironment} vs {RightEnvironment}";
+    public string Title => $"{ComponentLabel} — {LeftEnvironment} vs {RightEnvironment}";
 
     /// <summary>Spelled out because the two sides can carry different object ids, where the
     /// component was created separately in each environment rather than deployed.</summary>
@@ -77,7 +77,10 @@ public sealed class EnvironmentDiffViewModel : DefinitionDiffViewModel
         get => _isBusy;
         private set
         {
-            if (SetProperty(ref _isBusy, value)) RefreshCommand?.RaiseCanExecuteChanged();
+            if (!SetProperty(ref _isBusy, value)) return;
+            RefreshCommand?.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(EmptyHeading));
+            OnPropertyChanged(nameof(EmptyText));
         }
     }
 
@@ -85,14 +88,47 @@ public sealed class EnvironmentDiffViewModel : DefinitionDiffViewModel
     public string Status
     {
         get => _status;
-        private set => SetProperty(ref _status, value);
+        private set
+        {
+            if (SetProperty(ref _status, value)) OnPropertyChanged(nameof(StatusLine));
+        }
     }
+
+    /// <summary>The status bar's left side: what the read found, and that the panes can be copied from.</summary>
+    public string StatusLine => WithCopyHint(Status);
+
+    private string _loadError = string.Empty;
+    /// <summary>Why the layers could not be read on one side or both; empty when they were.</summary>
+    public string LoadError
+    {
+        get => _loadError;
+        private set => SetProperty(ref _loadError, value);
+    }
+
+    // What the panes' place says once read with nothing to list: they match, or why there is nothing to compare.
+    private string _emptyHeading = "Not compared yet";
+    private string _emptyText = "Refresh to read the component in both environments.";
+
+    public override string EmptyHeading => this switch
+    {
+        { IsBusy: true } => "Reading both environments…",
+        { LoadError.Length: > 0 } => "The definitions were not compared",
+        _ => _emptyHeading
+    };
+
+    public override string EmptyText => this switch
+    {
+        { IsBusy: true } => $"The solution layers of {ComponentLabel} in {LeftEnvironment} and {RightEnvironment}.",
+        { LoadError.Length: > 0 } => LoadError,
+        _ => _emptyText
+    };
 
     public async Task LoadAsync()
     {
         // Started directly as well as from Refresh; two loads at once would both fill the lists.
         if (IsBusy) return;
 
+        LoadError = string.Empty;
         IsBusy = true;
         Status = "Loading both environments…";
 
@@ -123,11 +159,14 @@ public sealed class EnvironmentDiffViewModel : DefinitionDiffViewModel
             ReplaceChanges(DefinitionDiff.Compare(leftJson, rightJson));
 
             Status = BuildStatus(leftLayers, rightLayers, leftJson, rightJson, problems);
+            if (_emptyText.Length == 0) _emptyText = Status;
+            if (problems.Count > 0) LoadError = string.Join(Environment.NewLine, problems);
         }
         catch (Exception ex)
         {
             // Started without anyone awaiting it, so this is the only place it can be reported.
             Services.Log.Error("Environment diff could not be loaded", ex);
+            LoadError = ex.Message;
             Status = "The comparison could not be loaded - " + ex.Message;
         }
         finally
@@ -162,6 +201,10 @@ public sealed class EnvironmentDiffViewModel : DefinitionDiffViewModel
     {
         if (problems.Count > 0) return "Could not read layers - " + string.Join("; ", problems);
 
+        // Whatever follows, nothing listed means nothing to compare - until it says they match.
+        _emptyHeading = "Nothing to compare";
+        _emptyText = string.Empty;
+
         // Null layers means the type has no mapping into the layers API at all, which is not the
         // same as a component that simply has no definition recorded.
         if (leftLayers is null || rightLayers is null)
@@ -179,6 +222,8 @@ public sealed class EnvironmentDiffViewModel : DefinitionDiffViewModel
 
         if (Changes.Count == 0)
         {
+            _emptyHeading = "The definitions match";
+            _emptyText = $"Every property is the same in {LeftEnvironment} and {RightEnvironment}.";
             return $"The definitions match. {LeftEnvironment}: {LeftLayers.Count} layer(s), {RightEnvironment}: {RightLayers.Count} layer(s).";
         }
 

@@ -5,6 +5,7 @@
                   xmlns:local="clr-namespace:PPObjectSearch.Views"
                   xmlns:models="clr-namespace:PPObjectSearch.Models"
                   ScreenTitle="{Binding Title}"
+                  RefreshCommand="{Binding RefreshCommand}"
                   WindowHeight="740"
                   WindowWidth="1240"
                   WindowMinHeight="480"
@@ -76,7 +77,7 @@
                             ToolTip="The selected import's log: each component's result, error and timing. Follows an import that is still running." />
                     <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="0,0,6,0"
                             Command="{Binding RefreshCommand}" ToolTip="Refresh (F5)" />
-                    <Button core:Ui.OpensMenu="True" ToolTip="The operations shown, filters and all">
+                    <Button core:Ui.OpensMenu="True" ToolTip="Copy or save the operations shown, filters and all">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Export" VerticalAlignment="Center" />
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="8" Margin="7,1,0,0"
@@ -84,6 +85,10 @@
                         </StackPanel>
                         <Button.ContextMenu>
                             <ContextMenu>
+                                <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Copy" />
+                                <MenuItem Header="Rows as table" Command="{Binding CopyRowsCommand}"
+                                          ToolTip="The operations shown, tab-separated with a header row, to paste into a spreadsheet" />
+                                <Separator />
                                 <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Save" />
                                 <MenuItem Header="CSV: the operations shown…" Command="{Binding ExportCommand}" />
                             </ContextMenu>
@@ -135,41 +140,55 @@
                     <ColumnDefinition Width="360" MinWidth="260" />
                 </Grid.ColumnDefinitions>
 
-                <DataGrid ItemsSource="{Binding EntriesView}" SelectedItem="{Binding SelectedEntry}"
-                          SelectionMode="Single" IsReadOnly="True">
-                    <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="Result" Width="104" SortMemberPath="ResultLabel"
-                                                HeaderStyle="{StaticResource FirstHeader}">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <ContentControl Style="{StaticResource OutcomePill}" Margin="16,0,8,0" Content="{Binding ResultLabel}" />
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="Solution" Width="*" MinWidth="180" SortMemberPath="SolutionName">
-                            <DataGridTemplateColumn.CellTemplate>
-                                <DataTemplate>
-                                    <TextBlock Style="{StaticResource Cell}" ToolTip="{Binding SolutionName}">
-                                        <Run Text="{Binding SolutionName, Mode=OneWay}" FontWeight="SemiBold" />
-                                        <Run Text="{Binding Version, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontSize="11"
-                                             Foreground="{DynamicResource Muted}" />
-                                    </TextBlock>
-                                </DataTemplate>
-                            </DataGridTemplateColumn.CellTemplate>
-                        </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="Operation" Width="150" Binding="{Binding OperationLabel}"
-                                            ElementStyle="{StaticResource Cell}" />
-                        <DataGridTextColumn Header="State" Width="84" Binding="{Binding ManagedLabel}"
-                                            ElementStyle="{StaticResource CellMuted}" />
-                        <DataGridTextColumn Header="Publisher" Width="130" Binding="{Binding PublisherName}"
-                                            ElementStyle="{StaticResource CellMuted}" />
-                        <DataGridTextColumn Header="Started" Width="132" SortMemberPath="StartTime"
-                                            Binding="{Binding StartTime, StringFormat={}{0:yyyy-MM-dd HH:mm}}"
-                                            ElementStyle="{StaticResource CellMuted}" />
-                        <DataGridTextColumn Header="Duration" Width="76" SortMemberPath="TotalSeconds"
-                                            Binding="{Binding DurationLabel}" ElementStyle="{StaticResource CellMuted}" />
-                    </DataGrid.Columns>
-                </DataGrid>
+                <Grid>
+                    <DataGrid x:Name="HistoryGrid" ItemsSource="{Binding EntriesView}" SelectedItem="{Binding SelectedEntry}"
+                              SelectionMode="Single" IsReadOnly="True" AutomationProperties.Name="Solution operations, newest first"
+                              Visibility="{Binding IsEmpty, Converter={StaticResource NotBoolToVis}}">
+                        <!-- Double-click or Enter on an import: its log. -->
+                        <DataGrid.InputBindings>
+                            <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenRowCommand}"
+                                          CommandParameter="{Binding SelectedItem, ElementName=HistoryGrid}" />
+                            <KeyBinding Key="Enter" Command="{Binding OpenRowCommand}"
+                                        CommandParameter="{Binding SelectedItem, ElementName=HistoryGrid}" />
+                        </DataGrid.InputBindings>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Result" Width="104" SortMemberPath="ResultLabel"
+                                                    HeaderStyle="{StaticResource FirstHeader}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ContentControl Style="{StaticResource OutcomePill}" Margin="16,0,8,0" Content="{Binding ResultLabel}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Solution" Width="*" MinWidth="180" SortMemberPath="SolutionName">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Style="{StaticResource Cell}" ToolTip="{Binding SolutionName}">
+                                            <Run Text="{Binding SolutionName, Mode=OneWay}" FontWeight="SemiBold" />
+                                            <Run Text="{Binding Version, Mode=OneWay}" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                                 Foreground="{DynamicResource Muted}" />
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Operation" Width="150" Binding="{Binding OperationLabel}"
+                                                ElementStyle="{StaticResource Cell}" />
+                            <DataGridTextColumn Header="State" Width="84" Binding="{Binding ManagedLabel}"
+                                                ElementStyle="{StaticResource CellMuted}" />
+                            <DataGridTextColumn Header="Publisher" Width="130" Binding="{Binding PublisherName}"
+                                                ElementStyle="{StaticResource CellMuted}" />
+                            <DataGridTextColumn Header="Started" Width="132" SortMemberPath="StartTime"
+                                                Binding="{Binding StartTime, StringFormat={}{0:yyyy-MM-dd HH:mm}}"
+                                                ElementStyle="{StaticResource CellMuted}" />
+                            <DataGridTextColumn Header="Duration" Width="76" SortMemberPath="TotalSeconds"
+                                                Binding="{Binding DurationLabel}" ElementStyle="{StaticResource CellMuted}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Nothing to list: reading, not read and why, nothing matching, or nothing recorded. -->
+                    <ContentControl Style="{StaticResource EmptyState}"
+                                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+                </Grid>
 
                 <!-- The selected operation -->
                 <Border Grid.Column="1" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0">

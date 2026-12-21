@@ -187,7 +187,7 @@ public class ModelDrivenAppOverviewTests
         Assert.Equal([["Basic User", "2 of 4"], ["Sales Manager", "4 of 4"]], overview.Tables.Single(t => t.Title == "Security roles with access").Rows);
         Assert.Equal(
         [
-            ["Warning", "Navigation item: contact is not one of the app's tables", "Contacts"],
+            ["Warning", "Navigation item: contact is not one of the app's tables", "Navigation: Contacts"],
             ["Warning", "The table has no chart", "Case"]
         ], overview.Tables.Single(t => t.Title == "Checks").Rows);
         Assert.Equal(
@@ -205,8 +205,8 @@ public class ModelDrivenAppOverviewTests
         var overview = await Fakes.Dataverse(SalesHub(sitemap, state: 1)).GetOverviewAsync(Item());
 
         var checks = overview.Tables.Single(t => t.Title == "Checks").Rows;
-        Assert.Contains(["Warning", "The app is turned off (Inactive), so no one can open it", null], checks);
-        Assert.Contains(["Warning", "Navigation item: No role the app is shared with shows it on its own - they lack ExportToExcel", "Escalations"], checks);
+        Assert.Contains(["Warning", "The app is turned off (Inactive), so no one can open it", "App"], checks);
+        Assert.Contains(["Warning", "Navigation item: No role the app is shared with shows it on its own - they lack ExportToExcel", "Navigation: Escalations"], checks);
     }
 
     [Fact]
@@ -338,5 +338,68 @@ public class ModelDrivenAppOverviewTests
 
         Assert.True(privileges.Privileges.SetEquals(["prvReadAccount", "prvReadContact"]));
         Assert.Equal(["Sales Manager", "Basic User"], privileges.Roles);
+    }
+
+    [Fact]
+    public void Each_checker_issue_keeps_every_component_it_needs_for_the_checks_part()
+    {
+        var required = string.Join(",", Enumerable.Range(1, 11).Select(i => $$"""{"ComponentType":1,"DisplayName":"T{{i}}"}"""));
+        using var doc = JsonDocument.Parse($$$"""
+            {"AppValidationResponse":{"ValidationIssueList":[
+              {"ErrorType":"Error","DisplayName":"Site Map","RequiredComponents":[{{{required}}}]},
+              {"ErrorType":"Warning","Message":"No chart","DisplayName":"Case"}]}}
+            """);
+
+        var needed = DataverseClient.CheckerNeeded(doc.RootElement);
+
+        Assert.Equal(11, needed[0].Count);
+        Assert.Equal("Table T11", needed[0][10]);
+        Assert.Empty(needed[1]);
+    }
+
+    [Fact]
+    public async Task The_checks_part_counts_each_severity_and_folds_the_needed_components()
+    {
+        var overview = await Fakes.Dataverse(SalesHub()).GetOverviewAsync(Item());
+        var table = overview.Tables.Single(t => t.Title == "Checks");
+
+        var part = Assert.IsType<PPObjectSearch.ViewModels.OverviewChecksPart>(PPObjectSearch.ViewModels.OverviewPart.From(table));
+
+        Assert.Equal(0, part.ErrorCount);
+        Assert.Equal("2 warnings", part.WarningsText);
+        Assert.False(part.IsClean);
+        Assert.Equal("Navigation: Contacts", part.Checks[0].Where);
+        Assert.False(part.Checks[0].HasNeeded);
+    }
+
+    [Fact]
+    public void An_issue_that_needs_components_says_how_many_and_lists_them_all()
+    {
+        var check = new PPObjectSearch.ViewModels.OverviewCheck(["Error", "Needs 12 components the app does not include: …", "Form Case quick create"],
+            Enumerable.Range(1, 12).Select(i => $"Table T{i}").ToList());
+
+        Assert.True(check.IsError);
+        Assert.Equal("Needs 12 components the app does not include.", check.Issue);
+        Assert.Equal("12 needed components", check.NeededHeading);
+        Assert.Equal(12, check.Needed.Count);
+    }
+
+    [Fact]
+    public async Task A_clean_app_says_no_problems_were_found()
+    {
+        var handler = new FakeHttpHandler()
+            .OnJson(HttpMethod.Get, $"appmodules({Id})/appmoduleroles_association", """{"value":[]}""")
+            .OnJson(HttpMethod.Get, $"appmodules({Id})?", """{"name":"Nameless"}""")
+            .OnJson(HttpMethod.Get, "EntityDefinitions?", """{"value":[]}""")
+            .OnJson(HttpMethod.Get, "appmodulecomponents?", """{"value":[]}""")
+            .OnJson(HttpMethod.Get, "ValidateApp(", """{"AppValidationResponse":{"ValidationSuccess":true,"ValidationIssueList":[]}}""")
+            .OnJson(HttpMethod.Get, "appactions?", """{"value":[]}""")
+            .OnJson(HttpMethod.Get, "appsettings?", """{"value":[]}""");
+
+        var overview = await Fakes.Dataverse(handler).GetOverviewAsync(Item());
+        var part = Assert.IsType<PPObjectSearch.ViewModels.OverviewChecksPart>(
+            PPObjectSearch.ViewModels.OverviewPart.From(overview.Tables.Single(t => t.Title == "Checks")));
+
+        Assert.True(part.IsClean);
     }
 }

@@ -63,6 +63,9 @@ public sealed class ContentSearchViewModel : ObservableObject, IDisposable
     public ObservableCollection<ContentHit> Hits { get; } = new();
 
     public AsyncRelayCommand SearchCommand { get; }
+
+    /// <summary>F5 and the empty state's Retry: the search again.</summary>
+    public AsyncRelayCommand RefreshCommand => SearchCommand;
     public RelayCommand CancelCommand { get; }
     public RelayCommand OpenHitCommand { get; }
 
@@ -95,7 +98,20 @@ public sealed class ContentSearchViewModel : ObservableObject, IDisposable
             if (!SetProperty(ref _isSearching, value)) return;
             SearchCommand.RaiseCanExecuteChanged();
             CancelCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(IsBusy));
+            ShowHits();
         }
+    }
+
+    /// <summary>Searching, for the empty state's reading branch.</summary>
+    public bool IsBusy => IsSearching;
+
+    private string _loadError = string.Empty;
+    /// <summary>Why the last search failed; empty when it did not.</summary>
+    public string LoadError
+    {
+        get => _loadError;
+        private set => SetProperty(ref _loadError, value);
     }
 
     private string _status;
@@ -138,6 +154,8 @@ public sealed class ContentSearchViewModel : ObservableObject, IDisposable
     /// <summary>Why the list is empty and what to change - shown in its place.</summary>
     public string EmptyHeading => (_scope.Count, _searchedTerm) switch
     {
+        _ when IsSearching => "Searching the definitions…",
+        _ when LoadError.Length > 0 => "The definitions were not searched",
         (0, _) => "Nothing to search",
         (_, null) => "Search the definitions",
         _ => "No matches"
@@ -145,6 +163,8 @@ public sealed class ContentSearchViewModel : ObservableObject, IDisposable
 
     public string EmptyText => (_scope.Count, _searchedTerm) switch
     {
+        _ when IsSearching => $"Looking for '{Term.Trim()}' in {_scope.Count:N0} definition(s) in {ScopeLabel}.",
+        _ when LoadError.Length > 0 => LoadError,
         (0, _) => $"Nothing in {ScopeLabel} has a definition to search - flows, scripts, forms, views, plug-in steps, classic workflows or sitemaps. Load another solution.",
         (_, null) => "Type a column, table, variable, connector or any text of two characters or more, and press Enter.",
         _ => $"'{_searchedTerm}' does not appear in any of the {_scope.Count:N0} definition(s) in {ScopeLabel}. Try a shorter or different term."
@@ -164,6 +184,7 @@ public sealed class ContentSearchViewModel : ObservableObject, IDisposable
         if (term.Length < 2 || IsSearching) return;
 
         var cts = _cts = new CancellationTokenSource();
+        LoadError = string.Empty;
         IsSearching = true;
         var clock = Stopwatch.StartNew();
 
@@ -173,7 +194,7 @@ public sealed class ContentSearchViewModel : ObservableObject, IDisposable
             if (stale.Count > 0)
             {
                 Status = $"Reading {stale.Count:N0} definition(s)…";
-                var progress = new Progress<int>(done => Status = $"Reading definitions... {done:N0} of {stale.Count:N0}");
+                var progress = new Progress<int>(done => Status = $"Reading definitions… {done:N0} of {stale.Count:N0}");
                 var bodies = await _client.GetDefinitionBodiesAsync(stale, progress, cts.Token);
                 _cache.Store(stale, bodies);
             }
@@ -199,6 +220,7 @@ public sealed class ContentSearchViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
+            LoadError = ex.Message;
             Status = "Could not search - " + ex.Message;
         }
         finally

@@ -51,7 +51,7 @@
                     <TextBlock Text="Queue membership sync" Style="{StaticResource WindowHeading}" />
                 </StackPanel>
                 <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" HorizontalAlignment="Right" VerticalAlignment="Center"
-                        Width="30" Height="30" Command="{Binding RefreshCommand}" ToolTip="Refresh (F5)" />
+                        Command="{Binding RefreshCommand}" ToolTip="Refresh (F5)" />
             </Grid>
 
             <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />

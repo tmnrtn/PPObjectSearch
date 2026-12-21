@@ -198,22 +198,22 @@
                     <Button Content="Audit history" Margin="0,0,8,0" Command="{Binding AuditHistoryCommand}"
                             ToolTip="Who changed it and how - each audited change, where Dataverse auditing records it"
                             Visibility="{Binding HasAuditHistory, Converter={StaticResource BoolToVis}}" />
-                    <Button Content="Play app" Margin="0,0,8,0" Command="{Binding PlayCommand}"
+                    <Button Content="Play app ↗" Margin="0,0,8,0" Command="{Binding PlayCommand}"
                             ToolTip="Open the app to run it, rather than in the designer"
                             Visibility="{Binding HasPlayUrl, Converter={StaticResource BoolToVis}}" />
-                    <Button Content="Open in Environment admin" Margin="0,0,8,0" Command="{Binding ShowRoleInAdminCommand}"
+                    <Button Content="Show in Environment admin" Margin="0,0,8,0" Command="{Binding ShowRoleInAdminCommand}"
                             ToolTip="The role's users, teams and business units, in the Environment admin role view"
                             Visibility="{Binding CanShowRoleInAdmin, Converter={StaticResource BoolToVis}}" />
 
                     <!-- A cloud flow lives in Power Automate too; both buttons are secondary then. -->
-                    <Button Content="Open in Power Automate" Margin="0,0,8,0"
+                    <Button Content="Open in Power Automate ↗" Margin="0,0,8,0"
                             Visibility="{Binding IsCloudFlow, Converter={StaticResource BoolToVis}}"
                             Command="{Binding OpenInPowerAutomateCommand}"
                             ToolTip="{Binding FlowUrl, TargetNullValue='The environment id is unknown, so the Power Automate link cannot be built.'}" />
-                    <Button Content="Open in maker portal"
+                    <Button Content="Open in maker portal ↗"
                             Visibility="{Binding IsCloudFlow, Converter={StaticResource BoolToVis}}"
                             Command="{Binding OpenLinkCommand}" ToolTip="Open this object in make.powerapps.com" />
-                    <Button Style="{StaticResource PrimaryButton}" Content="Open in maker portal"
+                    <Button Style="{StaticResource PrimaryButton}" Content="Open in maker portal ↗"
                             Visibility="{Binding IsCloudFlow, Converter={StaticResource NotBoolToVis}}"
                             Command="{Binding OpenLinkCommand}" />
                     <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="8,0,0,0"
@@ -286,6 +286,105 @@
                                                 <TextBlock Text="None" Style="{StaticResource FaintText}"
                                                            Visibility="{Binding Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}" />
                                             </StackPanel>
+                                        </DataTemplate>
+
+                                        <!-- A model-driven app's checks: the count of each severity in the heading, a pill on each,
+                                             the issue wrapping, and the components an issue needs folded under it. -->
+                                        <DataTemplate DataType="{x:Type vm:OverviewChecksPart}">
+                                            <Grid Margin="0,16,0,0">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="900" /></Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <DockPanel Margin="0,0,0,2">
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="Copy table"
+                                                                Command="{Binding CopyTableCommand}" Visibility="{Binding IsClean, Converter={StaticResource NotBoolToVis}}"
+                                                                ToolTip="The checks, to paste into a spreadsheet, email or chat" />
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding Title}" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
+                                                            <ContentControl Style="{StaticResource PillRed}" Content="{Binding ErrorsText}" Margin="10,0,0,0"
+                                                                            Visibility="{Binding HasErrors, Converter={StaticResource BoolToVis}}" />
+                                                            <ContentControl Style="{StaticResource PillAmber}" Content="{Binding WarningsText}" Margin="6,0,0,0"
+                                                                            Visibility="{Binding HasWarnings, Converter={StaticResource BoolToVis}}" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding Note}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,6"
+                                                               Visibility="{Binding Note, Converter={StaticResource EmptyToCollapsed}}" />
+
+                                                    <!-- Clean: said, rather than a bare "None". -->
+                                                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="4" Padding="10,8"
+                                                            Visibility="{Binding IsClean, Converter={StaticResource BoolToVis}}">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE73E;" Foreground="{DynamicResource Green}" Margin="0,1,8,0" />
+                                                            <TextBlock FontWeight="SemiBold" Text="No problems found." />
+                                                            <TextBlock Foreground="{DynamicResource Muted}" Margin="6,0,0,0" TextWrapping="Wrap"
+                                                                       Text="The app checker and this tab's sitemap checks both passed." />
+                                                        </StackPanel>
+                                                    </Border>
+
+                                                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="4"
+                                                            Visibility="{Binding IsClean, Converter={StaticResource NotBoolToVis}}">
+                                                        <ItemsControl ItemsSource="{Binding Checks}" Focusable="False" AutomationProperties.Name="{Binding Heading}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="10,7">
+                                                                        <Grid>
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="84" />
+                                                                                <ColumnDefinition Width="*" />
+                                                                                <ColumnDefinition Width="220" />
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <ContentControl x:Name="Severity" Style="{StaticResource PillAmber}" Content="{Binding Severity}"
+                                                                                            HorizontalAlignment="Left" VerticalAlignment="Top" />
+                                                                            <StackPanel Grid.Column="1" Margin="0,1,12,0">
+                                                                                <TextBlock Text="{Binding Issue}" TextWrapping="Wrap" core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                                                                <!-- The components it needs, folded until asked for. -->
+                                                                                <StackPanel Margin="0,6,0,0" Visibility="{Binding HasNeeded, Converter={StaticResource BoolToVis}}">
+                                                                                    <ToggleButton x:Name="NeededToggle" HorizontalAlignment="Left" Cursor="Hand"
+                                                                                                  FocusVisualStyle="{StaticResource FocusRing}"
+                                                                                                  AutomationProperties.Name="{Binding NeededHeading}">
+                                                                                        <ToggleButton.Template>
+                                                                                            <ControlTemplate TargetType="ToggleButton">
+                                                                                                <StackPanel Orientation="Horizontal" Background="Transparent">
+                                                                                                    <TextBlock x:Name="Chevron" Style="{StaticResource Icon}" Text="&#xE76C;" FontSize="9"
+                                                                                                               Foreground="{DynamicResource Muted}" Margin="0,1,6,0" VerticalAlignment="Center" />
+                                                                                                    <TextBlock Text="{Binding NeededHeading}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                                                                </StackPanel>
+                                                                                                <ControlTemplate.Triggers>
+                                                                                                    <Trigger Property="IsChecked" Value="True">
+                                                                                                        <Setter TargetName="Chevron" Property="Text" Value="&#xE70D;" />
+                                                                                                    </Trigger>
+                                                                                                </ControlTemplate.Triggers>
+                                                                                            </ControlTemplate>
+                                                                                        </ToggleButton.Template>
+                                                                                    </ToggleButton>
+                                                                                    <StackPanel Margin="15,4,0,0"
+                                                                                                Visibility="{Binding IsChecked, ElementName=NeededToggle, Converter={StaticResource BoolToVis}}">
+                                                                                        <ItemsControl ItemsSource="{Binding Needed}" Focusable="False">
+                                                                                            <ItemsControl.ItemTemplate>
+                                                                                                <DataTemplate>
+                                                                                                    <TextBlock Text="{Binding}" Margin="0,1" core:CopyOnClick.IsEnabled="True" HorizontalAlignment="Left" />
+                                                                                                </DataTemplate>
+                                                                                            </ItemsControl.ItemTemplate>
+                                                                                        </ItemsControl>
+                                                                                        <Button Style="{StaticResource SmallButton}" Content="Copy list" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                                                                                Command="{Binding CopyNeededCommand}"
+                                                                                                ToolTip="The components, one a line, to find with a solution's Add existing" />
+                                                                                    </StackPanel>
+                                                                                </StackPanel>
+                                                                            </StackPanel>
+                                                                            <TextBlock Grid.Column="2" Text="{Binding Where}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,1,0,0" />
+                                                                        </Grid>
+                                                                    </Border>
+                                                                    <DataTemplate.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsError}" Value="True">
+                                                                            <Setter TargetName="Severity" Property="Style" Value="{StaticResource PillRed}" />
+                                                                        </DataTrigger>
+                                                                    </DataTemplate.Triggers>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </Border>
+                                                </StackPanel>
+                                            </Grid>
                                         </DataTemplate>
 
                                         <!-- A business rule: If / Else if / Else in Accent, Then in Muted, actions indented 20px a level. -->
@@ -1012,7 +1111,7 @@
                                     </ComboBox>
                                     <Button AutomationProperties.Name="Refresh telemetry" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="6,0,0,0"
                                             Command="{Binding RefreshCommand}" ToolTip="Refresh telemetry - read it again" />
-                                    <Button Content="Open in Azure portal" Margin="6,0,0,0" Command="{Binding OpenInPortalCommand}"
+                                    <Button Content="Open in Azure portal ↗" Margin="6,0,0,0" Command="{Binding OpenInPortalCommand}"
                                             ToolTip="The selected failure's operation in the resource's Logs - or, with none selected, this plug-in's executions" />
                                 </StackPanel>
                             </Grid>

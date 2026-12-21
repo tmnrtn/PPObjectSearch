@@ -190,6 +190,24 @@ public partial class EnvironmentSessionView : UserControl
         }
     }
 
+    /// <summary>
+    /// Enter opens what a double-click opens - the row's details, or each selected row's when
+    /// several are - in place of the grid's own Enter, which only moves down a row.
+    /// </summary>
+    private void OnGridKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None) return;
+        if (DataContext is not EnvironmentSessionViewModel session) return;
+
+        var command = session.OpenSelectionDetailsCommand.CanExecute(null)
+            ? session.OpenSelectionDetailsCommand
+            : session.ShowDetailsCommand;
+        if (!command.CanExecute(null)) return;
+
+        command.Execute(null);
+        e.Handled = true;
+    }
+
     /// <summary>Profiles may have come and gone since the menu last opened.</summary>
     private void AccountMenu_Opened(object sender, RoutedEventArgs e)
     {

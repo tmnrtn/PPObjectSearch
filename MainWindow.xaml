@@ -24,6 +24,7 @@
         <KeyBinding Key="W" Modifiers="Ctrl+Shift" Command="{Binding CloseAllDetailsCommand}" />
         <KeyBinding Key="Tab" Modifiers="Ctrl" Command="{Binding NextScreenCommand}" />
         <KeyBinding Key="Tab" Modifiers="Ctrl+Shift" Command="{Binding PreviousScreenCommand}" />
+        <KeyBinding Key="B" Modifiers="Ctrl" Command="{Binding ToggleSidebarCommand}" />
     </Window.InputBindings>
 
     <Window.Resources>
@@ -51,6 +52,24 @@
         </Style>
         <Style TargetType="Button" x:Key="SidebarRight" BasedOn="{StaticResource SidebarAction}">
             <Setter Property="Margin" Value="1,0,0,0" />
+        </Style>
+
+        <!-- A tool on the folded sidebar: its glyph alone, its name in the tooltip and to screen readers. -->
+        <Style TargetType="Button" x:Key="RailButton" BasedOn="{StaticResource GhostButton}">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        </Style>
+        <Style TargetType="Rectangle" x:Key="RailRule">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Margin" Value="0,6" />
+            <Setter Property="Fill" Value="{DynamicResource Border}" />
         </Style>
 
         <!-- The screen tab strip's tabs: the look of the app's other tabs - muted until chosen,
@@ -124,12 +143,14 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="232" />
+            <!-- 232, or 48 while the sidebar is folded to a rail: set in code. -->
+            <ColumnDefinition x:Name="SidebarColumn" Width="232" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
         <!-- ============================================================ sidebar -->
-        <Grid Grid.Column="0" Margin="8,4,8,10">
+        <Grid Grid.Column="0" Margin="8,4,8,10"
+              Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource NotBoolToVis}}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -138,6 +159,11 @@
 
             <Grid Grid.Row="0" Margin="8,8,0,6">
                 <TextBlock Text="ENVIRONMENTS" Style="{StaticResource SidebarGroup}" Margin="0" VerticalAlignment="Center" />
+                <Button AutomationProperties.Name="Fold the sidebar (Ctrl+B)" HorizontalAlignment="Right" Margin="0,0,24,0"
+                        Style="{StaticResource GhostButton}" Width="22" Height="22" Padding="0"
+                        FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="{DynamicResource Muted}"
+                        Content="&#xE76B;" ToolTip="Fold the sidebar (Ctrl+B)"
+                        Command="{Binding ToggleSidebarCommand}" />
                 <Button AutomationProperties.Name="Open another environment in a new tab (Ctrl+T)" HorizontalAlignment="Right" Style="{StaticResource GhostButton}"
                         Width="22" Height="22" Padding="0" FontFamily="{StaticResource IconFont}" FontSize="11"
                         Foreground="{DynamicResource Muted}" Content="&#xE710;"
@@ -556,6 +582,80 @@
                 </Grid>
             </Grid>
         </Grid>
+        <!-- ============================================================ sidebar, folded
+             The same environments and tools as glyphs, each named in its tooltip: Ctrl+B or the
+             top button opens the full sidebar again. -->
+        <DockPanel Grid.Column="0" Margin="0,8,0,10"
+                   Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource BoolToVis}}">
+            <Button AutomationProperties.Name="Open the sidebar (Ctrl+B)" DockPanel.Dock="Top" Style="{StaticResource RailButton}" Content="&#xE700;"
+                    ToolTip="Open the sidebar (Ctrl+B)" Command="{Binding ToggleSidebarCommand}" />
+            <Button AutomationProperties.Name="Open another environment in a new tab (Ctrl+T)" DockPanel.Dock="Bottom" Style="{StaticResource RailButton}" Content="&#xE710;"
+                    ToolTip="Open another environment in a new tab (Ctrl+T)" Command="{Binding AddTabCommand}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <Rectangle Style="{StaticResource RailRule}" />
+                    <!-- Each environment as its colour and type; its name and host in the tooltip. -->
+                    <ListBox ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}"
+                             AutomationProperties.Name="Environments"
+                             Background="Transparent" BorderThickness="0" Padding="0" HorizontalAlignment="Center"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="Height" Value="32" />
+                                <Setter Property="Width" Value="40" />
+                                <Setter Property="Padding" Value="4,0" />
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Background="Transparent">
+                                    <StackPanel.ToolTip>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding EnvironmentHost}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </StackPanel.ToolTip>
+                                    <Border Style="{StaticResource EnvBar}" Height="18" Margin="0,0,4,0" Tag="{Binding EnvironmentSku}" />
+                                    <TextBlock Text="{Binding EnvironmentSku, Converter={StaticResource SkuBadge}, ConverterParameter=short}"
+                                               FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- The selected environment's tools, once it is connected. -->
+                    <StackPanel DataContext="{Binding SelectedSession}"
+                                Visibility="{Binding IsConnected, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                        <Rectangle Style="{StaticResource RailRule}" />
+                        <Button AutomationProperties.Name="Recent changes" Style="{StaticResource RailButton}" Content="&#xE81C;" ToolTip="Recent changes" Command="{Binding RecentChangesCommand}" />
+                        <Button AutomationProperties.Name="Failures" Style="{StaticResource RailButton}" Content="&#xE7BA;" ToolTip="Failures" Command="{Binding FailuresCommand}" />
+                        <Button AutomationProperties.Name="Solution history" Style="{StaticResource RailButton}" Content="&#xE8F1;" ToolTip="Solution history" Command="{Binding SolutionHistoryCommand}" />
+                        <Button AutomationProperties.Name="Table data" Style="{StaticResource RailButton}" Content="&#xE80A;" ToolTip="Table data" Command="{Binding TableDataCommand}" />
+                        <Button AutomationProperties.Name="Security lookup" Style="{StaticResource RailButton}" Content="&#xE72E;" ToolTip="Security lookup" Command="{Binding SecurityLookupCommand}" />
+                        <Button AutomationProperties.Name="Audit a row…" Style="{StaticResource RailButton}" Content="&#xE890;" ToolTip="Audit a row…" Command="{Binding AuditRowCommand}" />
+                        <Rectangle Style="{StaticResource RailRule}" />
+                        <Button AutomationProperties.Name="Users" Style="{StaticResource RailButton}" Content="&#xE77B;" ToolTip="Users" Command="{Binding EnvironmentAdminCommand}" CommandParameter="Users" />
+                        <Button AutomationProperties.Name="Teams" Style="{StaticResource RailButton}" Content="&#xE716;" ToolTip="Teams" Command="{Binding EnvironmentAdminCommand}" CommandParameter="Teams" />
+                        <Button AutomationProperties.Name="Security roles" Style="{StaticResource RailButton}" Content="&#xE8D7;" ToolTip="Security roles" Command="{Binding EnvironmentAdminCommand}" CommandParameter="Roles" />
+                        <Button AutomationProperties.Name="Mailboxes" Style="{StaticResource RailButton}" Content="&#xE715;" ToolTip="Mailboxes" Command="{Binding EnvironmentAdminCommand}" CommandParameter="Mailboxes" />
+                        <Button AutomationProperties.Name="Queues" Style="{StaticResource RailButton}" Content="&#xE8FD;" ToolTip="Queues" Command="{Binding EnvironmentAdminCommand}" CommandParameter="Queues" />
+                        <Button AutomationProperties.Name="Plug-ins" Style="{StaticResource RailButton}" Content="&#xE943;" ToolTip="Plug-ins" Command="{Binding EnvironmentAdminCommand}" CommandParameter="Plugins" />
+                        <Rectangle Style="{StaticResource RailRule}" />
+                        <Button AutomationProperties.Name="Entra team sync… (writes)" Style="{StaticResource RailButton}" Content="&#xE895;" ToolTip="Entra team sync… (writes)" Command="{Binding EntraTeamSyncCommand}" />
+                        <Button AutomationProperties.Name="Queue membership sync… (writes)" Style="{StaticResource RailButton}" Content="&#xE895;" ToolTip="Queue membership sync… (writes)" Command="{Binding QueueSyncCommand}" />
+                    </StackPanel>
+
+                    <Rectangle Style="{StaticResource RailRule}" />
+                    <Button AutomationProperties.Name="Command palette… (Ctrl+K)" Style="{StaticResource RailButton}" Content="&#xE756;" ToolTip="Command palette… (Ctrl+K)" Command="{Binding CommandPaletteCommand}" />
+                    <Button AutomationProperties.Name="Search all environments (Ctrl+Shift+F)" Style="{StaticResource RailButton}" Content="&#xE721;" ToolTip="Search all environments (Ctrl+Shift+F)" Command="{Binding GlobalSearchCommand}" />
+                    <Button AutomationProperties.Name="Compare objects (Ctrl+D)" Style="{StaticResource RailButton}" Content="&#xE8AB;" ToolTip="Compare objects (Ctrl+D)" Command="{Binding CompareCommand}" />
+                    <Button AutomationProperties.Name="Compare data (Ctrl+Shift+D)" Style="{StaticResource RailButton}" Content="&#xE8AB;" ToolTip="Compare data (Ctrl+Shift+D)" Command="{Binding CompareDataCommand}" />
+                    <Button AutomationProperties.Name="Readiness check (Ctrl+Shift+R)" Style="{StaticResource RailButton}" Content="&#xE73E;" ToolTip="Readiness check (Ctrl+Shift+R)" Command="{Binding ReadinessCommand}" />
+                    <Button AutomationProperties.Name="Table settings (Ctrl+Shift+A)" Style="{StaticResource RailButton}" Content="&#xE9E9;" ToolTip="Table settings (Ctrl+Shift+A)" Command="{Binding TableSettingsCommand}" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
 
         <!-- ============================================================ content panel -->
         <Border Grid.Column="1" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}"

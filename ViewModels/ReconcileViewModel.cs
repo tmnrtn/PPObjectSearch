@@ -65,6 +65,27 @@ public sealed class ReconcileRow : ObservableObject
     }
 
     public bool HasFailed => Succeeded == false;
+
+    private bool? _undone;
+    /// <summary>Null until an undo reaches this row's write; then whether it was reversed.</summary>
+    public bool? Undone
+    {
+        get => _undone;
+        set
+        {
+            if (SetProperty(ref _undone, value)) OnPropertyChanged(nameof(HasUndoFailed));
+        }
+    }
+
+    public bool HasUndoFailed => Undone == false;
+
+    private bool _isStillInPlace;
+    /// <summary>An undo was stopped before it reached this row: what the run wrote is still there.</summary>
+    public bool IsStillInPlace
+    {
+        get => _isStillInPlace;
+        set => SetProperty(ref _isStillInPlace, value);
+    }
 }
 
 /// <summary>A column the run would write, which can be left out of this run only.</summary>
@@ -104,6 +125,7 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
     private readonly string? _account;
     private readonly string? _writeLogFolder;
     private readonly List<UndoStep> _undo = new();
+    private readonly Dictionary<UndoStep, ReconcileRow> _undoRows = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<string> _undoTables = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset? _runStartedAt;
     private WriteLog? _log;
@@ -143,7 +165,7 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
         ApplyCommand = new AsyncRelayCommand(_ => ApplyAsync(), _ => CanApply);
         RetryFailedCommand = new AsyncRelayCommand(
             _ => RunAsync(Rows.Where(r => r.HasFailed).ToList()),
-            _ => Permission.Allowed && HasRun && !IsRunning && HasFailures && !_hasUndone);
+            _ => Permission.Allowed && HasRun && !IsRunning && HasFailures);
         CancelRunCommand = new RelayCommand(_ => _cts?.Cancel(), _ => IsRunning);
         UndoCommand = new AsyncRelayCommand(_ => UndoAsync(), _ => CanUndo);
         Confirm = undo => Views.WriteConfirmWindow.Ask(
@@ -232,10 +254,12 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
     /// say. Each still carries the version it was compared at, so a row changed since is refused.</summary>
     public AsyncRelayCommand RetryFailedCommand { get; }
 
-    public bool HasFailures => Rows.Any(r => r.HasFailed);
+    /// <summary>Writes that failed and can be tried again - none once an undo has begun, since the rows then describe the undo.</summary>
+    public bool HasFailures => !_undoStarted && Rows.Any(r => r.HasFailed);
     public RelayCommand CancelRunCommand { get; }
 
-    /// <summary>Reverses everything this window wrote, newest first, from the copies kept before each write.</summary>
+    /// <summary>Reverses everything this window wrote, newest first, from the copies kept before each
+    /// write. Stop ends it between steps; Undo then offers whatever is still in place.</summary>
     public AsyncRelayCommand UndoCommand { get; }
 
     /// <summary>The plan as a CSV, for review or a change ticket before anything is applied.</summary>
@@ -253,16 +277,18 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
     /// <summary>Where this window's writes are recorded; null until something has been written.</summary>
     public string? RunLogPath => _log?.Path;
 
-    private bool _hasUndone;
+    /// <summary>Set once an undo has begun: the rows' results then describe the undo, so failed
+    /// writes are no longer offered again.</summary>
+    private bool _undoStarted;
 
-    public bool CanUndo => Permission.Allowed && HasRun && !IsRunning && !_hasUndone && _undo.Count > 0;
+    public bool CanUndo => Permission.Allowed && HasRun && !IsRunning && _undo.Count > 0;
 
     public int UndoCount => _undo.Count;
 
     public string Title => $"Reconcile — {SourceName} → {TargetName}";
 
     public string TargetDescription =>
-        $"{TargetName}  -  {Permission.Type.SkuLabel}" +
+        $"{TargetName} · {Permission.Type.SkuLabel}" +
         (Permission.IsAllowlisted ? "  (allowlisted for writes)" : string.Empty);
 
     public string GuardMessage => Permission.Reason;
@@ -398,7 +424,7 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             if (cts.IsCancellationRequested) return;
-            DeleteImpactText = "Could not check what else these deletes would reach - " + ex.Message;
+            DeleteImpactText = "Could not check what else these deletes would reach: " + ex.Message;
         }
         finally
         {
@@ -413,13 +439,17 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
 
     private int IncludedCount => Rows.Count(r => r.IsIncluded);
 
-    /// <summary>"Apply 5 changes", or what is still in the way of applying.</summary>
+    /// <summary>"Apply 5 changes" - "to Contoso" where the target is production or of unknown
+    /// type - or what is still in the way of applying.</summary>
     public string ApplyLabel => (HasDeletes && !DeleteAcknowledged, IncludedCount) switch
     {
         (true, _) => "Confirm deletion to apply",
-        (_, 1) => "Apply 1 change",
-        (_, var count) => $"Apply {count:N0} changes"
+        (_, 1) => "Apply 1 change" + ApplyTarget,
+        (_, var count) => $"Apply {count:N0} changes" + ApplyTarget
     };
+
+    /// <summary>Names the target on the Apply button where writing there needed the guard lifted.</summary>
+    private string ApplyTarget => Permission.Type.IsProtected ? $" to {TargetName}" : string.Empty;
 
     /// <summary>Acknowledged deletions turn Apply red: this run destroys data.</summary>
     public bool IsDestructiveApply => HasDeletes && DeleteAcknowledged;
@@ -528,7 +558,7 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
         Summary = $"{writes}: {creates:N0} create · {updates:N0} update · {deletes:N0} delete. " +
                   "Only compared columns are written; rows are written one at a time." +
                   (skipped > 0 ? $" {skipped:N0} of the selected rows need nothing." : string.Empty) +
-                  (blocked > 0 ? $" {blocked:N0} row(s) cannot be written safely - see Result." : string.Empty);
+                  (blocked > 0 ? $" {blocked:N0} row(s) cannot be written safely; see Result." : string.Empty);
 
         OnPropertyChanged(nameof(DeleteCount));
         OnPropertyChanged(nameof(HasDeletes));
@@ -585,7 +615,7 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
                 // Stop takes effect between rows: a write cancelled half-way leaves no telling
                 // whether it landed, so the one in flight is always allowed to finish.
                 var outcome = await writer.ApplyAsync(row.Item, CancellationToken.None);
-                Record(outcome);
+                Record(row, outcome);
 
                 row.Succeeded = outcome.Succeeded;
                 row.Result = outcome.Message;
@@ -602,8 +632,8 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
             }
 
             Status = failed == 0
-                ? $"Done - {succeeded:N0} row(s) written to {TargetName}."
-                : $"Finished with problems - {succeeded:N0} written, {failed:N0} failed. " +
+                ? $"Done: {succeeded:N0} row(s) written to {TargetName}."
+                : $"Finished with problems: {succeeded:N0} written, {failed:N0} failed. " +
                   "Each failure is on its own row.";
         }
         catch (OperationCanceledException)
@@ -626,12 +656,13 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void Record(ReconcileOutcome outcome)
+    private void Record(ReconcileRow row, ReconcileOutcome outcome)
     {
         var item = outcome.Item;
         if (outcome.Undo is { } undo)
         {
             _undo.Add(undo);
+            _undoRows[undo] = row;
             _undoTables.Add(item.Table);
         }
 
@@ -673,61 +704,110 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
 
         if (!Confirm(DescribeUndo())) return;
 
+        var cts = _cts = new CancellationTokenSource();
+        _undoStarted = true;
         IsRunning = true;
-        var undone = 0;
-        var failed = new List<string>();
+
+        // Newest first, so a child created after its parent goes before the parent does, and a
+        // parent deleted after its children is back before they are.
+        var steps = Enumerable.Reverse(_undo).ToList();
+        var attempted = 0;
+        var failed = 0;
 
         try
         {
-            // Newest first, so a child created after its parent goes before the parent does, and a
-            // parent deleted after its children is back before they are.
-            var steps = Enumerable.Reverse(_undo).ToList();
-
             foreach (var step in steps)
             {
-                undone++;
-                Status = $"Undoing ({undone}/{steps.Count}) - {step.Label}…";
+                // Stop takes effect between steps, as in a run: the one in flight always finishes.
+                if (cts.IsCancellationRequested) break;
 
-                string? error = null;
-                try
-                {
-                    await WriteUndo.ApplyAsync(_targetClient, step, CancellationToken.None);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    error = ex.Message;
-                    failed.Add($"{step.Label}: {ex.Message}");
-                }
+                attempted++;
+                Status = $"Undoing ({attempted}/{steps.Count}): {step.Label}…";
 
-                _log?.Append(new WriteLogEntry
-                {
-                    Run = _log.Run,
-                    Tool = "reconcile",
-                    Environment = _targetClient.EnvironmentUrl,
-                    Account = _account,
-                    Table = step.EntitySet,
-                    Id = step.Id,
-                    Action = "Undo" + step.Method,
-                    After = step.Body,
-                    Succeeded = error is null,
-                    Message = error ?? "Undone."
-                });
+                if (!await UndoOneAsync(step)) failed++;
+                _undo.Remove(step);
             }
 
-            _hasUndone = true;
             AnyWritesSucceeded = true;
-
-            var more = failed.Count > 3 ? " …" : string.Empty;
-            Status = failed.Count == 0
-                ? $"Undone - {steps.Count:N0} write(s) reversed in {TargetName}."
-                : $"Undo finished with problems - {failed.Count:N0} of {steps.Count:N0} could not be reversed: " +
-                  string.Join("; ", failed.Take(3)) + more;
+            if (attempted < steps.Count) MarkStillInPlace();
+            Status = DescribeUndoOutcome(attempted, failed, steps.Count);
         }
         finally
         {
+            if (ReferenceEquals(_cts, cts)) _cts = null;
+            cts.Dispose();
+
             IsRunning = false;
+            OnPropertyChanged(nameof(HasFailures));
+            RetryFailedCommand.RaiseCanExecuteChanged();
             RaiseUndoState();
+
+            if (_log?.Problem is { } problem) Status += " " + problem;
         }
+    }
+
+    /// <summary>Reverses one write, saying how it went on its row and in the run log; false when it could not be.</summary>
+    private async Task<bool> UndoOneAsync(UndoStep step)
+    {
+        string? error = null;
+        try
+        {
+            await WriteUndo.ApplyAsync(_targetClient, step, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            error = ex.Message;
+        }
+
+        if (_undoRows.TryGetValue(step, out var row))
+        {
+            row.IsStillInPlace = false;
+            row.Undone = error is null;
+            row.Result = error is null ? "Undone" : "Undo failed: " + error;
+        }
+
+        _log?.Append(new WriteLogEntry
+        {
+            Run = _log.Run,
+            Tool = "reconcile",
+            Environment = _targetClient.EnvironmentUrl,
+            Account = _account,
+            Table = step.EntitySet,
+            Id = step.Id,
+            Action = "Undo" + step.Method,
+            After = step.Body,
+            Succeeded = error is null,
+            Message = error ?? "Undone."
+        });
+
+        return error is null;
+    }
+
+    /// <summary>The rows an undo stopped before reaching: what the run wrote there is still in place.</summary>
+    private void MarkStillInPlace()
+    {
+        foreach (var step in _undo)
+        {
+            if (!_undoRows.TryGetValue(step, out var row)) continue;
+            row.IsStillInPlace = true;
+            row.Result = "Still in place";
+        }
+    }
+
+    /// <summary>How an undo ended: finished, with problems, or stopped with some writes still in place.</summary>
+    private string DescribeUndoOutcome(int attempted, int failed, int total)
+    {
+        if (attempted < total)
+        {
+            var left = total - attempted;
+            var problems = failed == 0 ? string.Empty : $" {failed:N0} could not be reversed; each is on its own row.";
+            return $"Undo stopped after {attempted:N0} of {total:N0}. The other {left:N0} " +
+                   (left == 1 ? "change is" : "changes are") + $" still in place in {TargetName}." + problems;
+        }
+
+        return failed == 0
+            ? $"Undone: {total:N0} write(s) reversed in {TargetName}."
+            : $"Undo finished with problems: {failed:N0} of {total:N0} could not be reversed. Each is on its own row.";
     }
 
     /// <summary>What undoing this run does, by kind of write - from the steps kept as it ran.</summary>
@@ -771,11 +851,11 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
             var lines = ReconcilePlanExport.Lines(
                 Rows.Select(r => (r.Item, r.IsIncluded, r.ResultLabel)), SourceName, TargetName, ExcludedColumns);
             CsvExporter.WriteLines(dialog.FileName, lines);
-            Status = $"Plan exported - {lines.Count - 1:N0} line(s) to {dialog.FileName}.";
+            Status = $"Plan exported: {lines.Count - 1:N0} line(s) to {dialog.FileName}.";
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
-            Status = "Could not export the plan - " + ex.Message;
+            Status = "Could not export the plan: " + ex.Message;
         }
     }
 
@@ -796,7 +876,7 @@ public sealed class ReconcileViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = $"Could not open the run log folder ({folder}) - {ex.Message}";
+            Status = $"Could not open the run log folder ({folder}): {ex.Message}";
         }
     }
 }

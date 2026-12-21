@@ -203,4 +203,82 @@ public class GlobalSearchViewModelTests
         Assert.Equal([nameof(SearchScope.Count), nameof(SearchScope.CountLabel)], changed);
         Assert.Equal(1200.ToString("N0"), scope.CountLabel);
     }
+
+    [Fact]
+    public void Refresh_reads_the_tabs_again_so_one_connected_since_is_searched()
+    {
+        var tabs = new List<EnvironmentSessionViewModel> { Contoso(), TestSessions.Disconnected("https://northwind.crm.dynamics.com") };
+        var search = new GlobalSearchViewModel(tabs);
+        Assert.Equal("3 objects across 1 environment(s)", search.Summary);
+
+        tabs.Add(Fabrikam());
+        search.RefreshCommand.Execute(null);
+
+        Assert.Equal(["All", "contoso", "northwind", "fabrikam"], search.Scopes.Select(s => s.Label));
+        Assert.Equal("5 objects across 2 environment(s)", search.Summary);
+        Assert.Equal(5, search.Rows.Count);
+        Assert.Equal("northwind is not connected and was skipped.", search.StatusLine);
+    }
+
+    [Fact]
+    public void Refresh_keeps_the_search_and_the_environment_picked()
+    {
+        var tabs = new List<EnvironmentSessionViewModel> { Contoso(), Fabrikam() };
+        var search = new GlobalSearchViewModel(tabs);
+        search.SelectScopeCommand.Execute(search.Scopes[2]);
+        Type(search, "account");
+        search.SelectScopeCommand.Execute(search.Scopes[2]);
+
+        search.RefreshCommand.Execute(null);
+
+        Assert.Equal("fabrikam", search.SelectedScope.Label);
+        Assert.Equal([false, false, true], search.Scopes.Select(s => s.IsSelected));
+        Assert.Equal(["account@fabrikam"], Shown(search));
+    }
+
+    [Fact]
+    public void Refresh_goes_back_to_all_when_the_tab_picked_has_closed()
+    {
+        var fabrikam = Fabrikam();
+        var tabs = new List<EnvironmentSessionViewModel> { Contoso(), fabrikam };
+        var search = new GlobalSearchViewModel(tabs);
+        search.SelectScopeCommand.Execute(search.Scopes[2]);
+
+        tabs.Remove(fabrikam);
+        search.RefreshCommand.Execute(null);
+
+        Assert.True(search.SelectedScope.IsAll);
+        Assert.True(search.Scopes[0].IsSelected);
+        Assert.Equal("3 objects across 1 environment(s)", search.Summary);
+    }
+
+    [Fact]
+    public void A_row_opens_from_the_selection_and_a_closed_tab_says_to_refresh()
+    {
+        var contoso = Contoso();
+        var tabs = new List<EnvironmentSessionViewModel> { contoso, Fabrikam() };
+        var search = new GlobalSearchViewModel(tabs);
+        Assert.False(search.OpenCommand.CanExecute(null));
+
+        search.SelectedRow = search.RowsView.Cast<GlobalSearchRow>().First(r => r.Source == contoso);
+        Assert.True(search.OpenCommand.CanExecute(null));
+        Assert.True(search.OpenLinkCommand.CanExecute(search.RowsView.Cast<GlobalSearchRow>().Single(r => r.Item.Name == "Account sync")));
+
+        tabs.Remove(contoso);
+        search.OpenCommand.Execute(null);
+
+        Assert.Equal("contoso is no longer connected - Refresh (F5) to search the tabs as they are now.", search.Status);
+        Assert.Equal(search.Status, search.StatusLine);
+    }
+
+    [Fact]
+    public void Nothing_found_leaves_nothing_to_copy()
+    {
+        var search = Search();
+        Assert.True(search.CopyTableCommand.CanExecute(null));
+
+        Type(search, "nowhere");
+
+        Assert.False(search.CopyTableCommand.CanExecute(null));
+    }
 }

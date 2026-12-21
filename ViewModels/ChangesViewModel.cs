@@ -34,17 +34,22 @@ public sealed class ChangesViewModel : ObservableObject, IDisposable
         EntriesView = (ListCollectionView)CollectionViewSource.GetDefaultView(Entries);
         EntriesView.Filter = o => o is ChangeEntry e &&
                                   (!UnmanagedOnly || (!e.IsSolutionOperation && !e.IsManaged)) &&
-                                  (SelectedType is null or AllTypes || e.Type.StartsWith(SelectedType, StringComparison.Ordinal));
+                                  MatchesType(e);
 
         RefreshCommand = new AsyncRelayCommand(_ => LoadAsync(), _ => !IsBusy);
         CancelCommand = new RelayCommand(_ => _cts?.Cancel(), _ => IsBusy);
         ExportCsvCommand = new RelayCommand(_ => Export(markdown: false), _ => Entries.Count > 0);
         ExportMarkdownCommand = new RelayCommand(_ => Export(markdown: true), _ => Entries.Count > 0);
+        CopyTableCommand = new RelayCommand(_ => CopyTable(), _ => ShownCount > 0);
+        NoticeCommand = new RelayCommand(_ => UnmanagedOnly = false, _ => UnmanagedOnly);
         OpenCommand = new RelayCommand(p => Open(p as ChangeEntry ?? SelectedEntry), p => (p as ChangeEntry ?? SelectedEntry)?.Item is not null);
         AuditCommand = new RelayCommand(p => OpenAudit(p as ChangeEntry ?? SelectedEntry), p => HasAudit(p as ChangeEntry ?? SelectedEntry));
     }
 
     public string Title => $"Recent changes — {_session.Title}";
+
+    private bool MatchesType(ChangeEntry e) =>
+        SelectedType is null or AllTypes || e.Type.StartsWith(SelectedType, StringComparison.Ordinal);
 
     /// <summary>The tab the window was opened from, for its environment line.</summary>
     public EnvironmentSessionViewModel Session => _session;
@@ -57,7 +62,11 @@ public sealed class ChangesViewModel : ObservableObject, IDisposable
     public RelayCommand CancelCommand { get; }
     public RelayCommand ExportCsvCommand { get; }
     public RelayCommand ExportMarkdownCommand { get; }
+    public RelayCommand CopyTableCommand { get; }
     public RelayCommand OpenCommand { get; }
+
+    /// <summary>The notice's action: clears Unmanaged only to show the changes it hides.</summary>
+    public RelayCommand NoticeCommand { get; }
 
     /// <summary>Who changed a flow's state, a step's state or a variable's value, from Dataverse auditing.</summary>
     public RelayCommand AuditCommand { get; }
@@ -98,9 +107,27 @@ public sealed class ChangesViewModel : ObservableObject, IDisposable
         get => _unmanagedOnly;
         set
         {
-            if (SetProperty(ref _unmanagedOnly, value)) Refresh();
+            if (!SetProperty(ref _unmanagedOnly, value)) return;
+            NoticeCommand.RaiseCanExecuteChanged();
+            Refresh();
         }
     }
+
+    /// <summary>The changes of the chosen type that Unmanaged only hides: managed ones and solution operations.</summary>
+    public int HiddenByUnmanagedOnly => UnmanagedOnly
+        ? Entries.Count(e => MatchesType(e) && (e.IsSolutionOperation || e.IsManaged))
+        : 0;
+
+    /// <summary>"4 changes hidden by Unmanaged only" - the line above the list; empty when it hides nothing.</summary>
+    public string Notice => HiddenByUnmanagedOnly switch
+    {
+        0 => string.Empty,
+        1 => "1 change hidden by Unmanaged only - managed, or a solution operation",
+        var n => $"{n:N0} changes hidden by Unmanaged only - managed, or solution operations"
+    };
+
+    public string NoticeAction => "Show them";
+    public string NoticeToolTip => "Clear Unmanaged only";
 
     private ChangeEntry? _selectedEntry;
     public ChangeEntry? SelectedEntry
@@ -139,6 +166,19 @@ public sealed class ChangesViewModel : ObservableObject, IDisposable
         }
     }
 
+    private string _loadError = string.Empty;
+    /// <summary>Why the last read failed - the empty state's failed branch; empty when it did not.</summary>
+    public string LoadError
+    {
+        get => _loadError;
+        private set
+        {
+            if (!SetProperty(ref _loadError, value)) return;
+            OnPropertyChanged(nameof(EmptyHeading));
+            OnPropertyChanged(nameof(EmptyText));
+        }
+    }
+
     private string _readSummary = string.Empty;
     /// <summary>"Read 214 component changes and 3 solution operations in 2.4 s".</summary>
     public string ReadSummary
@@ -171,16 +211,18 @@ public sealed class ChangesViewModel : ObservableObject, IDisposable
     /// <summary>Why the list is empty and what to change - shown in its place.</summary>
     public string EmptyHeading => (Entries.Count > 0, IsBusy) switch
     {
+        (_, true) => "Reading changes…",
+        _ when LoadError.Length > 0 => "The changes were not read",
         (true, _) => "Nothing matches",
-        (_, true) => "Reading changes",
         _ => "No changes"
     };
 
     public string EmptyText => (Entries.Count > 0, IsBusy) switch
     {
+        (_, true) => $"Components changed and solutions imported in the {Range.ToLowerInvariant()} are being read.",
+        _ when LoadError.Length > 0 => LoadError,
         (true, _) when UnmanagedOnly => "No change matches the type and Unmanaged only. Choose All types, or clear Unmanaged only.",
         (true, _) => "No change matches the type. Choose All types.",
-        (_, true) => $"Components changed and solutions imported in the {Range.ToLowerInvariant()} are being read.",
         _ => $"Nothing was changed, imported or uninstalled in the {Range.ToLowerInvariant()}. Try a longer time range."
     };
 
@@ -200,6 +242,7 @@ public sealed class ChangesViewModel : ObservableObject, IDisposable
         var superseded = _cts;
         var cts = _cts = new CancellationTokenSource();
         if (superseded is not null) await superseded.CancelAsync();
+        LoadError = string.Empty;
         IsBusy = true;
         _since = DateTimeOffset.Now - Span(Range);
 
@@ -243,6 +286,7 @@ public sealed class ChangesViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
+            LoadError = ex.Message;
             Status = "Could not read the changes - " + ex.Message;
         }
         finally
@@ -293,6 +337,9 @@ public sealed class ChangesViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasEntries));
         OnPropertyChanged(nameof(EmptyHeading));
         OnPropertyChanged(nameof(EmptyText));
+        OnPropertyChanged(nameof(HiddenByUnmanagedOnly));
+        OnPropertyChanged(nameof(Notice));
+        CopyTableCommand.RaiseCanExecuteChanged();
     }
 
     private void Open(ChangeEntry? entry)
@@ -309,6 +356,16 @@ public sealed class ChangesViewModel : ObservableObject, IDisposable
     {
         if (HasAudit(entry)) _session.ShowAuditHistory(entry!.Item);
     }
+
+    private static readonly string[] Headers = ["When", "Kind", "What", "Type", "Modified by", "Result", "State"];
+
+    /// <summary>A change's values in the order of <see cref="Headers"/>, as the CSV and the copied table have them.</summary>
+    private static string?[] Cells(ChangeEntry e) =>
+        [e.When.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), e.Kind, e.What, e.Type, e.By, e.Detail, e.ManagedLabel];
+
+    /// <summary>The changes shown, tab-separated with a header row, to paste into a spreadsheet.</summary>
+    private void CopyTable() =>
+        Status = TableText.Copy(Headers, EntriesView.Cast<ChangeEntry>().Select(e => (IEnumerable<string?>)Cells(e)).ToList());
 
     private void Export(bool markdown)
     {
@@ -330,9 +387,7 @@ public sealed class ChangesViewModel : ObservableObject, IDisposable
             else
             {
                 CsvExporter.WriteLines(dialog.FileName,
-                    shown.Select(e => CsvExporter.Line(e.When.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), e.Kind, e.What, e.Type,
-                            e.By, e.Detail, e.ManagedLabel))
-                        .Prepend(CsvExporter.Line("When", "Kind", "What", "Type", "Modified by", "Result", "State")));
+                    shown.Select(e => CsvExporter.Line(Cells(e))).Prepend(CsvExporter.Line(Headers)));
             }
 
             Status = $"Exported {shown.Count:N0} line(s) to {dialog.FileName}.";
