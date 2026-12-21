@@ -376,6 +376,14 @@ public class PluginRegistrationTests
         Assert.True(tree.Find(UpdateContact)!.IsDisabled);
         Assert.True(tree.Find(UpdateAccount)!.IsAsync);
     }
+
+    [Theory]
+    [InlineData(PluginNodeKind.Type, "Plug-in type")]
+    [InlineData(PluginNodeKind.Endpoint, "Service endpoint")]
+    [InlineData(PluginNodeKind.Image, "Step image")]
+    [InlineData(PluginNodeKind.Step, "Step")]
+    public void A_nodes_kind_is_headed_in_words(PluginNodeKind kind, string label) =>
+        Assert.Equal(label, new PluginTreeNode("k", kind, "title", null, null, null).KindLabel);
 }
 
 internal static class PluginRegistrationServing

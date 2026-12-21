@@ -177,13 +177,14 @@ public class EnvironmentAdminTests
         Assert.All(tab.LicenseChoices, c => Assert.Equal(1, c.Holders));
         Assert.Equal("Read 3 users' licences from Entra. 1 has no Entra object id. Those are left out while licences are ticked.",
             tab.LicenseReadStatus);
-        Assert.Equal("Any", tab.LicenseFilterLabel);
+        Assert.Equal("all users", tab.LicenseFilterLabel);
         Assert.Equal(4, tab.View.Count);
 
         tab.LicenseChoices.Single(c => c.Name == "POWERAPPS_PER_USER").IsChosen = true;
         Assert.Equal("Without POWERAPPS_PER_USER", tab.LicenseFilterLabel);
         Assert.Equal(["Carol White"], tab.View.Cast<UserInfo>().Select(u => u.FullName));
-        Assert.Equal("Showing 1 of 4 enabled - 1 disabled also matches", tab.ShowingSummary);
+        Assert.Equal("Showing 1 of 4 enabled", tab.ShowingSummary);
+        Assert.Equal("1 disabled user also matches", tab.Notice);
 
         tab.StatusFilter = UserStatusFilter.All;
         Assert.Equal(["Bob Jones", "Carol White"], tab.View.Cast<UserInfo>().Select(u => u.FullName).Order());
@@ -348,7 +349,7 @@ public class EnvironmentAdminTests
         Assert.Equal("DYN365_CDS_P2", license.PlansLabel);
 
         // Back and forth between views reads them once.
-        admin.Users.DetailView = UserDetailView.Roles;
+        admin.Users.DetailView = UserDetailView.Access;
         admin.Users.DetailView = UserDetailView.Licenses;
         await Settle(admin);
         Assert.Single(graph.Requests);
@@ -405,15 +406,15 @@ public class EnvironmentAdminTests
         await Settle(admin);
         Assert.Empty(graph.Requests);
 
-        admin.Users.DetailView = UserDetailView.Groups;
+        admin.Users.DetailView = UserDetailView.Membership;
         await Settle(admin);
         Assert.Equal(["All staff", "Case Work"], admin.Users.Groups.Select(g => g.Name));
         Assert.Null(admin.Users.Groups[0].Team);
         Assert.Equal("Case Work", admin.Users.Groups[1].TeamLabel);
         Assert.True(admin.Users.Groups[1].IsDirect);
 
-        admin.Users.DetailView = UserDetailView.Roles;
-        admin.Users.DetailView = UserDetailView.Groups;
+        admin.Users.DetailView = UserDetailView.Access;
+        admin.Users.DetailView = UserDetailView.Membership;
         await Settle(admin);
         Assert.Equal(2, graph.Requests.Count);
 
@@ -421,6 +422,24 @@ public class EnvironmentAdminTests
         admin.Users.ShowGroupTeamCommand.Execute(admin.Users.Groups[1]);
         await Settle(admin);
         Assert.Equal(AdminTab.Teams, admin.SelectedTab);
+    }
+
+    [Fact]
+    public void Entra_team_sync_is_offered_at_the_panes_foot_for_a_group_team_under_membership()
+    {
+        var admin = Admin(new FakeHttpHandler());
+        var groupTeam = new TeamInfo(TeamA, "Case Work", 2, "AAD Security Group", "Contoso", Guid.NewGuid(), 0, null, false);
+        var ownerTeam = groupTeam with { AadObjectId = null, TeamType = 0 };
+
+        admin.Users.SelectedMembershipTeam = groupTeam;
+        Assert.False(admin.Users.ShowsTeamSync);
+
+        admin.Users.DetailView = UserDetailView.Membership;
+        Assert.True(admin.Users.ShowsTeamSync);
+        Assert.True(admin.Users.EntraTeamSyncCommand.CanExecute(admin.Users.SelectedMembershipTeam));
+
+        admin.Users.SelectedMembershipTeam = ownerTeam;
+        Assert.False(admin.Users.ShowsTeamSync);
     }
 
     [Fact]
@@ -434,7 +453,7 @@ public class EnvironmentAdminTests
         var admin = Admin(handler, graph: graph);
         await admin.LoadAsync();
 
-        admin.Users.DetailView = UserDetailView.Groups;
+        admin.Users.DetailView = UserDetailView.Membership;
         admin.Users.SelectedUser = admin.Users.Items.Single();
         await Settle(admin);
 
@@ -841,11 +860,19 @@ public class EnvironmentAdminTests
         Assert.Equal("Showing 1 of 2 enabled", admin.Users.ShowingSummary);
 
         admin.Users.SearchText = "bob";
-        Assert.Equal("Showing 0 of 2 enabled - 1 disabled also matches", admin.Users.ShowingSummary);
+        Assert.Equal("Showing 0 of 2 enabled", admin.Users.ShowingSummary);
+        Assert.Equal("1 disabled user also matches", admin.Users.Notice);
+        Assert.Equal("Show them", admin.Users.NoticeAction);
 
         admin.Users.StatusFilter = UserStatusFilter.Disabled;
         admin.Users.SearchText = "contoso";
-        Assert.Equal("Showing 1 disabled - 2 enabled also match", admin.Users.ShowingSummary);
+        Assert.Equal("Showing 1 disabled", admin.Users.ShowingSummary);
+        Assert.Equal("2 enabled users also match", admin.Users.Notice);
+
+        admin.Users.NoticeCommand.Execute(null);
+        Assert.Equal(UserStatusFilter.All, admin.Users.StatusFilter);
+        Assert.Equal("", admin.Users.Notice);
+        Assert.False(admin.Users.NoticeCommand.CanExecute(null));
 
         admin.Users.SearchText = string.Empty;
         admin.Users.StatusFilter = UserStatusFilter.All;
@@ -884,18 +911,18 @@ public class EnvironmentAdminTests
     }
 
     [Fact]
-    public void Detail_panes_open_on_roles_and_table_privileges()
+    public void Detail_panes_open_on_access_and_table_privileges()
     {
         var admin = Admin(new FakeHttpHandler());
 
-        Assert.Equal(UserDetailView.Roles, admin.Users.DetailView);
-        Assert.True(admin.Users.IsRolesView);
+        Assert.Equal(UserDetailView.Access, admin.Users.DetailView);
+        Assert.True(admin.Users.IsAccessView);
         Assert.Equal(RoleDetailView.Privileges, admin.Roles.DetailView);
 
-        admin.Users.DetailView = UserDetailView.Teams;
+        admin.Users.DetailView = UserDetailView.Membership;
         admin.Roles.DetailView = RoleDetailView.HeldBy;
 
-        Assert.False(admin.Users.IsRolesView);
+        Assert.False(admin.Users.IsAccessView);
         Assert.False(admin.Roles.IsPrivilegesView);
     }
 

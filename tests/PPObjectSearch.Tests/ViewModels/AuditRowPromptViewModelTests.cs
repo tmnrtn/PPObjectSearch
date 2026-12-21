@@ -97,4 +97,54 @@ public sealed class AuditRowPromptViewModelTests
         Assert.Empty(prompt.Tables);
         Assert.True(prompt.TryGetReference(out _));
     }
+    [Fact]
+    public void It_says_which_tab_the_history_is_read_from()
+    {
+        var prompt = new AuditRowPromptViewModel("incident", "Contoso Prod", host => host == "contoso.crm11.dynamics.com" ? "Contoso Prod" : null);
+
+        Assert.Equal("Reads from Contoso Prod", prompt.ReadsFrom);
+
+        prompt.Link = "https://fabrikam.crm4.dynamics.com/main.aspx?etn=incident&id=" + Id;
+        Assert.Equal("No tab is connected to fabrikam.crm4.dynamics.com", prompt.ReadsFrom);
+
+        prompt.Link = "not a link yet";
+        Assert.Equal("", prompt.ReadsFrom);
+    }
+
+    [Fact]
+    public void A_link_no_tab_can_read_keeps_the_dialog_open_and_offers_to_connect()
+    {
+        var prompt = new AuditRowPromptViewModel(tabFor: _ => null) { Link = Link };
+
+        Assert.False(prompt.TryGetReference(out _));
+        Assert.Contains("No tab is connected to contoso.crm11.dynamics.com", prompt.Problem);
+        Assert.True(prompt.CanConnect);
+        Assert.Equal(Link, prompt.Link);
+
+        Assert.True(prompt.TryConnectInstead(out var reference));
+        Assert.True(prompt.ConnectRequested);
+        Assert.Equal("contoso.crm11.dynamics.com", reference!.Host);
+    }
+
+    [Fact]
+    public void Changing_the_link_withdraws_the_offer_to_connect()
+    {
+        var prompt = new AuditRowPromptViewModel(tabFor: _ => null) { Link = Link };
+        Assert.False(prompt.TryGetReference(out _));
+
+        prompt.Link = Link + " ";
+
+        Assert.False(prompt.CanConnect);
+        Assert.Equal("", prompt.Problem);
+    }
+
+    [Fact]
+    public void A_table_and_id_cannot_be_connected_to()
+    {
+        var prompt = new AuditRowPromptViewModel("incident", "Contoso Prod", _ => null) { RowId = Id };
+
+        Assert.True(prompt.TryGetReference(out _));
+        Assert.False(prompt.TryConnectInstead(out _));
+        Assert.False(prompt.ConnectRequested);
+    }
 }

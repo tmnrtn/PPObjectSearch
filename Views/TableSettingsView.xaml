@@ -406,7 +406,7 @@
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource Cell}">
                                             <Setter Property="HorizontalAlignment" Value="Right" />
-                                            <Setter Property="Foreground" Value="{DynamicResource Faint}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsBehind}" Value="True">
                                                     <Setter Property="Foreground" Value="{DynamicResource Amber}" />

@@ -48,7 +48,7 @@
                     <Button Content="Stop" Margin="6,0,0,0" Command="{Binding CancelCommand}"
                             Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
                     <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="6,0,0,0"
-                            Command="{Binding RunCommand}" ToolTip="Refresh - check again" />
+                            Command="{Binding RunCommand}" ToolTip="Refresh (F5)" />
                     <Button Content="Export Markdown…" Margin="6,0,0,0" Command="{Binding ExportCommand}"
                             ToolTip="The report as Markdown, for a pull request or a change ticket" />
                 </StackPanel>

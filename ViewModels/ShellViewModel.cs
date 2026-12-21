@@ -432,6 +432,18 @@ public sealed class ShellViewModel : ObservableObject
         SaveTabs();
     }
 
+    /// <summary>A new tab on an environment, selected and connected - for a link to one no tab is connected to.</summary>
+    public async Task<EnvironmentSessionViewModel> ConnectNewTabAsync(string host)
+    {
+        var session = CreateSession(null);
+        session.EnvironmentUrl = "https://" + host;
+        Sessions.Add(session);
+        SelectedSession = session;
+        SaveTabs();
+        await session.ConnectAsync();
+        return session;
+    }
+
     private void CloseTab(object? parameter)
     {
         if (parameter is not EnvironmentSessionViewModel session) return;

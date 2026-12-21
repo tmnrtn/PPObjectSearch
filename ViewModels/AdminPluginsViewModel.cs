@@ -87,7 +87,11 @@ public sealed class AdminPluginsViewModel : AdminPaneViewModel
 
     // ---------------------------------------------------------------- filters
 
+    /// <summary>The tree's arrangements, for its "Group by" list.</summary>
+    public IReadOnlyList<PluginTreeGrouping> Groupings { get; } = Enum.GetValues<PluginTreeGrouping>();
+
     private PluginTreeGrouping _grouping;
+    /// <summary>How the tree is arranged - by assembly, table or message. Not a filter: it sits in the tree's header.</summary>
     public PluginTreeGrouping Grouping
     {
         get => _grouping;
@@ -122,6 +126,21 @@ public sealed class AdminPluginsViewModel : AdminPaneViewModel
 
     /// <summary>Whether what is loaded includes Microsoft's - read whole - or only the rest.</summary>
     private bool _hasMicrosofts;
+
+    /// <summary>Microsoft's are read, so including them is only a filter - shown as a toggle rather than the notice.</summary>
+    public bool HasMicrosofts
+    {
+        get => _hasMicrosofts;
+        private set
+        {
+            if (_hasMicrosofts == value) return;
+            _hasMicrosofts = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>"Read Microsoft's too": the notice's action, until they are read.</summary>
+    protected override void OnNoticeAction() => ShowMicrosoft = true;
 
     private PluginStepStateFilter _stateFilter;
     public PluginStepStateFilter StateFilter
@@ -188,7 +207,16 @@ public sealed class AdminPluginsViewModel : AdminPaneViewModel
         Roots = tree.Roots;
 
         var shown = tree.Steps.Distinct().Count();
-        ShowingSummary = Showing(shown, _index.Set.Steps.Count, "steps") + (ShowMicrosoft ? string.Empty : " · Microsoft's hidden");
+        ShowingSummary = Showing(shown, _index.Set.Steps.Count, "steps");
+
+        // Until Microsoft's are read, say so above the tree, with what reading them costs.
+        Notice = ShowMicrosoft || HasMicrosofts
+            ? string.Empty
+            : $"Showing your {CountAll:N0} step{(CountAll == 1 ? string.Empty : "s")}. Microsoft's own registrations aren't read yet.";
+        NoticeAction = Notice.Length > 0 ? "Read Microsoft's too" : string.Empty;
+        NoticeToolTip = Notice.Length > 0
+            ? "Read Dataverse's and Microsoft's own assemblies and steps as well - thousands, in most environments, so the read takes a while"
+            : string.Empty;
     }
 
     private void OnNodeChanged(object? sender, PropertyChangedEventArgs e)
@@ -248,7 +276,7 @@ public sealed class AdminPluginsViewModel : AdminPaneViewModel
         } while (ShowMicrosoft && !all);
 
         _index = new PluginRegistrationIndex(set);
-        _hasMicrosofts = all;
+        HasMicrosofts = all;
         RaiseCounts();
         ApplyFilter();
     }

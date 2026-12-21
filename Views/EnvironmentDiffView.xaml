@@ -51,7 +51,7 @@
                 </StackPanel>
 
                 <Button AutomationProperties.Name="Refresh" Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xE72C;"
-                        VerticalAlignment="Top" Command="{Binding RefreshCommand}" ToolTip="Refresh - read both definitions again" />
+                        VerticalAlignment="Top" Command="{Binding RefreshCommand}" ToolTip="Refresh (F5)" />
             </Grid>
 
             <Grid Grid.Row="1">
