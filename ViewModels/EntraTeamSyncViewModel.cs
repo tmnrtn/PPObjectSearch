@@ -145,6 +145,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
         RowsView.Filter = FilterRow;
 
         RefreshTeamsCommand = new AsyncRelayCommand(_ => LoadTeamsAsync());
+        RefreshCommand = new AsyncRelayCommand(_ => RefreshAsync(), _ => !IsBusy);
         ReloadCommand = new AsyncRelayCommand(_ => LoadComparisonAsync(), _ => SelectedTeam is not null && !IsBusy);
         DiagnoseCommand = new AsyncRelayCommand(_ => DiagnoseAsync(), _ => HasComparison && CountDataverseOnly + CountEntraOnly > 0 && !IsBusy);
         CopyUserSyncScriptCommand = new RelayCommand(_ => CopyUserSyncScript(), _ => NeedsUserSyncCount > 0);
@@ -169,6 +170,9 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
     public ListCollectionView RowsView { get; }
 
     public AsyncRelayCommand RefreshTeamsCommand { get; }
+
+    /// <summary>The header's Refresh (F5): the teams again and, with one picked, its comparison.</summary>
+    public AsyncRelayCommand RefreshCommand { get; }
     public AsyncRelayCommand ReloadCommand { get; }
     public AsyncRelayCommand DiagnoseCommand { get; }
     public AsyncRelayCommand SyncCommand { get; }
@@ -364,7 +368,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = "Could not load teams - " + ex.Message;
+            Status = "Could not load teams: " + ex.Message;
         }
         finally
         {
@@ -373,6 +377,14 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
 
         // Opened on a team: compare it once the list is in, as picking it would.
         if (start is not null) SelectedTeam = start;
+    }
+
+    /// <summary>Reads the teams again, keeping the one picked, then compares that one afresh.</summary>
+    private async Task RefreshAsync()
+    {
+        await LoadTeamsAsync();
+        // A team no longer listed takes its comparison with it.
+        if (SelectedTeam is not null || HasComparison) await LoadComparisonAsync();
     }
 
     /// <summary>Reads both sides afresh - the team from Dataverse, the group from Graph.</summary>
@@ -457,7 +469,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = "Could not compare - " + ex.Message;
+            Status = "Could not compare: " + ex.Message;
         }
         finally
         {
@@ -596,7 +608,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = "Diagnosing 'team only' users failed - " + ex.Message;
+            Status = "Diagnosing 'team only' users failed: " + ex.Message;
             return null;
         }
         finally
@@ -647,7 +659,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = "Diagnosing 'group only' users failed - " + ex.Message;
+            Status = "Diagnosing 'group only' users failed: " + ex.Message;
             return null;
         }
         finally
@@ -685,7 +697,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
 
         Status = ClipboardText.TryCopy(script, out var failure)
             ? $"Copied a PowerShell script provisioning {users.Count:N0} user(s). A Power Platform admin can run it."
-            : "Could not copy the script - " + failure;
+            : "Could not copy the script: " + failure;
     }
 
     // ---------------------------------------------------------------- writes
@@ -712,7 +724,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = "Could not prepare the sync - " + ex.Message;
+            Status = "Could not prepare the sync: " + ex.Message;
             return;
         }
         finally
@@ -724,7 +736,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
 
         await ConfirmAsync(new MembershipApplyRequest
         {
-            Operation = "Sync team from Entra group",
+            Operation = "Sync from Entra",
             TargetKind = "team",
             TargetName = team.Name,
             SourceKind = "Entra group",
@@ -834,7 +846,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = "Could not prepare the removal - " + ex.Message;
+            Status = "Could not prepare the removal: " + ex.Message;
             return;
         }
         finally
@@ -851,7 +863,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
 
         await ConfirmAsync(new MembershipApplyRequest
         {
-            Operation = "Remove users the sync left behind",
+            Operation = "Remove leftovers",
             TargetKind = "team",
             TargetName = team.Name,
             SourceKind = "Entra group",
@@ -906,7 +918,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = "Could not prepare the pull-in - " + ex.Message;
+            Status = "Could not prepare the pull-in: " + ex.Message;
             return;
         }
         finally
@@ -969,7 +981,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
         var nowInTeam = Rows.Count(r => r.Status == EntraMatchStatus.Both && r.Row.Entra is { } e && pulled.Contains(e.Id));
 
         var rest = syncAfter
-            ? " The rest may land in a few minutes - Re-read, then Diagnose to see why any remain."
+            ? " The rest may land in a few minutes. Re-read, then Diagnose to see why any remain."
             : " Run Sync from Entra to add the rest.";
         Status += $" {nowInTeam:N0} of {changes.Count:N0} pulled-in user(s) are now in the team." +
                   (nowInTeam < changes.Count ? rest : string.Empty);
@@ -1000,7 +1012,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            outcome += " Re-reading the team failed - " + ex.Message;
+            outcome += " Re-reading the team failed: " + ex.Message;
         }
         finally
         {
@@ -1075,6 +1087,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
         CopyUserSyncScriptCommand.RaiseCanExecuteChanged();
 
         ReloadCommand.RaiseCanExecuteChanged();
+        RefreshCommand.RaiseCanExecuteChanged();
         DiagnoseCommand.RaiseCanExecuteChanged();
         SyncCommand.RaiseCanExecuteChanged();
         RemoveLeftoversCommand.RaiseCanExecuteChanged();

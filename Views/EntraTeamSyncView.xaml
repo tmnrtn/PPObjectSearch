@@ -36,11 +36,17 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Header: the environment, then what the window is. -->
-            <StackPanel Grid.Row="0" Margin="18,12,18,12">
-                <local:EnvironmentLine DataContext="{Binding Session}" />
-                <TextBlock Text="Entra team sync" Style="{StaticResource WindowHeading}" />
-            </StackPanel>
+            <!-- Header: the environment, then what the window is; Refresh (F5) at the right. -->
+            <Grid Grid.Row="0" Margin="18,12,18,12">
+                <StackPanel>
+                    <local:EnvironmentLine DataContext="{Binding Session}" />
+                    <TextBlock Text="Entra team sync" Style="{StaticResource WindowHeading}" />
+                </StackPanel>
+                <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;"
+                        HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Command="{Binding RefreshCommand}"
+                        ToolTip="Refresh (F5)" />
+            </Grid>
 
             <Rectangle Grid.Row="1" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource Border}" />
             <ProgressBar Grid.Row="1" Style="{StaticResource BusyBar}"
@@ -62,15 +68,9 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <Grid Margin="4,0,0,8">
-                            <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center">
-                                <Run Text="Entra group teams" /><Run Text="{Binding Teams.Count, Mode=OneWay, StringFormat=' · {0:N0}'}" />
-                            </TextBlock>
-                            <Button AutomationProperties.Name="Refresh teams" Style="{StaticResource GhostButton}" Content="&#xE72C;" HorizontalAlignment="Right"
-                                    FontFamily="{StaticResource IconFont}" FontSize="11" Padding="0"
-                                    Foreground="{DynamicResource Muted}"
-                                    Width="24" Height="24" Command="{Binding RefreshTeamsCommand}" ToolTip="Refresh teams - read the group teams again" />
-                        </Grid>
+                        <TextBlock Margin="4,0,0,8" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}">
+                            <Run Text="Entra group teams" /><Run Text="{Binding Teams.Count, Mode=OneWay, StringFormat=' · {0:N0}'}" />
+                        </TextBlock>
 
                         <TextBox AutomationProperties.Name="Team or business unit" Grid.Row="1" Height="28" Margin="0,0,0,8"
                                  core:Ui.Icon="&#xE721;" core:Ui.Placeholder="Team or business unit"
@@ -143,13 +143,9 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
-                            <TextBlock Text="{Binding LastReadLabel}" FontSize="11" Foreground="{DynamicResource Muted}"
-                                       VerticalAlignment="Center" Margin="0,0,10,0" />
-                            <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Height="28"
-                                    Command="{Binding ReloadCommand}"
-                                    ToolTip="Refresh (F5)" />
-                        </StackPanel>
+                        <!-- How fresh the comparison is; the header's Refresh reads it again. -->
+                        <TextBlock Grid.Column="1" Text="{Binding LastReadLabel}" FontSize="11" Foreground="{DynamicResource Muted}"
+                                   VerticalAlignment="Bottom" />
                     </Grid>
 
                     <Border Grid.Row="1" Style="{StaticResource Banner}" Margin="16,0,16,10"

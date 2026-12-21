@@ -270,7 +270,7 @@ public sealed class QueueSyncViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = "Could not load teams and queues - " + ex.Message;
+            Status = "Could not load teams and queues: " + ex.Message;
         }
         finally
         {
@@ -347,7 +347,7 @@ public sealed class QueueSyncViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = "Could not preview - " + ex.Message;
+            Status = "Could not preview: " + ex.Message;
         }
         finally
         {
@@ -370,7 +370,7 @@ public sealed class QueueSyncViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = "Could not prepare the changes - " + ex.Message;
+            Status = "Could not prepare the changes: " + ex.Message;
             return;
         }
         finally
@@ -385,7 +385,8 @@ public sealed class QueueSyncViewModel : ObservableObject, IDisposable
 
         var viewModel = new MembershipApplyViewModel(new MembershipApplyRequest
         {
-            Operation = AdditiveOnly ? "Add team members to queue" : "Sync queue members from team",
+            // The footer button's words, so the dialog it opens is plainly the same action.
+            Operation = additive ? "Apply changes (add only)" : "Apply changes",
             TargetKind = "queue",
             TargetName = queue.Name,
             SourceKind = "team",
@@ -439,7 +440,7 @@ public sealed class QueueSyncViewModel : ObservableObject, IDisposable
         var notes = new List<string>();
         if (AdditiveOnly && CountKeep > 0)
         {
-            notes.Add($"Additive only: {CountKeep:N0} queue member(s) not in the team are kept - nobody is removed.");
+            notes.Add($"Additive only: {CountKeep:N0} queue member(s) not in the team are kept; nobody is removed.");
         }
 
         if (Warnings.Length > 0) notes.Add(Warnings);
