@@ -111,6 +111,27 @@ public sealed class MembershipChangeRow : ObservableObject
         get => _isPending;
         set => SetProperty(ref _isPending, value);
     }
+
+    private bool? _undone;
+    /// <summary>Null until an undo reaches this change; then whether it was reversed.</summary>
+    public bool? Undone
+    {
+        get => _undone;
+        set
+        {
+            if (SetProperty(ref _undone, value)) OnPropertyChanged(nameof(HasUndoFailed));
+        }
+    }
+
+    public bool HasUndoFailed => Undone == false;
+
+    private bool _isStillInPlace;
+    /// <summary>An undo was stopped before it reached this change, so it is still in place.</summary>
+    public bool IsStillInPlace
+    {
+        get => _isStillInPlace;
+        set => SetProperty(ref _isStillInPlace, value);
+    }
 }
 
 /// <summary>What the confirmation window is being asked to do, and how.</summary>
@@ -210,6 +231,9 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
         AvailableRemoves = Rows.Count(r => r.Kind == MembershipChangeKind.Remove);
 
         ApplyCommand = new AsyncRelayCommand(_ => ApplyAsync(), _ => CanApply);
+        RetryFailedCommand = new AsyncRelayCommand(
+            _ => RunAsync(ct => RunEachAsync(_request.ApplyEach!, Rows.Where(r => r.HasFailed).ToList(), ct)),
+            _ => CanRetry);
         CancelRunCommand = new RelayCommand(_ => _cts?.Cancel(), _ => IsRunning);
         UndoCommand = new AsyncRelayCommand(_ => UndoAsync(), _ => CanUndo);
         Confirm = undo => Views.WriteConfirmWindow.Ask(
@@ -227,6 +251,15 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
     public AsyncRelayCommand ApplyCommand { get; }
     public RelayCommand CancelRunCommand { get; }
 
+    /// <summary>Makes the changes that failed once more - after throttling or a dropped connection,
+    /// say. Only where changes are made one by one, and only until an undo has begun.</summary>
+    public AsyncRelayCommand RetryFailedCommand { get; }
+
+    public bool HasFailures => Rows.Any(r => r.HasFailed);
+
+    private bool CanRetry =>
+        Permission.Allowed && IsPerRow && HasRun && !IsRunning && HasFailures && !_undoStarted;
+
     /// <summary>The planned changes as CSV, for review before Apply.</summary>
     public RelayCommand ExportPlanCommand { get; }
 
@@ -243,20 +276,22 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
     private EnvironmentLineInfo TargetLine => new(
         EnvironmentName, Permission.Type.Sku, EnvironmentHost, Permission.IsAllowlisted, Permission.Type.SkuLabel);
 
-    private bool _hasUndone;
+    /// <summary>Set once an undo has begun: failed changes are then no longer offered again.</summary>
+    private bool _undoStarted;
 
-    /// <summary>The changes this run made, which Undo reverses.</summary>
+    /// <summary>The changes this run made that Undo has not yet reached.</summary>
     private List<MembershipChangeRow> Undoable() => _request.UndoEach is null
         ? new()
-        : Rows.Where(r => r.Succeeded == true).ToList();
+        : Rows.Where(r => r.Succeeded == true && r.Undone is null).ToList();
 
-    public bool CanUndo => Permission.Allowed && HasRun && !IsRunning && !_hasUndone &&
-                           _request.UndoEach is not null && Rows.Any(r => r.Succeeded == true);
+    public bool CanUndo => Permission.Allowed && HasRun && !IsRunning && Undoable().Count > 0;
 
     private void RaiseUndoState()
     {
         OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(HasFailures));
         UndoCommand.RaiseCanExecuteChanged();
+        RetryFailedCommand.RaiseCanExecuteChanged();
     }
 
     /// <summary>Who undoing would add back and who it would remove again.</summary>
@@ -282,8 +317,10 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
         if (!Confirm(DescribeUndo())) return;
 
         var rows = Undoable();
+        var cts = _cts = new CancellationTokenSource();
+        _undoStarted = true;
         IsRunning = true;
-        var done = 0;
+        var attempted = 0;
         var failed = 0;
 
         try
@@ -291,22 +328,53 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
             // Newest first, as the run made them.
             foreach (var row in Enumerable.Reverse(rows))
             {
-                done++;
-                Status = $"Undoing ({done}/{rows.Count}) - {(row.IsRemove ? "adding back" : "removing")} {row.Name}…";
+                // Stop takes effect between users, as in a run: the change in flight always finishes.
+                if (cts.IsCancellationRequested) break;
+
+                attempted++;
+                Status = $"Undoing ({attempted}/{rows.Count}): {(row.IsRemove ? "adding back" : "removing")} {row.Name}…";
 
                 if (!await UndoOneAsync(undoEach, row)) failed++;
             }
 
-            _hasUndone = true;
-            Status = failed == 0
-                ? $"Undone - {rows.Count:N0} change(s) to {TargetName} reversed."
-                : $"Undo finished with problems - {failed:N0} of {rows.Count:N0} could not be reversed. Each is on its own row.";
+            if (attempted < rows.Count) MarkStillInPlace();
+            Status = DescribeUndoOutcome(attempted, failed, rows.Count);
         }
         finally
         {
+            if (ReferenceEquals(_cts, cts)) _cts = null;
+            cts.Dispose();
+
             IsRunning = false;
             RaiseUndoState();
+            if (_log?.Problem is { } problem) Status += " " + problem;
         }
+    }
+
+    /// <summary>The changes an undo stopped before reaching, which are still in place.</summary>
+    private void MarkStillInPlace()
+    {
+        foreach (var row in Undoable())
+        {
+            row.IsStillInPlace = true;
+            row.Result = "Still in place";
+        }
+    }
+
+    /// <summary>How an undo ended: finished, with problems, or stopped with some changes still in place.</summary>
+    private string DescribeUndoOutcome(int attempted, int failed, int total)
+    {
+        if (attempted < total)
+        {
+            var left = total - attempted;
+            var problems = failed == 0 ? string.Empty : $" {failed:N0} could not be reversed; each is on its own row.";
+            return $"Undo stopped after {attempted:N0} of {total:N0}. The other {left:N0} " +
+                   (left == 1 ? "change is" : "changes are") + $" still in place in {TargetName}." + problems;
+        }
+
+        return failed == 0
+            ? $"Undone: {total:N0} change(s) to {TargetName} reversed."
+            : $"Undo finished with problems: {failed:N0} of {total:N0} could not be reversed. Each is on its own row.";
     }
 
     /// <summary>Reverses one change, saying how it went on its row and in the run log; false when it could not be.</summary>
@@ -316,14 +384,17 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
         try
         {
             await undoEach(row.Change, CancellationToken.None);
+            row.IsStillInPlace = false;
+            row.Undone = true;
             row.Result = row.IsRemove ? "Added back" : "Removed again";
             Record(action, row, true, row.Result);
             return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            row.Succeeded = false;
-            row.Result = "Undo failed - " + ex.Message;
+            row.IsStillInPlace = false;
+            row.Undone = false;
+            row.Result = "Undo failed: " + ex.Message;
             Record(action, row, false, ex.Message);
             return false;
         }
@@ -401,22 +472,28 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
     private bool HasWork => IsForecast || AddCount + RemoveCount > 0;
 
     public string RemoveAcknowledgement => IsForecast
-        ? $"Yes, let Dataverse change the membership of {TargetName} - it is expected to remove {RemoveCount:N0} user(s)."
+        ? $"Yes, let Dataverse change the membership of {TargetName}. It is expected to remove {RemoveCount:N0} user(s)."
         : $"Yes, remove {RemoveCount:N0} user(s) from {TargetName}.";
 
+    /// <summary>
+    /// "Apply 5 changes" - "to Contoso" where the environment is production or of unknown type -
+    /// or what is still in the way of applying.
+    /// </summary>
     public string ApplyLabel
     {
         get
         {
             if (HasRemoves && !RemoveAcknowledged) return "Confirm removals to apply";
-            if (IsForecast) return "Run sync";
 
-            return (AddCount, RemoveCount) switch
+            var named = Permission.Type.IsProtected;
+            if (IsForecast) return named ? $"Run sync in {EnvironmentName}" : "Run sync";
+
+            var to = named ? $" to {EnvironmentName}" : string.Empty;
+            return (AddCount + RemoveCount) switch
             {
-                (0, 0) => "Nothing to apply",
-                (var a, 0) => $"{AddVerb} {a:N0}",
-                (0, var r) => $"Remove {r:N0}",
-                var (a, r) => $"{AddVerb} {a:N0} · remove {r:N0}"
+                0 => "Nothing to apply",
+                1 => "Apply 1 change" + to,
+                var n => $"Apply {n:N0} changes" + to
             };
         }
     }
@@ -459,6 +536,14 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
     public bool CanAcknowledge => !IsRunning && !HasRun && Permission.Allowed;
 
     public bool HasNoRows => Rows.Count == 0;
+
+    /// <summary>The empty list's heading, in its place.</summary>
+    public string EmptyHeading => "No membership changes";
+
+    /// <summary>Why the list is empty, and what running anyway does.</summary>
+    public string EmptyText => IsForecast
+        ? $"The {TargetKind} already matches the {SourceKind}. The sync can still be run to bring in changes Dataverse has not made yet."
+        : $"The {TargetKind} already matches the {SourceKind}.";
 
     private void RaiseEditState()
     {
@@ -520,7 +605,12 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
         ApplyCommand.RaiseCanExecuteChanged();
     }
 
-    private async Task ApplyAsync()
+    private Task ApplyAsync() => RunAsync(ct => _request.ApplyAll is { } applyAll
+        ? RunForecastAsync(applyAll, ct)
+        : RunEachAsync(_request.ApplyEach!, Rows.Where(r => r.IsIncluded).ToList(), ct));
+
+    /// <summary>Makes changes with a Stop of their own, then says how it went.</summary>
+    private async Task RunAsync(Func<CancellationToken, Task> work)
     {
         if (!Permission.Allowed) return;
 
@@ -533,14 +623,7 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
 
         try
         {
-            if (_request.ApplyAll is { } applyAll)
-            {
-                await RunForecastAsync(applyAll, ct);
-            }
-            else
-            {
-                await RunEachAsync(_request.ApplyEach!, ct);
-            }
+            await work(ct);
         }
         catch (OperationCanceledException)
         {
@@ -548,7 +631,7 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = "Failed - " + ex.Message;
+            Status = "Failed: " + ex.Message;
         }
         finally
         {
@@ -594,11 +677,11 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
         {
             var lines = PlanLines();
             CsvExporter.WriteLines(dialog.FileName, lines);
-            Status = $"Plan exported - {lines.Count - 1:N0} line(s) to {dialog.FileName}.";
+            Status = $"Plan exported: {lines.Count - 1:N0} line(s) to {dialog.FileName}.";
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
-            Status = "Could not export the plan - " + ex.Message;
+            Status = "Could not export the plan: " + ex.Message;
         }
     }
 
@@ -637,13 +720,13 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            Status = $"Could not open the run log folder ({folder}) - {ex.Message}";
+            Status = $"Could not open the run log folder ({folder}): {ex.Message}";
         }
     }
 
-    private async Task RunEachAsync(Func<MembershipChange, CancellationToken, Task> applyEach, CancellationToken ct)
+    private async Task RunEachAsync(
+        Func<MembershipChange, CancellationToken, Task> applyEach, List<MembershipChangeRow> toWrite, CancellationToken ct)
     {
-        var toWrite = Rows.Where(r => r.IsIncluded).ToList();
         int done = 0, succeeded = 0, failed = 0;
 
         foreach (var row in toWrite)
@@ -659,8 +742,8 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
         }
 
         var outcome = failed == 0
-            ? $"Done - {succeeded:N0} change(s) made to {TargetName}."
-            : $"Finished with problems - {succeeded:N0} made, {failed:N0} failed. Each failure is on its own row.";
+            ? $"Done: {succeeded:N0} change(s) made to {TargetName}."
+            : $"Finished with problems: {succeeded:N0} made, {failed:N0} failed. Each failure is on its own row.";
 
         if (succeeded > 0 && _request.AfterAll is { } afterAll)
         {
@@ -706,7 +789,7 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             Record(_request.AfterAllLabel, null, false, ex.Message);
-            return $" Then {_request.AfterAllLabel} failed - {ex.Message}";
+            return $" Then {_request.AfterAllLabel} failed: {ex.Message}";
         }
     }
 
@@ -740,7 +823,7 @@ public sealed class MembershipApplyViewModel : ObservableObject, IDisposable
         Status = $"Sync ran: {before.Count:N0} → {after.Count:N0} members ({added:N0} added, {removed:N0} removed). " +
                  (pending == 0
                      ? "Every expected change has landed."
-                     : $"{pending:N0} expected change(s) have not landed - the sync can finish later, so re-read in a few minutes, " +
+                     : $"{pending:N0} expected change(s) have not landed. The sync can finish later, so re-read in a few minutes, " +
                        "and use Diagnose for anyone it leaves behind.");
     }
 

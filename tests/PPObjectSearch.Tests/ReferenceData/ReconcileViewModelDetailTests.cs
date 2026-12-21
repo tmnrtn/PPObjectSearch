@@ -67,6 +67,9 @@ public sealed class ReconcileViewModelDetailTests : IDisposable
 
         public bool Refusing { get; set; }
 
+        /// <summary>While set, each write waits for it - to stop a run or an undo part-way.</summary>
+        public TaskCompletionSource<HttpResponseMessage>? Hold { get; set; }
+
         public FakeHttpHandler Handler { get; }
 
         public Target(string relationships = """{"value":[]}""")
@@ -75,13 +78,15 @@ public sealed class ReconcileViewModelDetailTests : IDisposable
                 ? FakeHttpHandler.Json(FakeHttpHandler.ErrorJson("refused"), HttpStatusCode.BadRequest)
                 : new HttpResponseMessage(HttpStatusCode.NoContent);
 
+            Task<HttpResponseMessage> WriteAsync() => Hold?.Task ?? Task.FromResult(Write());
+
             Handler = new FakeHttpHandler()
                 .OnJson(HttpMethod.Get, "/OneToManyRelationships", relationships)
                 .On(HttpMethod.Get, "new_things(", r => FakeHttpHandler.Json(Snapshot(r)))
                 .OnJson(HttpMethod.Get, "/Attributes?", TargetColumns)
-                .On(HttpMethod.Post, "new_things", _ => Write())
-                .On(HttpMethod.Patch, "new_things(", _ => Write())
-                .On(HttpMethod.Delete, "new_things(", _ => Write());
+                .OnAsync(HttpMethod.Post, "new_things", _ => WriteAsync())
+                .OnAsync(HttpMethod.Patch, "new_things(", _ => WriteAsync())
+                .OnAsync(HttpMethod.Delete, "new_things(", _ => WriteAsync());
         }
     }
 
@@ -104,7 +109,7 @@ public sealed class ReconcileViewModelDetailTests : IDisposable
         Assert.Equal(EnvironmentSku.Developer, vm.SourceSku);
         Assert.Equal(EnvironmentSku.Sandbox, vm.TargetSku);
         Assert.Equal("contoso.crm11.dynamics.com", vm.TargetHost);
-        Assert.StartsWith("Test  -  ", vm.TargetDescription);
+        Assert.StartsWith("Test · ", vm.TargetDescription);
         Assert.DoesNotContain("allowlisted", vm.TargetDescription);
         Assert.Equal(vm.Permission.Reason, vm.GuardMessage);
         Assert.Equal(2, vm.AvailableCreates);
@@ -170,7 +175,7 @@ public sealed class ReconcileViewModelDetailTests : IDisposable
     {
         var vm = Window(new Target().Handler, sourceTruncated: true);
 
-        Assert.EndsWith(" 1 row(s) cannot be written safely - see Result.", vm.Summary);
+        Assert.EndsWith(" 1 row(s) cannot be written safely; see Result.", vm.Summary);
     }
 
     [Fact]
@@ -194,7 +199,7 @@ public sealed class ReconcileViewModelDetailTests : IDisposable
         vm.Delete = true;
         await vm.ImpactCheck!;
 
-        Assert.StartsWith("Could not check what else these deletes would reach - ", vm.DeleteImpactText);
+        Assert.StartsWith("Could not check what else these deletes would reach: ", vm.DeleteImpactText);
         Assert.Contains("no metadata", vm.DeleteImpactText);
         Assert.True(vm.HasDeleteImpact);
         Assert.False(vm.IsCheckingImpact);
@@ -253,19 +258,80 @@ public sealed class ReconcileViewModelDetailTests : IDisposable
         vm.DeleteAcknowledged = true;
         await vm.ApplyCommand.ExecuteAsync(null);
         Assert.Equal(4, vm.UndoCount);
-        Assert.StartsWith("Done - 4 row(s) written to Test.", vm.FooterText);
+        Assert.StartsWith("Done: 4 row(s) written to Test.", vm.FooterText);
 
         target.Refusing = true;
         await vm.UndoCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Undo finished with problems - 4 of 4 could not be reversed: ", vm.Status);
-        Assert.EndsWith(" …", vm.Status);
+        Assert.StartsWith("Undo finished with problems: 4 of 4 could not be reversed. Each is on its own row.", vm.Status);
         Assert.False(vm.CanUndo);
         Assert.True(vm.AnyWritesSucceeded);
+
+        // Every failure is on its own row, not just the first few in the status.
+        var written = vm.Rows.Where(r => r.Succeeded == true).ToList();
+        Assert.Equal(4, written.Count);
+        Assert.All(written, r => Assert.True(r.HasUndoFailed));
+        Assert.All(written, r => Assert.StartsWith("Undo failed: ", r.Result));
+
+        // The rows' results now describe the undo, so failed writes are not offered again.
+        Assert.False(vm.RetryFailedCommand.CanExecute(null));
 
         var undo = WriteLog.Read(vm.RunLogPath!).Where(e => e.Action.StartsWith("Undo")).ToList();
         Assert.Equal(4, undo.Count);
         Assert.All(undo, e => Assert.False(e.Succeeded));
         Assert.All(undo, e => Assert.Equal("maria@contoso.com", e.Account));
+    }
+
+    [Fact]
+    public async Task Undo_can_be_stopped_between_steps_and_says_what_is_still_in_place()
+    {
+        var target = new Target();
+        var vm = Window(target.Handler);
+        vm.Delete = true;
+        await vm.ImpactCheck!;
+        vm.DeleteAcknowledged = true;
+        await vm.ApplyCommand.ExecuteAsync(null);
+        Assert.Equal(4, vm.UndoCount);
+
+        // The first undo step waits; Stop is pressed while it is in flight.
+        var hold = target.Hold = new TaskCompletionSource<HttpResponseMessage>();
+        var before = target.Handler.Requests.Count;
+        var run = vm.UndoCommand.ExecuteAsync(null);
+        Assert.True(vm.IsRunning);
+        Assert.True(vm.CancelRunCommand.CanExecute(null));
+        vm.CancelRunCommand.Execute(null);
+        target.Hold = null;
+        hold.SetResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+        await run;
+
+        // The step in flight finished; the rest were left alone.
+        Assert.Equal(1, target.Handler.Requests.Count - before);
+        Assert.Equal("Undo stopped after 1 of 4. The other 3 changes are still in place in Test.", vm.Status);
+        Assert.Equal(1, vm.Rows.Count(r => r.Undone == true));
+        Assert.Equal(3, vm.Rows.Count(r => r.IsStillInPlace));
+        Assert.All(vm.Rows.Where(r => r.IsStillInPlace), r => Assert.Equal("Still in place", r.ResultLabel));
+        Assert.False(vm.IsRunning);
+
+        // Undo then offers what is still in place.
+        Assert.True(vm.CanUndo);
+        Assert.Equal(3, vm.UndoCount);
+        await vm.UndoCommand.ExecuteAsync(null);
+        Assert.Equal("Undone: 3 write(s) reversed in Test.", vm.Status);
+        Assert.Equal(4, vm.Rows.Count(r => r.Undone == true));
+        Assert.DoesNotContain(vm.Rows, r => r.IsStillInPlace);
+        Assert.False(vm.CanUndo);
+    }
+
+    [Theory]
+    [InlineData(EnvironmentSku.Sandbox, "Apply 3 changes")]
+    [InlineData(EnvironmentSku.Production, "Apply 3 changes to Test")]
+    [InlineData(EnvironmentSku.Unknown, "Apply 3 changes to Test")]
+    public void Apply_names_the_target_where_it_is_production_or_of_unknown_type(EnvironmentSku sku, string expected)
+    {
+        var settings = new AppSettings { AllowProductionWrites = new List<string> { Fakes.EnvironmentUrl } };
+        var vm = Window(new Target().Handler, Permission(sku, settings));
+
+        Assert.True(vm.Permission.Allowed);
+        Assert.Equal(expected, vm.ApplyLabel);
     }
 }

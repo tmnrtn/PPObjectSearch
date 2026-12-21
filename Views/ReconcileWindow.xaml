@@ -269,6 +269,9 @@
                             <DataTrigger Binding="{Binding HasFailed}" Value="True">
                                 <Setter Property="Background" Value="{DynamicResource RedSoft}" />
                             </DataTrigger>
+                            <DataTrigger Binding="{Binding HasUndoFailed}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource RedSoft}" />
+                            </DataTrigger>
                         </Style.Triggers>
                     </Style>
                 </DataGrid.RowStyle>
@@ -323,6 +326,17 @@
                                         <Setter Property="Foreground" Value="{DynamicResource Red}" />
                                         <Setter Property="FontWeight" Value="SemiBold" />
                                     </DataTrigger>
+                                    <!-- After an undo: reversed in Muted, not reached in Amber, failed in Red. -->
+                                    <DataTrigger Binding="{Binding Undone}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsStillInPlace}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Amber}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HasUndoFailed}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Red}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </DataGridTextColumn.ElementStyle>
@@ -367,8 +381,9 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
-                            <Button Content="Stop" Height="30" Margin="0,0,8,0"
+                            <Button Content="Stop after this change" Height="30" Margin="0,0,8,0"
                                     Command="{Binding CancelRunCommand}"
+                                    ToolTip="The change being written finishes first; nothing already written is undone"
                                     Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
 
                             <Button Content="Retry failed" Height="30" Margin="0,0,8,0"

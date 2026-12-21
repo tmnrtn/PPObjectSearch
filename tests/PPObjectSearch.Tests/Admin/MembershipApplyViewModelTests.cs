@@ -118,7 +118,145 @@ public class MembershipApplyViewModelTests
         Assert.Equal("Undo 2 change(s)", asked.ConfirmLabel);
         Assert.Equal([(MembershipChangeKind.Remove, B), (MembershipChangeKind.Add, A)], undone);
         Assert.False(vm.CanUndo);
-        Assert.Equal("Undone - 2 change(s) to Q reversed.", vm.Status);
+        Assert.Equal("Undone: 2 change(s) to Q reversed.", vm.Status);
+    }
+
+    [Fact]
+    public async Task Undo_can_be_stopped_between_users_and_says_what_is_still_in_place()
+    {
+        var hold = new TaskCompletionSource();
+        var holding = false;
+        var undone = new List<Guid>();
+        var vm = new MembershipApplyViewModel(new MembershipApplyRequest
+        {
+            Operation = "Apply changes", TargetKind = "queue", TargetName = "Q", SourceKind = "team", SourceName = "T",
+            EnvironmentName = "Env", EnvironmentHost = "env.crm11.dynamics.com", WriteLogFolder = LogFolder, Permission = Allowed,
+            Changes = Changes(),
+            ApplyEach = (_, _) => Task.CompletedTask,
+            UndoEach = async (change, _) =>
+            {
+                if (holding) await hold.Task;
+                undone.Add(change.SystemUserId);
+            },
+            ReadMemberIds = _ => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>())
+        });
+        vm.Confirm = _ => true;
+        vm.RemoveAcknowledged = true;
+        await RunAsync(vm);
+
+        holding = true;
+        var undo = vm.UndoCommand.ExecuteAsync(null);
+        Assert.True(vm.IsRunning);
+        Assert.True(vm.CancelRunCommand.CanExecute(null));
+        vm.CancelRunCommand.Execute(null);
+        hold.SetResult();
+        await undo;
+
+        // The change in flight finished; the other was left as it is.
+        Assert.Equal([B], undone);
+        Assert.Equal("Undo stopped after 1 of 2. The other 1 change is still in place in Q.", vm.Status);
+        Assert.Equal(true, Row(vm, B).Undone);
+        Assert.True(Row(vm, A).IsStillInPlace);
+        Assert.Equal("Still in place", Row(vm, A).ResultLabel);
+        Assert.False(vm.IsRunning);
+
+        // Undo then offers only what is still in place.
+        holding = false;
+        Assert.True(vm.CanUndo);
+        await vm.UndoCommand.ExecuteAsync(null);
+        Assert.Equal([B, A], undone);
+        Assert.False(Row(vm, A).IsStillInPlace);
+        Assert.Equal("Removed again", Row(vm, A).Result);
+        Assert.False(vm.CanUndo);
+    }
+
+    [Fact]
+    public async Task An_undo_that_fails_says_so_on_the_row_without_offering_the_write_again()
+    {
+        var vm = new MembershipApplyViewModel(new MembershipApplyRequest
+        {
+            Operation = "Apply changes", TargetKind = "queue", TargetName = "Q", SourceKind = "team", SourceName = "T",
+            EnvironmentName = "Env", EnvironmentHost = "env.crm11.dynamics.com", WriteLogFolder = LogFolder, Permission = Allowed,
+            Changes = Changes(),
+            ApplyEach = (_, _) => Task.CompletedTask,
+            UndoEach = (_, _) => throw new InvalidOperationException("denied"),
+            ReadMemberIds = _ => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>())
+        });
+        vm.Confirm = _ => true;
+        vm.RemoveAcknowledged = true;
+        await RunAsync(vm);
+
+        await vm.UndoCommand.ExecuteAsync(null);
+
+        Assert.Equal("Undo finished with problems: 2 of 2 could not be reversed. Each is on its own row.", vm.Status);
+        Assert.True(Row(vm, A).HasUndoFailed);
+        Assert.Equal("Undo failed: denied", Row(vm, A).Result);
+        Assert.False(vm.HasFailures);
+        Assert.False(vm.RetryFailedCommand.CanExecute(null));
+        Assert.False(vm.CanUndo);
+    }
+
+    [Fact]
+    public async Task Failed_changes_can_be_retried_and_only_they_are_made_again()
+    {
+        var attempts = new List<Guid>();
+        var failA = true;
+        var vm = PerRow(Allowed, (change, _) =>
+        {
+            attempts.Add(change.SystemUserId);
+            return change.SystemUserId == A && failA ? throw new InvalidOperationException("throttled") : Task.CompletedTask;
+        });
+        vm.RemoveAcknowledged = true;
+        Assert.False(vm.RetryFailedCommand.CanExecute(null));
+
+        await RunAsync(vm);
+
+        Assert.True(vm.HasFailures);
+        Assert.True(vm.RetryFailedCommand.CanExecute(null));
+
+        failA = false;
+        await vm.RetryFailedCommand.ExecuteAsync(null);
+
+        Assert.Equal([A, B, A], attempts);
+        Assert.False(vm.HasFailures);
+        Assert.Equal(true, Row(vm, A).Succeeded);
+        Assert.Equal("Done: 1 change(s) made to Q.", vm.Status);
+        Assert.False(vm.RetryFailedCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task A_forecast_has_nothing_to_retry()
+    {
+        var vm = Forecast(Allowed, _ => throw new InvalidOperationException("sync refused"),
+            _ => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>()));
+        vm.RemoveAcknowledged = true;
+
+        await RunAsync(vm);
+
+        Assert.False(vm.RetryFailedCommand.CanExecute(null));
+    }
+
+    [Theory]
+    [InlineData(EnvironmentSku.Sandbox, false, "Apply 2 changes", "Run sync")]
+    [InlineData(EnvironmentSku.Production, true, "Apply 2 changes to Env", "Run sync in Env")]
+    [InlineData(EnvironmentSku.Unknown, true, "Apply 2 changes to Env", "Run sync in Env")]
+    public void Apply_names_the_environment_where_it_is_production_or_of_unknown_type(
+        EnvironmentSku sku, bool allowlisted, string perRow, string forecast)
+    {
+        var settings = new AppSettings
+        {
+            AllowProductionWrites = allowlisted ? new List<string> { "https://env.crm11.dynamics.com" } : null
+        };
+        var permission = WriteGuard.Evaluate(settings, "https://env.crm11.dynamics.com", new EnvironmentTypeInfo(sku, null, null));
+        Assert.True(permission.Allowed);
+
+        var each = PerRow(permission, Record([]));
+        each.RemoveAcknowledged = true;
+        Assert.Equal(perRow, each.ApplyLabel);
+
+        var sync = Forecast(permission, _ => Task.CompletedTask, _ => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>()));
+        sync.RemoveAcknowledged = true;
+        Assert.Equal(forecast, sync.ApplyLabel);
     }
 
     [Fact]
@@ -220,7 +358,7 @@ public class MembershipApplyViewModelTests
 
         Assert.True(vm.ApplyCommand.CanExecute(null));
         Assert.True(vm.IsDestructiveApply);
-        Assert.Equal("Add 1 · remove 1", vm.ApplyLabel);
+        Assert.Equal("Apply 2 changes", vm.ApplyLabel);
     }
 
     [Fact]
@@ -238,7 +376,7 @@ public class MembershipApplyViewModelTests
 
         Assert.False(vm.HasRemoves);
         Assert.True(vm.ApplyCommand.CanExecute(null));
-        Assert.Equal("Add 1", vm.ApplyLabel);
+        Assert.Equal("Apply 1 change", vm.ApplyLabel);
     }
 
     [Fact]
@@ -249,7 +387,7 @@ public class MembershipApplyViewModelTests
 
         vm.Remove = false;
         Assert.False(vm.RemoveAcknowledged);
-        Assert.Equal("Add 1", vm.ApplyLabel);
+        Assert.Equal("Apply 1 change", vm.ApplyLabel);
 
         vm.Remove = true;
         Assert.False(vm.ApplyCommand.CanExecute(null));
@@ -411,7 +549,7 @@ public class MembershipApplyViewModelTests
             ReadMemberIds = _ => Task.FromResult<IReadOnlySet<Guid>>(new HashSet<Guid>())
         });
 
-        Assert.Equal("Pull in 1", vm.ApplyLabel);
+        Assert.Equal("Apply 1 change", vm.ApplyLabel);
 
         await RunAsync(vm);
 
@@ -472,7 +610,7 @@ public class MembershipApplyViewModelTests
         await RunAsync(vm);
 
         Assert.All(vm.Rows, r => Assert.Equal(true, r.Succeeded));
-        Assert.EndsWith("Then SyncGroupMembersToTeam failed - sync refused", vm.Status);
+        Assert.EndsWith("Then SyncGroupMembersToTeam failed: sync refused", vm.Status);
     }
 
     // ---------------------------------------------------------------- forecasts (SyncGroupMembersToTeam)
@@ -538,7 +676,7 @@ public class MembershipApplyViewModelTests
 
         await RunAsync(vm);
 
-        Assert.Equal("Failed - sync refused", vm.Status);
+        Assert.Equal("Failed: sync refused", vm.Status);
         Assert.True(vm.AnyWritesAttempted);
         Assert.False(vm.ApplyCommand.CanExecute(null));
     }
