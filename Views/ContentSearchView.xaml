@@ -4,6 +4,7 @@
                   xmlns:core="clr-namespace:PPObjectSearch.Core"
                   xmlns:local="clr-namespace:PPObjectSearch.Views"
                   ScreenTitle="{Binding Title}"
+                  RefreshCommand="{Binding RefreshCommand}"
                   WindowHeight="640"
                   WindowWidth="1100">
 
@@ -88,11 +89,7 @@
             <!-- Nothing to list: say why, and what to change. -->
             <Border Grid.Row="3" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0"
                     Visibility="{Binding HasHits, Converter={StaticResource NotBoolToVis}}">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420">
-                    <TextBlock Text="{Binding EmptyHeading}" Style="{StaticResource SectionHeading}" HorizontalAlignment="Center" />
-                    <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
-                               TextAlignment="Center" Margin="0,4,0,0" />
-                </StackPanel>
+                <ContentControl Style="{StaticResource EmptyState}" MaxWidth="420" />
             </Border>
 
             <Border Grid.Row="4" Style="{StaticResource StatusBar}">

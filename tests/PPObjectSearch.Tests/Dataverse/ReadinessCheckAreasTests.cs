@@ -84,7 +84,7 @@ public class ReadinessCheckAreasTests
         Assert.StartsWith("the solution version:", report.NotChecked[0]);
         Assert.StartsWith("missing dependencies:", report.NotChecked[1]);
         Assert.Equal("0 blocker(s), 0 warning(s), 0 note(s); 2 check(s) could not run.", report.Summary);
-        Assert.Contains("Checking unmanaged layers in the target...", progress);
+        Assert.Contains("Checking unmanaged layers in the target…", progress);
         var markdown = report.ToMarkdown();
         Assert.Contains("## Not checked", markdown);
         Assert.Contains("- the solution version:", markdown);
@@ -257,7 +257,7 @@ public class ReadinessCheckAreasTests
     [Theory]
     [InlineData(ReadinessSeverity.Blocker, "Blocker")]
     [InlineData(ReadinessSeverity.Warning, "Warning")]
-    [InlineData(ReadinessSeverity.Info, "Info")]
+    [InlineData(ReadinessSeverity.Info, "Note")]
     public void A_finding_labels_its_severity(ReadinessSeverity severity, string expected)
     {
         var finding = new ReadinessFinding { Severity = severity, Area = "a", Component = "c", Message = "m" };

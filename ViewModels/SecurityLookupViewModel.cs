@@ -57,6 +57,7 @@ public sealed class SecurityLookupViewModel : ObservableObject, IDisposable
         RunCommand = new AsyncRelayCommand(_ => RunAsync(), _ => !IsBusy && CanRunTab);
         CancelCommand = new RelayCommand(_ => _cts?.Cancel(), _ => IsBusy);
         ExportCommand = new RelayCommand(_ => Export(), _ => !IsBusy && HasResults);
+        CopyTableCommand = new RelayCommand(_ => CopyTable(), _ => !IsBusy && HasResults);
 
         _leftSession = session;
         _rightSession = session;
@@ -74,6 +75,10 @@ public sealed class SecurityLookupViewModel : ObservableObject, IDisposable
     public AsyncRelayCommand RunCommand { get; }
     public RelayCommand CancelCommand { get; }
     public RelayCommand ExportCommand { get; }
+    public RelayCommand CopyTableCommand { get; }
+
+    /// <summary>F5 and the empty state's Retry: the tab's lookup again.</summary>
+    public AsyncRelayCommand RefreshCommand => RunCommand;
 
     private SecurityLookupTab _tab;
     public SecurityLookupTab Tab
@@ -113,9 +118,17 @@ public sealed class SecurityLookupViewModel : ObservableObject, IDisposable
         get => _status;
         private set
         {
-            if (SetProperty(ref _status, value)) OnPropertyChanged(nameof(StatusLine));
+            if (!SetProperty(ref _status, value)) return;
+            OnPropertyChanged(nameof(StatusLine));
+            if (IsBusy) OnPropertyChanged(nameof(EmptyText));
         }
     }
+
+    /// <summary>Why the tab's last lookup failed, by tab; a tab missing here did not fail.</summary>
+    private readonly Dictionary<SecurityLookupTab, string> _errors = new();
+
+    /// <summary>Why the lookup on the tab on screen failed - the empty state's failed branch; empty when it did not.</summary>
+    public string LoadError => _errors.GetValueOrDefault(Tab, string.Empty);
 
     /// <summary>"Read 3 roles granting prvDeleteAccount in 1.4 s - 12 users and 2 teams hold them", for the tab on screen.</summary>
     public string ReadSummary => _reads.TryGetValue(Tab, out var read) ? read.Summary : string.Empty;
@@ -136,8 +149,10 @@ public sealed class SecurityLookupViewModel : ObservableObject, IDisposable
         RunCommand.RaiseCanExecuteChanged();
         CancelCommand.RaiseCanExecuteChanged();
         ExportCommand.RaiseCanExecuteChanged();
+        CopyTableCommand.RaiseCanExecuteChanged();
 
         OnPropertyChanged(nameof(HasResults));
+        OnPropertyChanged(nameof(LoadError));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(ResultCountLabel));
         OnPropertyChanged(nameof(EmptyHeading));
@@ -163,8 +178,8 @@ public sealed class SecurityLookupViewModel : ObservableObject, IDisposable
         _ => Differences.Count > 0
     };
 
-    /// <summary>Nothing to list on the tab on screen and nothing running - the empty state shows in the grid's place.</summary>
-    public bool IsEmpty => !IsBusy && !HasResults;
+    /// <summary>Nothing to list on the tab on screen - the empty state shows in the grid's place, reading while a lookup runs.</summary>
+    public bool IsEmpty => !HasResults;
 
     /// <summary>The status bar's right side: how many rows the tab on screen shows.</summary>
     public string ResultCountLabel => Tab switch
@@ -176,7 +191,9 @@ public sealed class SecurityLookupViewModel : ObservableObject, IDisposable
     };
 
     /// <summary>Why the tab's list is empty and what to change - shown in its place.</summary>
-    public string EmptyHeading => _reads.TryGetValue(Tab, out var read) ? read.EmptyHeading : Tab switch
+    public string EmptyHeading => IsBusy ? "Looking this up…"
+        : LoadError.Length > 0 ? "Not looked up"
+        : _reads.TryGetValue(Tab, out var read) ? read.EmptyHeading : Tab switch
     {
         SecurityLookupTab.WhoCan => "Who can do it?",
         SecurityLookupTab.Effective => "Choose a user",
@@ -184,7 +201,9 @@ public sealed class SecurityLookupViewModel : ObservableObject, IDisposable
         _ => "Choose two roles"
     };
 
-    public string EmptyText => _reads.TryGetValue(Tab, out var read) ? read.EmptyText : Tab switch
+    public string EmptyText => IsBusy ? Status
+        : LoadError.Length > 0 ? LoadError
+        : _reads.TryGetValue(Tab, out var read) ? read.EmptyText : Tab switch
     {
         SecurityLookupTab.WhoCan => "Choose a privilege and a table above, then Look up.",
         SecurityLookupTab.Effective => "Pick a user above, then Show - the widest depth across every role they hold, directly and through their teams.",
@@ -430,7 +449,9 @@ public sealed class SecurityLookupViewModel : ObservableObject, IDisposable
     private async Task RunAsync()
     {
         var cts = _cts = new CancellationTokenSource();
-        _reads.Remove(Tab);
+        var tab = Tab;
+        _reads.Remove(tab);
+        _errors.Remove(tab);
         IsBusy = true;
 
         try
@@ -449,6 +470,7 @@ public sealed class SecurityLookupViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
+            _errors[tab] = ex.Message;
             Status = "Could not look this up - " + ex.Message;
         }
         finally
@@ -623,21 +645,35 @@ public sealed class SecurityLookupViewModel : ObservableObject, IDisposable
         }
     }
 
-    internal IReadOnlyList<string> ExportLines() => Tab switch
+    /// <summary>Copies what the tab on screen shows as a tab-separated table, to paste into a spreadsheet.</summary>
+    private void CopyTable()
     {
-        SecurityLookupTab.WhoCan =>
-            Holders.Select(h => CsvExporter.Line(h.Name, h.Kind, h.DepthLabel, h.Via))
-                .Prepend(CsvExporter.Line("Name", "Kind", $"{Action} depth on {TableName}", "Via")).ToList(),
-        SecurityLookupTab.Effective =>
-            EffectiveRows.Select(r => CsvExporter.Line(SecurityLookup.Actions.Select(a => r[a].ExportLabel).Prepend(r.Table)))
-                .Prepend(CsvExporter.Line(SecurityLookup.Actions.Prepend("Table"))).ToList(),
-        SecurityLookupTab.SecuredColumn =>
-            FieldGrants.Select(g => CsvExporter.Line(g.ProfileName, Yes(g.CanRead), Yes(g.CanCreate), Yes(g.CanUpdate),
-                    string.Join("; ", g.Users), string.Join("; ", g.Teams)))
-                .Prepend(CsvExporter.Line("Profile", "Read", "Create", "Update", "Users", "Teams")).ToList(),
-        _ =>
-            Differences.Select(d => CsvExporter.Line(d.Table, d.Action, d.LeftLabel, d.RightLabel))
-                .Prepend(CsvExporter.Line("Table", "Privilege", LeftRole?.Name ?? "Left", RightRole?.Name ?? "Right")).ToList()
+        var (header, rows) = ExportTable();
+        Status = TableText.Copy(header, rows);
+    }
+
+    internal IReadOnlyList<string> ExportLines()
+    {
+        var (header, rows) = ExportTable();
+        return rows.Select(row => CsvExporter.Line(row)).Prepend(CsvExporter.Line(header)).ToList();
+    }
+
+    /// <summary>What the tab on screen shows: its column headings and a row of values per line.</summary>
+    internal (IReadOnlyList<string> Header, IReadOnlyList<IEnumerable<string?>> Rows) ExportTable() => Tab switch
+    {
+        SecurityLookupTab.WhoCan => (
+            ["Name", "Kind", $"{Action} depth on {TableName}", "Via"],
+            Holders.Select(h => (IEnumerable<string?>)[h.Name, h.Kind, h.DepthLabel, h.Via]).ToList()),
+        SecurityLookupTab.Effective => (
+            SecurityLookup.Actions.Prepend("Table").ToList(),
+            EffectiveRows.Select(r => SecurityLookup.Actions.Select(a => (string?)r[a].ExportLabel).Prepend(r.Table)).ToList()),
+        SecurityLookupTab.SecuredColumn => (
+            ["Profile", "Read", "Create", "Update", "Users", "Teams"],
+            FieldGrants.Select(g => (IEnumerable<string?>)[g.ProfileName, Yes(g.CanRead), Yes(g.CanCreate), Yes(g.CanUpdate),
+                string.Join("; ", g.Users), string.Join("; ", g.Teams)]).ToList()),
+        _ => (
+            ["Table", "Privilege", LeftRole?.Name ?? "Left", RightRole?.Name ?? "Right"],
+            Differences.Select(d => (IEnumerable<string?>)[d.Table, d.Action, d.LeftLabel, d.RightLabel]).ToList())
     };
 
     private static string Yes(bool value) => value ? "Yes" : "No";

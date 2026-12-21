@@ -153,7 +153,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
     /// <summary>The tab the screen was opened from, for its environment line.</summary>
     public EnvironmentSessionViewModel Session => _session;
 
-    public string Title => $"Entity relationships — {_session.Title}";
+    public string Title => $"Entity relationship diagram — {_session.Title}";
 
     // ---------------------------------------------------------------- solutions
 
@@ -413,6 +413,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
             if (!SetProperty(ref _placed, value)) return;
 
             OnPropertyChanged(nameof(HasDiagram));
+            OnPropertyChanged(nameof(CountLabel));
             OnPropertyChanged(nameof(EmptyHeading));
             OnPropertyChanged(nameof(EmptyText));
             CopyMermaidCommand.RaiseCanExecuteChanged();
@@ -432,9 +433,17 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
 
     public bool HasDiagram => Placed is { Boxes.Count: > 0 };
 
+    /// <summary>"14 tables · 22 relationships" drawn; empty before anything is.</summary>
+    public string CountLabel => Placed is { Boxes.Count: > 0 } placed
+        ? $"{Plural(placed.Boxes.Count, "table")} · {Plural(placed.Links.Count, "relationship")}"
+        : string.Empty;
+
+    private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count:N0} {noun}s";
+
     public string EmptyHeading => this switch
     {
         { IsBusy: true } => "Reading the tables…",
+        { LoadError.Length: > 0 } => "The tables were not read",
         { Tables.Count: > 0 } => "No tables ticked",
         _ => "Nothing drawn yet",
     };
@@ -442,6 +451,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
     public string EmptyText => this switch
     {
         { IsBusy: true } => "Each table's columns and relationships are read from the environment's metadata.",
+        { LoadError.Length: > 0 } => LoadError,
         { Tables.Count: > 0 } => "Tick the tables to draw in the list on the left.",
         _ => "Tick one or more solutions and choose Draw. Their tables are drawn with the lookups and many-to-many relationships between them.",
     };
@@ -462,6 +472,9 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
     // ---------------------------------------------------------------- commands and state
 
     public AsyncRelayCommand DrawCommand { get; }
+
+    /// <summary>F5 and the empty state's Retry: draw the ticked solutions again.</summary>
+    public AsyncRelayCommand RefreshCommand => DrawCommand;
     public RelayCommand CancelCommand { get; }
     public RelayCommand ClearCommand { get; }
     public RelayCommand AllTablesCommand { get; }
@@ -493,6 +506,19 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         }
     }
 
+    private string _loadError = string.Empty;
+    /// <summary>Why the last draw could not read the tables; empty when it could.</summary>
+    public string LoadError
+    {
+        get => _loadError;
+        private set
+        {
+            if (!SetProperty(ref _loadError, value)) return;
+            OnPropertyChanged(nameof(EmptyHeading));
+            OnPropertyChanged(nameof(EmptyText));
+        }
+    }
+
     private string _status = "Tick the solutions whose tables to draw, then Draw.";
     public string Status
     {
@@ -508,6 +534,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         if (_session.Client is not { } client || solutions.Count == 0) return;
 
         var cts = _cts = new CancellationTokenSource();
+        LoadError = string.Empty;
         IsBusy = true;
         var clock = Stopwatch.StartNew();
 
@@ -529,6 +556,7 @@ public sealed class ErdViewModel : ObservableObject, IDisposable, Ai.IAiContext
         }
         catch (Exception ex)
         {
+            LoadError = ex.Message;
             Status = "Could not read the tables - " + ex.Message;
         }
         finally

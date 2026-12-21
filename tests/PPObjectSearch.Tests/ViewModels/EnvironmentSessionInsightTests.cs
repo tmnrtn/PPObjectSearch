@@ -244,7 +244,7 @@ public class EnvironmentSessionInsightTests
 
         Assert.Equal("Checked 2 object(s) for an unmanaged layer (1 of this type aren't supported by the layers check; " +
                      "1 could not be read - run the check again to retry them).", session.Status);
-        Assert.Contains(statuses, s => s.StartsWith("Checking for unmanaged layers... ", StringComparison.Ordinal));
+        Assert.Contains(statuses, s => s.StartsWith("Checking for unmanaged layers… ", StringComparison.Ordinal));
         Assert.True(Row(session, "account").HasUnmanagedLayer);
         Assert.False(Row(session, "contact").HasUnmanagedLayer);
         Assert.Null(Row(session, "Main form").HasUnmanagedLayer);

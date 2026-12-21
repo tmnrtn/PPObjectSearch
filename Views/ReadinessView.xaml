@@ -5,6 +5,7 @@
                   xmlns:core="clr-namespace:PPObjectSearch.Core"
                   xmlns:local="clr-namespace:PPObjectSearch.Views"
                   ScreenTitle="Readiness check"
+                  RefreshCommand="{Binding RefreshCommand}"
                   WindowHeight="720"
                   WindowWidth="1180">
 
@@ -49,8 +50,24 @@
                             Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" />
                     <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;" Margin="6,0,0,0"
                             Command="{Binding RunCommand}" ToolTip="Refresh (F5)" />
-                    <Button Content="Export Markdown…" Margin="6,0,0,0" Command="{Binding ExportCommand}"
-                            ToolTip="The report as Markdown, for a pull request or a change ticket" />
+                    <Button Margin="6,0,0,0" core:Ui.OpensMenu="True" ToolTip="Copy the findings showing, or save the report">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Export" VerticalAlignment="Center" />
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="8" Margin="7,1,0,0"
+                                       Foreground="{DynamicResource Muted}" />
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Copy" />
+                                <MenuItem Header="Rows as table" Command="{Binding CopyRowsCommand}"
+                                          ToolTip="The findings showing, tab-separated with a header row, to paste into a spreadsheet" />
+                                <Separator />
+                                <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Save" />
+                                <MenuItem Header="Markdown…" Command="{Binding ExportCommand}"
+                                          ToolTip="The report as Markdown, for a pull request or a change ticket" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
                 </StackPanel>
             </Grid>
 
@@ -92,25 +109,25 @@
                 <DockPanel DockPanel.Dock="Top" Margin="18,2,18,8"
                            Visibility="{Binding HasVerdict, Converter={StaticResource BoolToVis}}">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <ToggleButton Style="{StaticResource FilterToggle}" Height="26" Margin="0" IsChecked="{Binding ShowBlockers}"
+                        <ToggleButton Style="{StaticResource FilterToggle}" Margin="0" IsChecked="{Binding ShowBlockers}"
                                       ToolTip="Show blockers: the import will fail, or what it brings will not work" AutomationProperties.Name="Blocker">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Blocker" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding BlockerCount}" Style="{StaticResource FaintText}" Margin="5,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding BlockerCount}" Style="{StaticResource MutedText}" Margin="5,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                         </ToggleButton>
-                        <ToggleButton Style="{StaticResource FilterToggle}" Height="26" Margin="6,0,0,0" IsChecked="{Binding ShowWarnings}"
+                        <ToggleButton Style="{StaticResource FilterToggle}" Margin="6,0,0,0" IsChecked="{Binding ShowWarnings}"
                                       ToolTip="Show warnings: likely trouble after import" AutomationProperties.Name="Warning">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Warning" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding WarningCount}" Style="{StaticResource FaintText}" Margin="5,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding WarningCount}" Style="{StaticResource MutedText}" Margin="5,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                         </ToggleButton>
-                        <ToggleButton Style="{StaticResource FilterToggle}" Height="26" Margin="6,0,0,0" IsChecked="{Binding ShowInfo}"
-                                      ToolTip="Show notes worth knowing" AutomationProperties.Name="Info">
+                        <ToggleButton Style="{StaticResource FilterToggle}" Margin="6,0,0,0" IsChecked="{Binding ShowInfo}"
+                                      ToolTip="Show notes: worth knowing, nothing to fix" AutomationProperties.Name="Note">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Info" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding InfoCount}" Style="{StaticResource FaintText}" Margin="5,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="Note" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding InfoCount}" Style="{StaticResource MutedText}" Margin="5,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                         </ToggleButton>
                     </StackPanel>
@@ -130,6 +147,8 @@
                         /><Run Text="{Binding VerdictWarnings, Mode=OneWay}" Foreground="{DynamicResource Amber}" />
                     </TextBlock>
                 </DockPanel>
+                <!-- Findings a severity toggle hides, said rather than left to be noticed. -->
+                <ContentControl DockPanel.Dock="Top" Style="{StaticResource Notice}" Margin="18,0,18,8" />
                 <Grid>
                     <DataGrid ItemsSource="{Binding FindingsView}"
                               SelectedItem="{Binding SelectedFinding}"
@@ -178,13 +197,9 @@
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <!-- Nothing to list: say why, and what to change. -->
-                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="400"
-                                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="{Binding EmptyHeading}" Style="{StaticResource SectionHeading}" HorizontalAlignment="Center" />
-                        <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
-                                   TextAlignment="Center" Margin="0,4,0,0" />
-                    </StackPanel>
+                    <!-- Nothing to list: checking, could not check and why, every finding hidden, or nothing found. -->
+                    <ContentControl Style="{StaticResource EmptyState}" MaxWidth="400"
+                                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
                 </Grid>
             </DockPanel>
 

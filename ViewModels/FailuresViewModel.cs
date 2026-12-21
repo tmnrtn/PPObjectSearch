@@ -54,6 +54,7 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
         CancelCommand = new RelayCommand(_ => _cts?.Cancel(), _ => IsBusy);
         ExportCsvCommand = new RelayCommand(_ => Export(markdown: false), _ => _shown is { Events.Count: > 0 });
         ExportMarkdownCommand = new RelayCommand(_ => Export(markdown: true), _ => _shown is not null);
+        CopyRowsCommand = new RelayCommand(_ => CopyRows(), _ => Components.Count > 0);
         OpenEventCommand = new AsyncRelayCommand(p => OpenEventAsync(p as FailureEvent), p => p is FailureEvent);
         OpenLatestFailedRunCommand = new AsyncRelayCommand(
             _ => OpenEventAsync(SelectedComponent?.Events[0]), _ => SelectedComponent is not null);
@@ -73,6 +74,10 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
     public ObservableCollection<FailureTrendBar> Trend { get; } = new();
 
     public AsyncRelayCommand LoadCommand { get; }
+
+    /// <summary>Reads the period again - F5, and Retry after a read that failed.</summary>
+    public AsyncRelayCommand RefreshCommand => LoadCommand;
+    public RelayCommand CopyRowsCommand { get; }
     public RelayCommand CancelCommand { get; }
     public RelayCommand ExportCsvCommand { get; }
     public RelayCommand ExportMarkdownCommand { get; }
@@ -268,17 +273,85 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
 
     public bool HasComponents => Components.Count > 0;
 
-    /// <summary>Why the list is empty and what to change - shown in its place.</summary>
-    public string EmptyHeading => Sources().Count == 0 ? "No sources included" : "No failures";
-
-    public string EmptyText => (Sources().Count == 0, SolutionOnly && HasSolution) switch
+    /// <summary>Why the list is empty and what to change - shown in its place: reading, not read, or nothing failed.</summary>
+    public string EmptyHeading => this switch
     {
-        (true, _) => HasAppInsights
+        { IsBusy: true } => "Reading failures…",
+        { LoadError.Length: > 0 } => "Failures were not read",
+        _ when _data is null => "Not read yet",
+        _ when Sources().Count == 0 => "No sources included",
+        _ when _unread.Count > 0 => "No failures in what was read",
+        _ => "No failures"
+    };
+
+    public string EmptyText => this switch
+    {
+        { IsBusy: true } => _readingText,
+        { LoadError.Length: > 0 } => string.Empty,
+        _ when _data is null => "Refresh (F5) to read the failures in this period.",
+        _ when Sources().Count == 0 => HasAppInsights
             ? "Include flow runs, workflow jobs, plug-ins or App Insights above."
             : "Include flow runs, workflow jobs or plug-ins above.",
-        (_, true) => $"Nothing in {_session.SelectedSolution?.DisplayLabel} failed in this period. Try a longer period, or the whole environment.",
+        _ when _unread.Count > 0 => PartlyReadText(_read, _unread),
+        _ when SolutionOnly && HasSolution =>
+            $"Nothing in {_session.SelectedSolution?.DisplayLabel} failed in this period. Try a longer period, or the whole environment.",
         _ => "Nothing failed in this period. Try a longer period, or include more sources."
     };
+
+    /// <summary>What is being read, under "Reading failures…".</summary>
+    private string _readingText = string.Empty;
+
+    /// <summary>The sources the last read reached, and those it could not - for a list left empty by a partial read.</summary>
+    private IReadOnlyList<string> _read = [];
+    private IReadOnlyList<string> _unread = [];
+
+    private string _loadError = string.Empty;
+    /// <summary>Why the last read found nothing at all: every source failed, or the read itself did. Empty otherwise.</summary>
+    public string LoadError
+    {
+        get => _loadError;
+        private set
+        {
+            if (!SetProperty(ref _loadError, value)) return;
+            OnPropertyChanged(nameof(EmptyHeading));
+            OnPropertyChanged(nameof(EmptyText));
+        }
+    }
+
+    /// <summary>The sources a read covers, by name, as the empty state says them.</summary>
+    internal static IReadOnlyList<string> SourcesFor(bool appInsights) => appInsights
+        ? ["cloud flow runs", "system jobs", "the plug-in trace log", "App Insights"]
+        : ["cloud flow runs", "system jobs", "the plug-in trace log"];
+
+    /// <summary>
+    /// Which of the sources were read and which could not be, from the read's notes: a source that
+    /// failed is noted as "cloud flow runs could not be read: why", App Insights as "App Insights (name) could not be read: why".
+    /// </summary>
+    internal static (IReadOnlyList<string> Read, IReadOnlyList<string> Unread) SplitSources(
+        IReadOnlyList<string> sources, IReadOnlyList<string> notes)
+    {
+        var failed = notes.Where(n => n.Contains(" could not be read", StringComparison.Ordinal)).ToList();
+        var unread = sources.Where(source => failed.Exists(n => n.StartsWith(source, StringComparison.OrdinalIgnoreCase))).ToList();
+        return (sources.Except(unread).ToList(), unread);
+    }
+
+    /// <summary>"Read cloud flow runs and system jobs - nothing failed there. The plug-in trace log could not be read; the note above says why."</summary>
+    internal static string PartlyReadText(IReadOnlyList<string> read, IReadOnlyList<string> unread)
+    {
+        var could = Capitalise(Join(unread));
+        return read.Count == 0
+            ? $"{could} could not be read; the note above says why."
+            : $"Read {Join(read)} - nothing failed there. {could} could not be read; the note above says why.";
+    }
+
+    private static string Join(IReadOnlyList<string> items) => items.Count switch
+    {
+        0 => string.Empty,
+        1 => items[0],
+        _ => string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1]
+    };
+
+    private static string Capitalise(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
     private string _readSummary = string.Empty;
     /// <summary>"Read 1,284 flow runs, 96 system jobs and 116 trace logs (none with an exception) in 6.1 s".</summary>
@@ -542,6 +615,8 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
             if (!SetProperty(ref _isBusy, value)) return;
             LoadCommand.RaiseCanExecuteChanged();
             CancelCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(EmptyHeading));
+            OnPropertyChanged(nameof(EmptyText));
         }
     }
 
@@ -576,9 +651,13 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
         var superseded = _cts;
         var cts = _cts = new CancellationTokenSource();
         if (superseded is not null) await superseded.CancelAsync();
-        IsBusy = true;
 
         var (from, to) = Range(Period, CustomFrom, CustomTo, DateTimeOffset.Now);
+        var binding = _session.AppInsightsBinding;
+        var sources = SourcesFor(binding is not null);
+        _readingText = $"{Capitalise(Join(sources))}, from {from.ToLocalTime():yyyy-MM-dd HH:mm} to {to.ToLocalTime():yyyy-MM-dd HH:mm}.";
+        LoadError = string.Empty;
+        IsBusy = true;
         var query = BuildQuery();
         var progress = new Progress<string>(message =>
         {
@@ -592,7 +671,6 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
             var data = await client.GetFailuresAsync(from, to, query, progress, cts.Token);
             if (cts.IsCancellationRequested) return;
 
-            var binding = _session.AppInsightsBinding;
             if (binding is not null)
             {
                 using var azure = client.CreateAzureMonitorClient();
@@ -603,8 +681,12 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
             _data = data;
             _from = from;
             _to = to;
+            (_read, _unread) = SplitSources(sources, data.Notes);
 
-            Notes = string.Join(Environment.NewLine, data.Notes);
+            // Nothing could be read at all: the notes are the reason, said in place of the list.
+            var notes = string.Join(Environment.NewLine, data.Notes);
+            Notes = _read.Count == 0 ? string.Empty : notes;
+            LoadError = _read.Count == 0 ? notes : string.Empty;
             ReadSummary = Describe(data, clock.Elapsed, readAppInsights: binding is not null);
             Status = string.Empty;
             Show();
@@ -616,6 +698,7 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
         catch (Exception ex)
         {
             Status = "Could not read the failures - " + ex.Message;
+            LoadError = ex.Message;
         }
         finally
         {
@@ -652,6 +735,7 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
         OnPropertyChanged(nameof(AppInsightsFailureCount));
         ExportCsvCommand.RaiseCanExecuteChanged();
         ExportMarkdownCommand.RaiseCanExecuteChanged();
+        CopyRowsCommand.RaiseCanExecuteChanged();
     }
 
     // ---------------------------------------------------------------- open
@@ -785,6 +869,15 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
     }
 
     // ---------------------------------------------------------------- export
+
+    /// <summary>The failing components listed, as a table to paste into a spreadsheet.</summary>
+    private void CopyRows() => Status = TableText.Copy(
+        ["Component", "Source", "Failures", "Runs", "First failed", "Last failed", "Top error"],
+        Components.Select(c => (IEnumerable<string?>)
+        [
+            c.ComponentName, c.SourceLabel, c.Failures.ToString("N0"), c.Runs?.ToString("N0"),
+            c.First.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), c.Last.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), c.TopError
+        ]).ToList());
 
     /// <summary>What is on screen: the sources that are on, as read.</summary>
     private void Export(bool markdown)

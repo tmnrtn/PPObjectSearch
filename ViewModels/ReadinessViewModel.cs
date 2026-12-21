@@ -31,6 +31,8 @@ public sealed class ReadinessViewModel : ObservableObject, IDisposable
         RunCommand = new AsyncRelayCommand(_ => RunAsync(), _ => CanRun);
         CancelCommand = new RelayCommand(_ => _cts?.Cancel(), _ => IsRunning);
         ExportCommand = new RelayCommand(_ => Export(), _ => Report is not null);
+        CopyRowsCommand = new RelayCommand(_ => CopyRows(), _ => ShownCount > 0);
+        ShowAllCommand = new RelayCommand(_ => ShowAll());
         OpenFindingCommand = new RelayCommand(
             p => OpenFinding(p as ReadinessFinding ?? SelectedFinding),
             p => (p as ReadinessFinding ?? SelectedFinding)?.Item is not null);
@@ -61,21 +63,76 @@ public sealed class ReadinessViewModel : ObservableObject, IDisposable
     public bool ShowBlockers
     {
         get => _showBlockers;
-        set { if (SetProperty(ref _showBlockers, value)) FindingsView.Refresh(); }
+        set { if (SetProperty(ref _showBlockers, value)) Refilter(); }
     }
 
     private bool _showWarnings = true;
     public bool ShowWarnings
     {
         get => _showWarnings;
-        set { if (SetProperty(ref _showWarnings, value)) FindingsView.Refresh(); }
+        set { if (SetProperty(ref _showWarnings, value)) Refilter(); }
     }
 
     private bool _showInfo = true;
+    /// <summary>Show the notes - the findings worth knowing, with nothing to fix.</summary>
     public bool ShowInfo
     {
         get => _showInfo;
-        set { if (SetProperty(ref _showInfo, value)) FindingsView.Refresh(); }
+        set { if (SetProperty(ref _showInfo, value)) Refilter(); }
+    }
+
+    /// <summary>The findings the severity toggles leave in.</summary>
+    public int ShownCount => FindingsView.Count;
+
+    /// <summary>"2 warnings and 3 notes" - the findings the toggles hide, by severity; empty when none are.</summary>
+    internal string HiddenLabel
+    {
+        get
+        {
+            var hidden = new List<string>();
+            if (!ShowBlockers && BlockerCount > 0) hidden.Add(Plural(BlockerCount, "blocker"));
+            if (!ShowWarnings && WarningCount > 0) hidden.Add(Plural(WarningCount, "warning"));
+            if (!ShowInfo && InfoCount > 0) hidden.Add(Plural(InfoCount, "note"));
+            return hidden.Count switch
+            {
+                0 => string.Empty,
+                1 => hidden[0],
+                _ => string.Join(", ", hidden.Take(hidden.Count - 1)) + " and " + hidden[^1]
+            };
+        }
+    }
+
+    /// <summary>
+    /// "3 notes hidden" above the grid while a toggle hides findings and some still show; when it
+    /// hides every one, the empty state says so instead.
+    /// </summary>
+    public string Notice => ShownCount > 0 && HiddenLabel is { Length: > 0 } hidden ? $"{hidden} hidden" : string.Empty;
+
+    public string NoticeAction => "Show them";
+    public string NoticeToolTip => "Turn every severity back on";
+    public RelayCommand NoticeCommand => ShowAllCommand;
+
+    /// <summary>The severity toggles hide every finding, so the empty state offers to turn them back on.</summary>
+    public bool CanClearFilters => ShownCount == 0 && HiddenLabel.Length > 0;
+    public RelayCommand ClearFiltersCommand => ShowAllCommand;
+
+    /// <summary>Turns every severity back on.</summary>
+    public RelayCommand ShowAllCommand { get; }
+    public RelayCommand CopyRowsCommand { get; }
+
+    private void ShowAll()
+    {
+        _showBlockers = _showWarnings = _showInfo = true;
+        OnPropertyChanged(nameof(ShowBlockers));
+        OnPropertyChanged(nameof(ShowWarnings));
+        OnPropertyChanged(nameof(ShowInfo));
+        Refilter();
+    }
+
+    private void Refilter()
+    {
+        FindingsView.Refresh();
+        RaiseFindings();
     }
 
     public int BlockerCount => Findings.Count(f => f.Severity == ReadinessSeverity.Blocker);
@@ -96,6 +153,9 @@ public sealed class ReadinessViewModel : ObservableObject, IDisposable
     private static string Plural(int n, string word) => $"{n:N0} {word}{(n == 1 ? string.Empty : "s")}";
 
     public AsyncRelayCommand RunCommand { get; }
+
+    /// <summary>Checks again - F5, and Retry after a check that could not run.</summary>
+    public AsyncRelayCommand RefreshCommand => RunCommand;
     public RelayCommand CancelCommand { get; }
     public RelayCommand ExportCommand { get; }
     public RelayCommand OpenFindingCommand { get; }
@@ -181,9 +241,32 @@ public sealed class ReadinessViewModel : ObservableObject, IDisposable
             if (!SetProperty(ref _isRunning, value)) return;
             RunCommand.RaiseCanExecuteChanged();
             CancelCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(IsBusy));
             RaiseFindings();
         }
     }
+
+    /// <summary>A check is running - the empty state's "reading" look.</summary>
+    public bool IsBusy => IsRunning;
+
+    private string _loadError = string.Empty;
+    /// <summary>Why the last check could not run; empty when it did, or while checking.</summary>
+    public string LoadError
+    {
+        get => _loadError;
+        private set
+        {
+            if (!SetProperty(ref _loadError, value)) return;
+            OnPropertyChanged(nameof(EmptyHeading));
+            OnPropertyChanged(nameof(EmptyText));
+        }
+    }
+
+    /// <summary>The last check was stopped before it finished.</summary>
+    private bool _stopped;
+
+    /// <summary>What the running check reads, under its heading.</summary>
+    private string _checking = string.Empty;
 
     private string _status = string.Empty;
     public string Status
@@ -216,42 +299,58 @@ public sealed class ReadinessViewModel : ObservableObject, IDisposable
 
     public bool HasFindings => Findings.Count > 0;
 
-    /// <summary>Nothing to list and nothing running - the empty state shows in the grid's place.</summary>
-    public bool IsEmpty => !IsRunning && Findings.Count == 0;
+    /// <summary>No finding showing - none yet, none found, or the toggles hide them - so the empty state takes the grid's place.</summary>
+    public bool IsEmpty => ShownCount == 0;
 
-    public string FindingCountLabel => $"{Findings.Count:N0} finding{(Findings.Count == 1 ? string.Empty : "s")}";
-
-    /// <summary>Why the list is empty and what to change - shown in its place.</summary>
-    public string EmptyHeading => (Report, string.IsNullOrEmpty(Status)) switch
-    {
-        (not null, _) => "Nothing found",
-        (_, true) => "Nothing checked yet",
-        _ => "The check did not finish"
-    };
-
-    public string EmptyText
+    /// <summary>"12 findings", or "9 of 12 findings" while the toggles hide some.</summary>
+    public string FindingCountLabel
     {
         get
         {
-            if (Report is { } report)
-            {
-                return $"No blockers, warnings or notes for {report.Solution} in {report.Target}." +
-                       (report.NotChecked.Count > 0 ? " Some checks could not run - see above." : string.Empty);
-            }
-
-            if (!string.IsNullOrEmpty(Status)) return "The status bar says why. Check again when it is sorted.";
-            if (Source is null || Target is null || Source == Target) return "Choose the environment the solution comes from and a different one it is going to.";
-            return Solution is null
-                ? $"Choose a solution in {Source.Title}, then Check."
-                : $"Check {Solution.DisplayLabel} from {Source.Title} to {Target.Title} - nothing is written.";
+            var findings = $"{Findings.Count:N0} finding{(Findings.Count == 1 ? string.Empty : "s")}";
+            return ShownCount < Findings.Count ? $"{ShownCount:N0} of {findings}" : findings;
         }
+    }
+
+    /// <summary>Why the list is empty and what to change - shown in its place: checking, could not check, hidden, or nothing found.</summary>
+    public string EmptyHeading => this switch
+    {
+        { IsRunning: true } => $"Checking {Solution?.DisplayLabel ?? "the solution"}…",
+        { LoadError.Length: > 0 } => "The check did not finish",
+        { Report: not null } when Findings.Count > 0 => "Every finding is hidden",
+        { Report: not null } => "Nothing found",
+        _ when _stopped => "The check was stopped",
+        _ => "Nothing checked yet"
+    };
+
+    public string EmptyText => this switch
+    {
+        { IsRunning: true } => _checking,
+        { LoadError.Length: > 0 } => string.Empty,
+        { Report: { } report } when Findings.Count > 0 => $"{HiddenLabel} for {report.Solution} in {report.Target}, hidden by the severity toggles above.",
+        { Report: { } report } => $"No blockers, warnings or notes for {report.Solution} in {report.Target}." +
+                                   (report.NotChecked.Count > 0 ? " Some checks could not run - see above." : string.Empty),
+        _ when _stopped => "Check again to start over.",
+        _ => ChooseText()
+    };
+
+    private string ChooseText()
+    {
+        if (Source is null || Target is null || Source == Target) return "Choose the environment the solution comes from and a different one it is going to.";
+        return Solution is null
+            ? $"Choose a solution in {Source.Title}, then Check."
+            : $"Check {Solution.DisplayLabel} from {Source.Title} to {Target.Title} - nothing is written.";
     }
 
     private void RaiseFindings()
     {
         OnPropertyChanged(nameof(HasFindings));
+        OnPropertyChanged(nameof(ShownCount));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(FindingCountLabel));
+        OnPropertyChanged(nameof(Notice));
+        OnPropertyChanged(nameof(CanClearFilters));
+        CopyRowsCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(EmptyHeading));
         OnPropertyChanged(nameof(EmptyText));
         OnPropertyChanged(nameof(BlockerCount));
@@ -286,6 +385,9 @@ public sealed class ReadinessViewModel : ObservableObject, IDisposable
         var solution = Solution!;
 
         var cts = _cts = new CancellationTokenSource();
+        _checking = $"Reading it in {source.Title}, then checking {target.Title} for what it needs - nothing is written.";
+        _stopped = false;
+        LoadError = string.Empty;
         IsRunning = true;
         Findings.Clear();
         Report = null;
@@ -318,11 +420,13 @@ public sealed class ReadinessViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException)
         {
+            _stopped = true;
             Status = "Stopped.";
         }
         catch (Exception ex)
         {
             Status = "The check could not run - " + ex.Message;
+            LoadError = ex.Message;
         }
         finally
         {
@@ -336,6 +440,13 @@ public sealed class ReadinessViewModel : ObservableObject, IDisposable
     {
         if (finding?.Item is { } item) Source?.OpenDetails(item);
     }
+
+    /// <summary>The findings showing, as a table to paste into a spreadsheet.</summary>
+    private void CopyRows() => Status = TableText.Copy(
+        ["Severity", "Area", "Component", "Finding"],
+        FindingsView.Cast<ReadinessFinding>()
+            .Select(f => (IEnumerable<string?>)[f.SeverityLabel, f.Area, f.Component, f.Message])
+            .ToList());
 
     private void Export()
     {

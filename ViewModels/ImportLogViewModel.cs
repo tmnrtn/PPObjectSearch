@@ -38,6 +38,7 @@ public sealed class ImportLogViewModel : ObservableObject
         SaveXmlCommand = new RelayCommand(_ => SaveXml(), _ => _rawXml is not null);
         CopyProblemsCommand = new RelayCommand(_ => CopyProblems(), _ => _log is { } l && l.Failures + l.Warnings > 0);
         OpenCommand = new RelayCommand(p => Open(p as ImportLogRow ?? SelectedRow), p => ItemFor(p as ImportLogRow ?? SelectedRow) is not null);
+        ClearFiltersCommand = new RelayCommand(_ => ProblemsOnly = false, _ => ProblemsOnly);
     }
 
     public string Title => $"Import log — {_entry.SolutionName} {_entry.Version}";
@@ -56,6 +57,9 @@ public sealed class ImportLogViewModel : ObservableObject
     public RelayCommand SaveXmlCommand { get; }
     public RelayCommand CopyProblemsCommand { get; }
     public RelayCommand OpenCommand { get; }
+
+    /// <summary>Turns Failures and warnings only off - offered where it hides every row.</summary>
+    public RelayCommand ClearFiltersCommand { get; }
 
     private bool _problemsOnly;
     public bool ProblemsOnly
@@ -112,6 +116,7 @@ public sealed class ImportLogViewModel : ObservableObject
             RefreshCommand.RaiseCanExecuteChanged();
             OnPropertyChanged(nameof(EmptyHeading));
             OnPropertyChanged(nameof(EmptyText));
+            OnPropertyChanged(nameof(CanClearFilters));
         }
     }
 
@@ -131,22 +136,43 @@ public sealed class ImportLogViewModel : ObservableObject
 
     private string _noLogText = string.Empty;
 
-    /// <summary>Why the list is empty and what to change - shown in its place.</summary>
-    public string EmptyHeading => (Rows.Count > 0, IsRunning, IsBusy) switch
+    /// <summary>
+    /// Why the list is empty and what to change - shown in its place: the import still running,
+    /// the log being read, the read failed, or nothing to list.
+    /// </summary>
+    public string EmptyHeading => this switch
     {
-        (true, _, _) => "No failures or warnings",
-        (_, true, _) => "Import in progress",
-        (_, _, true) => "Reading the import log",
+        { IsRunning: true } => "Import in progress",
+        { IsBusy: true } => "Reading the import log…",
+        { LoadError.Length: > 0 } => "The import log was not read",
+        _ when Rows.Count > 0 => "No failures or warnings",
         _ => "No import log"
     };
 
-    public string EmptyText => (Rows.Count > 0, IsRunning, IsBusy) switch
+    public string EmptyText => this switch
     {
-        (true, _, _) => "Every component imported cleanly. Clear Failures and warnings only to see them all.",
-        (_, true, _) => $"The log appears once the import finishes - {Progress:N0}% so far, checked every {PollInterval.TotalSeconds:N0} seconds.",
-        (_, _, true) => "Finding the import job behind this solution history row.",
+        { IsRunning: true } => $"The log appears once the import finishes - {Progress:N0}% so far, checked every {PollInterval.TotalSeconds:N0} seconds.",
+        { IsBusy: true } => "Finding the import job behind this solution history row, then reading its log.",
+        { LoadError.Length: > 0 } => string.Empty,
+        _ when Rows.Count > 0 => "Every component imported cleanly.",
         _ => _noLogText
     };
+
+    /// <summary>Failures and warnings only hides every row, so the empty state offers to turn it off.</summary>
+    public bool CanClearFilters => !IsBusy && ProblemsOnly && Rows.Count > 0 && ShownCount == 0;
+
+    private string _loadError = string.Empty;
+    /// <summary>Why the import job or its log could not be read; empty when it was, or while reading.</summary>
+    public string LoadError
+    {
+        get => _loadError;
+        private set
+        {
+            if (!SetProperty(ref _loadError, value)) return;
+            OnPropertyChanged(nameof(EmptyHeading));
+            OnPropertyChanged(nameof(EmptyText));
+        }
+    }
 
     private double? _progress;
     /// <summary>The job's progress while it runs; null once finished.</summary>
@@ -174,6 +200,7 @@ public sealed class ImportLogViewModel : ObservableObject
     public async Task LoadAsync()
     {
         if (IsBusy) return;
+        LoadError = string.Empty;
         IsBusy = true;
         _noLogText = "The import log lists no components.";
 
@@ -236,7 +263,7 @@ public sealed class ImportLogViewModel : ObservableObject
         catch (Exception ex)
         {
             Progress = null;
-            _noLogText = "The import log could not be read - the status bar says why. Read again to try once more.";
+            LoadError = ex.Message;
             Status = "Could not read the import log - " + ex.Message;
         }
         finally
@@ -256,6 +283,8 @@ public sealed class ImportLogViewModel : ObservableObject
         OnPropertyChanged(nameof(HasRows));
         OnPropertyChanged(nameof(EmptyHeading));
         OnPropertyChanged(nameof(EmptyText));
+        OnPropertyChanged(nameof(CanClearFilters));
+        ClearFiltersCommand.RaiseCanExecuteChanged();
     }
 
     private SolutionComponentItem? ItemFor(ImportLogRow? row) =>

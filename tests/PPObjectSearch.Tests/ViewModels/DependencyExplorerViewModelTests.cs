@@ -270,7 +270,9 @@ public class DependencyExplorerViewModelTests
         Assert.StartsWith("Could not walk the dependencies - ", explorer.Status);
         Assert.Contains("Boom", explorer.StatusLine);
         Assert.False(explorer.IsImpactWalked);
-        Assert.Equal("Not walked yet", explorer.EmptyHeading);
+        Assert.Equal("The dependents were not walked", explorer.EmptyHeading);
+        Assert.Contains("Boom", explorer.LoadError);
+        Assert.Same(explorer.ImpactCommand, explorer.RefreshCommand);
     }
 
     [Fact]
@@ -289,7 +291,7 @@ public class DependencyExplorerViewModelTests
         await Until(() => handler.Requests.Count == 2);
 
         Assert.True(explorer.IsBusy);
-        Assert.Equal("Walking the dependents", explorer.EmptyHeading);
+        Assert.Equal("Walking the dependents…", explorer.EmptyHeading);
         Assert.StartsWith("The list fills in when the walk is done", explorer.EmptyText);
         Assert.True(explorer.CancelCommand.CanExecute(null));
         Assert.False(explorer.ImpactCommand.CanExecute(null));
@@ -301,6 +303,8 @@ public class DependencyExplorerViewModelTests
         Assert.Equal("Stopped.", explorer.Status);
         Assert.False(explorer.IsBusy);
         Assert.False(explorer.IsImpactWalked);
+        Assert.Equal("Walk stopped", explorer.EmptyHeading);
+        Assert.Equal(string.Empty, explorer.LoadError);
     }
 
     [Fact]

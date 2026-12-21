@@ -258,6 +258,85 @@ public class ReadinessViewModelTests
     }
 
     [Fact]
+    public async Task Findings_a_toggle_hides_are_said_and_counted()
+    {
+        // The source's missing table is a blocker; upgrading the target's older copy is a note.
+        var target = new FakeHttpHandler()
+            .OnJson(HttpMethod.Get, "solutions?", """
+                {"value":[{"solutionid":"70000000-0000-0000-0000-000000000007","uniquename":"core","friendlyname":"Contoso Core","ismanaged":true,"version":"1.0.0.0"}]}
+                """)
+            .OnJson(HttpMethod.Get, "", Empty);
+        var (dev, prod) = Pair(target: target);
+        var vm = Open([dev, prod], dev);
+        await vm.RunCommand.ExecuteAsync(null);
+        var all = vm.Findings.Count;
+        Assert.Equal(1, vm.InfoCount);
+        Assert.Equal(string.Empty, vm.Notice);
+
+        vm.ShowInfo = false;
+
+        Assert.Equal($"{all - 1} of {all} findings", vm.FindingCountLabel);
+        Assert.Equal("1 note hidden", vm.Notice);
+        Assert.Equal("Show them", vm.NoticeAction);
+
+        vm.NoticeCommand.Execute(null);
+
+        Assert.True(vm.ShowInfo);
+        Assert.Equal(string.Empty, vm.Notice);
+        Assert.Equal($"{all} findings", vm.FindingCountLabel);
+    }
+
+    [Fact]
+    public async Task With_every_severity_off_the_empty_state_says_they_are_hidden()
+    {
+        var (dev, prod) = Pair();
+        var vm = Open([dev, prod], dev);
+        await vm.RunCommand.ExecuteAsync(null);
+
+        vm.ShowBlockers = false;
+        vm.ShowWarnings = false;
+        vm.ShowInfo = false;
+
+        Assert.True(vm.IsEmpty);
+        Assert.Equal($"0 of {vm.Findings.Count} findings", vm.FindingCountLabel);
+        Assert.Equal(string.Empty, vm.Notice);
+        Assert.Equal("Every finding is hidden", vm.EmptyHeading);
+        Assert.EndsWith("for Contoso Core in prod, hidden by the severity toggles above.", vm.EmptyText);
+        Assert.True(vm.CanClearFilters);
+
+        vm.ClearFiltersCommand.Execute(null);
+
+        Assert.False(vm.IsEmpty);
+        Assert.False(vm.CanClearFilters);
+        Assert.True(vm.ShowInfo);
+    }
+
+    [Fact]
+    public async Task The_findings_showing_copy_as_a_table()
+    {
+        var set = PPObjectSearch.Core.ClipboardText.Set;
+        string? copied = null;
+        PPObjectSearch.Core.ClipboardText.Set = text => copied = text;
+        try
+        {
+            var (dev, prod) = Pair();
+            var vm = Open([dev, prod], dev);
+            await vm.RunCommand.ExecuteAsync(null);
+
+            vm.CopyRowsCommand.Execute(null);
+
+            var lines = copied!.Split(Environment.NewLine);
+            Assert.Equal("Severity\tArea\tComponent\tFinding", lines[0]);
+            Assert.Equal(vm.ShownCount + 1, lines.Length);
+            Assert.StartsWith("Blocker\t", lines[1]);
+        }
+        finally
+        {
+            PPObjectSearch.Core.ClipboardText.Set = set;
+        }
+    }
+
+    [Fact]
     public async Task A_finding_about_a_component_in_the_solution_can_be_opened()
     {
         var (dev, prod) = Pair();
@@ -352,7 +431,8 @@ public class ReadinessViewModelTests
         Assert.StartsWith("The check could not run - ", vm.Status);
         Assert.Contains("no read on components", vm.StatusLine);
         Assert.Equal("The check did not finish", vm.EmptyHeading);
-        Assert.Equal("The status bar says why. Check again when it is sorted.", vm.EmptyText);
+        Assert.Contains("no read on components", vm.LoadError);
+        Assert.Same(vm.RunCommand, vm.RefreshCommand);
         Assert.False(vm.HasNotChecked);
         Assert.Equal(string.Empty, vm.NotChecked);
     }
@@ -374,7 +454,10 @@ public class ReadinessViewModelTests
         var run = vm.RunCommand.ExecuteAsync(null);
 
         Assert.True(vm.IsRunning);
-        Assert.False(vm.IsEmpty);
+        Assert.True(vm.IsBusy);
+        Assert.True(vm.IsEmpty);
+        Assert.Equal("Checking Contoso Core…", vm.EmptyHeading);
+        Assert.Equal("Reading it in dev, then checking prod for what it needs - nothing is written.", vm.EmptyText);
         Assert.Equal("Reading Contoso Core in dev…", vm.Status);
         Assert.True(vm.CancelCommand.CanExecute(null));
         Assert.False(vm.RunCommand.CanExecute(null));
@@ -386,6 +469,8 @@ public class ReadinessViewModelTests
         Assert.False(vm.IsRunning);
         Assert.Equal("Stopped.", vm.Status);
         Assert.Null(vm.Report);
+        Assert.Equal("The check was stopped", vm.EmptyHeading);
+        Assert.Equal(string.Empty, vm.LoadError);
     }
 
     [Fact]

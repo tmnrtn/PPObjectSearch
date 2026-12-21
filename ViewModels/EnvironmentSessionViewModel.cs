@@ -125,6 +125,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         AllowWritesCommand = new RelayCommand(_ => AllowWrites(), _ => CanAllowWrites);
         RevokeWritesCommand = new RelayCommand(_ => RevokeWrites(), _ => IsWriteAllowlisted);
         ExportCsvCommand = new RelayCommand(_ => ExportCsv(), _ => ItemsView.Count > 0);
+        CopyRowsAsTableCommand = new RelayCommand(_ => CopyAsTable(ItemsView.Cast<SolutionComponentItem>().ToList()), _ => ItemsView.Count > 0);
         // A detail-pane shortcut passes the tab to open on; a row, or nothing, opens the type's own tab.
         ShowDetailsCommand = new RelayCommand(
             p => ShowDetails(Target(p), p as DetailsShortcut),
@@ -388,6 +389,9 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
     public RelayCommand CopyIdCommand { get; }
     public RelayCommand CopyNameCommand { get; }
     public RelayCommand ExportCsvCommand { get; }
+
+    /// <summary>Export ▾ › Copy › Rows as table: every row on screen, filters and all.</summary>
+    public RelayCommand CopyRowsAsTableCommand { get; }
     public RelayCommand ShowDetailsCommand { get; }
     public AsyncRelayCommand CheckUnmanagedLayersCommand { get; }
     public RelayCommand CancelLayerCheckCommand { get; }
@@ -1454,7 +1458,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
             ShowCachedOrClear(cached, solution);
 
             var verb = cached is not null ? "Refreshing" : "Loading";
-            var progress = new Progress<int>(count => Status = $"{verb} '{solution.FriendlyName}'... {count:N0}");
+            var progress = new Progress<int>(count => Status = $"{verb} '{solution.FriendlyName}'… {count:N0}");
 
             var timer = Stopwatch.StartNew();
             var components = await ReadComponentsAsync(solution, cached, progress, cts);
@@ -1704,6 +1708,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
             : $"{shown:N0} of {_allItems.Count:N0} objects";
 
         ExportCsvCommand.RaiseCanExecuteChanged();
+        CopyRowsAsTableCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(HasActiveFilters));
         RaiseEmptyState();
     }
@@ -1866,7 +1871,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         {
             IsCheckingLayers = true;
             var total = targets.Count;
-            var progress = new Progress<int>(count => Status = $"Checking for unmanaged layers... {count:N0}/{total:N0}");
+            var progress = new Progress<int>(count => Status = $"Checking for unmanaged layers… {count:N0}/{total:N0}");
 
             var layers = await _client.GetComponentLayersBulkAsync(
                 targets.Select(t => (t.ObjectId, t.ComponentType)).ToList(), progress, cts.Token);
@@ -1981,7 +1986,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, MessageCaption, MessageBoxButton.OK, MessageBoxImage.Warning);
+            Status = "Could not export - " + ex.Message;
         }
     }
 
