@@ -50,7 +50,7 @@ public class EnvironmentAdminPluginsTests
         Assert.Equal(["Contoso.Plugins", "Orders webhook"], plugins.Roots.Select(r => r.Title));
         Assert.Equal((4, 3, 1), (plugins.CountAll, plugins.CountEnabled, plugins.CountDisabled));
         Assert.Equal("Showing 4 steps", plugins.ShowingSummary);
-        Assert.Equal("Showing your 4 steps. Microsoft's own registrations aren't read yet.", plugins.Notice);
+        Assert.Equal("Showing your 4 steps. Microsoft's own registrations aren't read yet: there are thousands, so reading them takes a while.", plugins.Notice);
         Assert.Equal("Read Microsoft's too", plugins.NoticeAction);
         Assert.False(plugins.HasMicrosofts);
         Assert.StartsWith("Read 4 steps", plugins.Status);
