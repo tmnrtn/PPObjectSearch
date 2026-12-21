@@ -4,6 +4,7 @@
                   xmlns:core="clr-namespace:PPObjectSearch.Core"
                   xmlns:local="clr-namespace:PPObjectSearch.Views"
                   ScreenTitle="{Binding Title}"
+                  RefreshCommand="{Binding RefreshCommand}"
                   WindowHeight="700"
                   WindowWidth="1150">
 
@@ -60,6 +61,11 @@
                         </StackPanel>
                         <Button.ContextMenu>
                             <ContextMenu>
+                                <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Copy" />
+                                <MenuItem Header="Rows as table" Command="{Binding CopyTableCommand}"
+                                          ToolTip="The changes shown, tab-separated with a header row - pastes into Excel as a table" />
+                                <Separator />
+                                <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Save" />
                                 <MenuItem Header="CSV: every change…" Command="{Binding ExportCsvCommand}"
                                           ToolTip="Every change shown, one per line" />
                                 <MenuItem Header="Markdown: the timeline…" Command="{Binding ExportMarkdownCommand}"
@@ -71,10 +77,15 @@
             </Grid>
 
             <!-- Warnings - a read cut short, or history that could not be read - under the header. -->
-            <Border Grid.Row="1" Style="{StaticResource Banner}" Margin="18,10,18,0"
-                    Visibility="{Binding Warnings, Converter={StaticResource EmptyToCollapsed}}">
-                <TextBlock Text="{Binding Warnings}" TextWrapping="Wrap" />
-            </Border>
+            <StackPanel Grid.Row="1">
+                <Border Style="{StaticResource Banner}" Margin="18,10,18,0"
+                        Visibility="{Binding Warnings, Converter={StaticResource EmptyToCollapsed}}">
+                    <TextBlock Text="{Binding Warnings}" TextWrapping="Wrap" />
+                </Border>
+
+                <!-- What Unmanaged only hides, with the way to show it. -->
+                <ContentControl Style="{StaticResource Notice}" Margin="18,10,18,0" />
+            </StackPanel>
 
             <ProgressBar Grid.Row="2" Style="{StaticResource BusyBar}"
                          Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
@@ -112,12 +123,8 @@
                 </DataGrid>
 
                 <!-- Nothing to list: say why, and what to change. -->
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360"
-                            Visibility="{Binding HasEntries, Converter={StaticResource NotBoolToVis}}">
-                    <TextBlock Text="{Binding EmptyHeading}" Style="{StaticResource SectionHeading}" HorizontalAlignment="Center" />
-                    <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
-                               TextAlignment="Center" Margin="0,4,0,0" />
-                </StackPanel>
+                <ContentControl Style="{StaticResource EmptyState}" MaxWidth="360"
+                                Visibility="{Binding HasEntries, Converter={StaticResource NotBoolToVis}}" />
             </Grid>
 
             <Border Grid.Row="4" Style="{StaticResource StatusBar}">
