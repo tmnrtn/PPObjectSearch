@@ -11,7 +11,9 @@ straight into the maker portal.
   MFA sessions are reused. Tokens are cached encrypted with DPAPI, so restarts reconnect silently.
 - **Environment sidebar** — open as many environments as you like; each is an entry in the sidebar,
   restored on the next launch in the order you left them (`Ctrl+T` new, `Ctrl+W` or the entry's ✕
-  to close; drag an entry or use `Ctrl+Shift+PgUp` / `PgDn` to reorder).
+  to close; drag an entry or use `Ctrl+Shift+PgUp` / `PgDn` to reorder). `Ctrl+B` (or the ‹ at
+  its top) folds the sidebar to a 48px rail of icons, each named in its tooltip, giving the screen
+  its width back; opening Ask AI in a window narrower than 1440px folds it until Ask AI closes.
 - **Browser profile per environment** — right-click an environment and choose **Open links in**
   to pick an Edge or Chrome profile (or the default browser). Maker portal and Power Automate
   links for that environment open there, and so do its sign-in prompts - so each tenant signs in
@@ -497,8 +499,10 @@ time it is opened, and links move between them: a user's role opens it on the Se
 a user's team on the Teams tab, a team's member on the Users tab, a role's holder on the Users or
 Teams tab, a queue's mailbox on the Mailboxes tab, a mailbox's owner on the Users or Queues tab. **Back** and
 **Forward** (Alt+Left / Alt+Right, or the mouse's back and forward buttons) retrace those links.
-**Export ▾** in the header saves the tab showing - users, teams, roles, mailboxes, queues or
-plug-in steps, as its filters leave it - as CSV.
+**Export ▾** in the header copies the tab showing - users, teams, roles, mailboxes, queues or
+plug-in steps, as its filters leave it - as a table to paste (**Rows as table**), or saves it as
+CSV. Each tab's search box comes first in its toolbar; in a narrow window the filters wrap to a
+second row below it rather than running off the edge.
 
 - **Users** — every user, searchable by name, email, UPN, title, Entra object id, an
   application user's app (client) id or user id, filtered by user type (application user, or the
@@ -514,7 +518,8 @@ plug-in steps, as its filters leave it - as CSV.
   Dataverse plan, so it counts their holders as licensed.
   Application users need no licence and are left out, as is anyone whose licences could not be
   read; **Export** adds each user's Entra licences once they are read. A user shows their
-  mailbox's approval and test result, then three tabs. **Access** lists their security roles,
+  business unit, title, licence type and last sign-in, **Copy id ▾** (their Entra object id, user
+  id or app id), then four tabs. **Access** lists their security roles,
   direct and through each team, each in the business unit it is held in, and below them their
   field security profiles (direct and through teams - access to secured columns, which roles do
   not grant). **Membership** lists their Dataverse teams, and below them the Entra groups they are
@@ -523,7 +528,8 @@ plug-in steps, as its filters leave it - as CSV.
   Graph only once the tab is opened. Selecting a group team there offers **Entra team sync…** at
   the pane's foot, marked *WRITES*. **Licences** lists the user's licences in Entra, directly or
   through a group, with the service plans each switches on - also read from Graph only once
-  opened. **Last sign-in** comes from the audit log - the latest *User Access via Web* entry, so
+  opened. **Details** holds the rest of the record - email, created date, the mailbox's approval
+  and test result, and every id - each value copied on click. **Last sign-in** comes from the audit log - the latest *User Access via Web* entry, so
   integrations and background jobs running as the user (*via Web Services*) do not count - and
   says *Not audited* where the environment does not log user access. **Effective access…** opens
   Security lookup on the user's effective access.
@@ -532,7 +538,7 @@ plug-in steps, as its filters leave it - as CSV.
   membership type, whether it is a business unit's default team, and then its members (with
   their status), the security roles every member holds through it, and its field security
   profiles. An Entra group team opens straight in Entra team sync.
-- **Open in Power Apps** (on a selected user or team) opens their record in the environment, in
+- **Open in Power Apps ↗** (on a selected user or team) opens their record in the environment, in
   the browser, where **Manage Roles** assigns their security roles - Environment admin itself
   only reads.
 - **Owned records…** (on a selected user or team) counts the rows that user or team owns, in
@@ -826,11 +832,12 @@ command palette) asks for the row in one of two ways:
   so checking another row of the same table needs only its id.
 
 It opens with the link and id empty, so a row checked before is not offered again. Under the
-fields it says which tab the history is read from - this one for a table and id, the tab connected
-to a link's environment for a link. What is missing or wrong is said there too, and the dialog
-stays open until it names a row a tab can read: a link to an environment no tab is connected to
-keeps the link in the box and offers **Connect to it**, which opens a new tab on that environment
-and shows the history there.
+fields, **Reads from** shows the tab the history is read in as that tab's environment line -
+colour, name and type - this one for a table and id, the tab connected to a link's environment
+for a link. A link that names no row is said in red, and the dialog stays open. A link to an
+environment no tab is connected to is said as it is typed, in a blue notice, and the main button
+becomes **Connect and show history**, which opens a new tab on that environment and shows the
+history there.
 
 Or skip the question: paste the link, or type the table and id, into the **command palette**
 (`Ctrl+K`) and press Enter. A link is read in the tab connected to its environment, whichever tab
@@ -875,9 +882,9 @@ environment-specific settings, option lists. A table's details window opens it o
   **Stop** ends a read in progress.
 - **Export** the rows and columns shown, after both filters, as CSV or as a Markdown table with the
   environment and filters above it.
-- **The row** - click a row and a pane beside the grid shows its values, with **Open in Dynamics
-  365** and **Audit history** as buttons, its lookups as links and its related rows listed.
-- **Open** - press Enter or double-click a row (or right-click it, **Open in Dynamics 365**) to open
+- **The row** - click a row and a pane beside the grid shows its values, with **Open in Power
+  Apps ↗** and **Audit history** as buttons, its lookups as links and its related rows listed.
+- **Open** - press Enter or double-click a row (or right-click it, **Open in Power Apps ↗**) to open
   it on its form, in the environment's browser profile if one is set. It opens in your default app; where
   there is none, Dataverse asks which app.
 - **Follow a lookup** - a lookup's name is a link: click it (or right-click, **Open link**) to open
@@ -938,11 +945,17 @@ shows or not:
   a check;
 - the classic settings the entry carries (Client, SKUs, AvailableOffline...).
 
+A model-driven app's **Checks** come first: the app checker's issues and the tab's own, with the
+number of errors and warnings beside the heading, a pill on each, and where it is. An issue about
+components the app does not include says how many, and folds the full list under it with **Copy
+list**, to find them with a solution's *Add existing*. **Copy table** copies them all. An app with
+none says *No problems found*.
+
 **See it as a user…** picks a user and dims what they would not see, from every role they hold
 directly and through their teams, with groups and areas left empty dimmed too.
 
-**Play app** opens a canvas app in the player rather than the studio, or a model-driven app in the
-environment, and **Open in Environment
+Buttons that open the browser end in ↗. **Play app ↗** opens a canvas app in the player rather than the studio, or a model-driven app in the
+environment, and **Show in Environment
 admin** opens a security role in the [Environment admin](#environment-admin) role view, with its
 users, teams and business units.
 
