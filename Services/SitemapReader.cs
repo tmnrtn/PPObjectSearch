@@ -39,13 +39,15 @@ public sealed record SitemapEntry(int Depth, string Id, string? Title)
 /// <summary>Reads a sitemap's XML into its areas, groups and items, top to bottom as the app shows them.</summary>
 public static class SitemapReader
 {
+    private const string TitleName = "Title";
+
     /// <summary>The eight privileges a table has, in the order the role editor shows them.</summary>
     public static readonly string[] TableActions = ["Create", "Read", "Write", "Delete", "Append", "AppendTo", "Assign", "Share"];
 
     /// <summary>Attributes that say what an entry is or opens; every other attribute is a classic setting.</summary>
     private static readonly HashSet<string> Known = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Id", "Title", "Entity", "Url", "DashboardId", "Icon", "VectorIcon", "ResourceId", "DescriptionResourceId",
+        "Id", TitleName, "Entity", "Url", "DashboardId", "Icon", "VectorIcon", "ResourceId", "DescriptionResourceId",
         "ToolTipResourseId", "ToolTipResourceId", "Description", "IntroducedVersion"
     };
 
@@ -94,8 +96,8 @@ public static class SitemapReader
     /// <summary>An entry's title: its first localised title, else its own Title attribute; null when it has none.</summary>
     private static string? Title(XElement e)
     {
-        var localised = e.Element("Titles")?.Elements("Title").Select(t => (string?)t.Attribute("Title")).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
-        return localised ?? ((string?)e.Attribute("Title") is { Length: > 0 } title ? title : null);
+        var localised = e.Element("Titles")?.Elements(TitleName).Select(t => (string?)t.Attribute(TitleName)).FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+        return localised ?? ((string?)e.Attribute(TitleName) is { Length: > 0 } title ? title : null);
     }
 
     /// <summary>What an item opens: its table, its dashboard, else what its address points at.</summary>
@@ -162,13 +164,13 @@ public static class SitemapReader
                 continue;
             }
 
-            var action = TableActions.FirstOrDefault(a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
+            var action = Array.Find(TableActions, a =>a.Equals(name, StringComparison.OrdinalIgnoreCase));
             yield return action is not null && table is not null ? new SitemapRule(action, table) : new SitemapRule(name, null);
         }
     }
 
     /// <summary>The entry's settings beyond what it is and opens, in the order written.</summary>
-    private static IReadOnlyList<string> Classic(XElement e) =>
+    private static List<string> Classic(XElement e) =>
         e.Attributes().Where(a => !Known.Contains(a.Name.LocalName)).Select(a => $"{a.Name.LocalName}={a.Value}").ToList();
 
     /// <summary>"Read on account, Read and Write on contact" - rules grouped by table, in the order written.</summary>

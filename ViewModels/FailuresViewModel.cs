@@ -219,9 +219,14 @@ public sealed class FailuresViewModel : ObservableObject, IDisposable, Ai.IAiSel
     /// <summary>A solution other than the default one is on screen, so failures can be narrowed to it.</summary>
     public bool HasSolution => _session.SelectedSolution is { IsDefaultSolution: false };
 
-    public string SolutionLabel => HasSolution
-        ? $"Only {(_session.ShowsSeveralSolutions ? _session.ShownSolutionsLabel : _session.SelectedSolution!.DisplayLabel)}"
-        : string.Empty;
+    public string SolutionLabel
+    {
+        get
+        {
+            if (!HasSolution) return string.Empty;
+            return $"Only {(_session.ShowsSeveralSolutions ? _session.ShownSolutionsLabel : _session.SelectedSolution!.DisplayLabel)}";
+        }
+    }
 
     private bool _solutionOnly;
     /// <summary>Only the flows, workflows and plug-ins in the solution on screen - read again when changed.</summary>

@@ -93,7 +93,7 @@ public static class ContentSearch
 public sealed class DefinitionBodyCache
 {
     private readonly Dictionary<Guid, (DateTimeOffset? ModifiedOn, IReadOnlyList<DefinitionBody> Bodies)> _cache = new();
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
 
     /// <summary>The components whose bodies are not cached, or were cached at an older modified date.</summary>
     public IReadOnlyList<SolutionComponentItem> Stale(IEnumerable<SolutionComponentItem> items)

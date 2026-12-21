@@ -58,9 +58,9 @@ public sealed class DocumentationViewModel : ObservableObject, IDisposable
 
         // The solution on screen, ticked - whether or not the list holds it yet.
         var solutions = session.Solutions.ToList();
-        foreach (var shown in session.ShownSolutions.Reverse())
+        foreach (var shown in session.ShownSolutions.Reverse().Where(s => !solutions.Contains(s)))
         {
-            if (!solutions.Contains(shown)) solutions.Insert(0, shown);
+            solutions.Insert(0, shown);
         }
 
         foreach (var solution in solutions)

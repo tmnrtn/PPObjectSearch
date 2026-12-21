@@ -29,8 +29,9 @@ public static class TableText
     {
         if (rows.Count == 0) return "Nothing to copy - no rows are showing.";
 
+        var noun = rows.Count == 1 ? "row" : "rows";
         return ClipboardText.TryCopy(TabSeparated(header, rows), out var failure)
-            ? $"Copied {rows.Count:N0} {(rows.Count == 1 ? "row" : "rows")} as a table."
+            ? $"Copied {rows.Count:N0} {noun} as a table."
             : $"Could not copy - the clipboard is held by another application ({failure}).";
     }
 }
