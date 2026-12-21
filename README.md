@@ -314,7 +314,26 @@ shortcut. ↑/↓ choose, Enter runs, Esc closes. Paste a link to a row, or type
 
 **F5** refreshes whatever screen is showing - the search list, an object's details, Environment
 admin's tab, a log or a report - as its **Refresh (F5)** button does, and the status bar says
-what was read.
+what was read. On Compare objects and Compare data, F5 compares.
+
+**Enter** opens a row wherever a double-click does: the search list (the details of every selected
+row), Compare objects, Removal impact, an import in Solution history (its Import log), a table in
+Compare data (its settings), and Search all environments, which opens the object's details from
+the tab it was found in.
+
+Every screen's **Export ▾** has a **Copy** group - **Rows as table** puts the rows shown on the
+clipboard, tab-separated with a header, to paste into a spreadsheet, email or chat - and a
+**Save** group (CSV, or Markdown where a screen offers it). What was exported, or why it could
+not be, goes in the status bar.
+
+A list with nothing in it says why: *Reading…* while it reads, the reason with **Retry** and
+**Copy error** when the read failed, and only then that there is nothing to show - so Failures
+never says *No failures* about a read that did not happen. Where a filter hides rows that would
+otherwise show - Recent changes' *Unmanaged only*, Readiness's severity toggles, Table settings'
+*Findings only*, Add tables' *Hide managed tables* - a notice above the list says how many, with
+**Show them**. Search boxes and filters wrap to a second line in a narrow window rather than being
+cut off. Buttons that open the browser end in ↗. In a definition or layer diff, a changed line
+carries − or + in the gutter as well as its colour, and the status bar counts the changes.
 
 ## How objects are read
 
@@ -352,8 +371,12 @@ environment.
    every compared column). The filter above the grid switches between the statuses, and each
    table in the list shows how many of its rows differ.
 
-**Export CSV** writes one line per differing column — table, key, name, status, column, and each
-environment's value — so the output can be sorted and filtered outside the app.
+**Export ▾** copies the rows as a table, or saves one line per differing column — table, key,
+name, status, column, and each environment's value — as CSV, so the output can be sorted and
+filtered outside the app. *Only in source* is green and *only in target* red, as Reconcile shows
+them as creates and deletes. **Reconcile N rows…** sits beside *Change in {target} · WRITES*. A
+configuration is saved under a **Name**; a name already taken is said in the dialog, which stays
+open. In a table's settings, Space ticks or unticks **Compare** on the selected columns.
 
 Some details worth knowing:
 
@@ -440,6 +463,10 @@ than what was true before the writes.
   deleted. Rows Dataverse removed through cascading relationships are not restored, and edits
   made to the same columns since the run are overwritten. It asks first, in the same
   confirmation as every other write, with a count of each kind of write it will reverse.
+  **Stop after this change** ends an undo between steps: the status says how many changes are
+  still in place, those rows read *Still in place*, and **Undo run…** can be run again for them.
+  An undo that fails says so on its row. On production, or an environment of unknown type, the
+  apply button names the environment: *Apply 12 changes to Contoso Prod*.
 - **What else a delete reaches is counted first.** Switching Delete on reads the table's
   relationships and counts the rows that point at the ones being deleted: those Dataverse would
   delete with them (cascade), those that would make the delete fail (restrict), and those that
@@ -668,7 +695,10 @@ not in the team are then shown as *kept*, and only additions go to the confirmat
 added and removed one at a time with a direct associate on
 the queue membership relationship, and each reports its own result; afterwards the preview is
 read again. **Undo run…** then reverses the run - adding back who it removed and removing who it
-added - after the same confirmation as every other write.
+added - after the same confirmation as every other write, and stops between steps like
+Reconcile's. **Apply N changes…** opens a dialog of the same name (*Apply changes (add only)* with
+Additive only), and **Retry failed** runs the changes that failed again. Entra team sync's
+dialogs are named for their buttons too, and it has one **Refresh (F5)** in its header.
 
 ## Where is this used? (search inside definitions)
 
@@ -992,9 +1022,12 @@ solution, and the environment it is going to. Both are only read. It reports:
   changes (up to 400 components).
 
 Above the findings is the verdict - *Not ready* with its blocker and warning counts, or *Ready
-to import* - with a toggle for each severity. Each finding is a *Blocker*, *Warning* or *Info*;
-double-click one to open the component's details. An area that could not be checked is listed as such rather than passing silently.
-**Export Markdown…** saves the report for a pull request or change ticket.
+to import* - with a toggle for each severity. Each finding is a *Blocker*, *Warning* or *Note*;
+double-click one, or press Enter, to open the component's details. Toggles that hide findings
+are said in a notice ("1 note hidden"), and the count reads *9 of 12 findings*. An area that could
+not be checked is listed as such rather than passing silently.
+**Export ▾** copies the findings as a table or saves the report as Markdown for a pull request or
+change ticket.
 
 ## Table settings
 
@@ -1011,7 +1044,7 @@ need no solution. The choice is remembered.
 
 Each view has a column per environment, in sidebar order, and a **Difference** column naming the
 exception - "Off in Prod; missing from UAT". **Findings only** keeps just the rows that differ or
-need a look; the filter box narrows every view; **Export CSV…** saves the view on screen.
+need a look; the filter box narrows every view; **Export ▾** copies or saves the view on screen.
 
 - **Tables** - **Show** picks the setting: *Audit*, *Change tracking*, *Synapse Link*,
   *Dataverse search*, or *All settings* packed into one cell (`A C L S`, a dot where one is off).
