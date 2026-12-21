@@ -96,10 +96,7 @@ public static class CsvExporter
     /// Copy and Save always hold the same columns. Tabs and line breaks inside a value become spaces.
     /// </summary>
     public static string ToTable(IEnumerable<string> csvLines) =>
-        string.Join("\r\n", csvLines.Select(line => string.Join("\t", Fields(line).Select(Cell))));
-
-    private static string Cell(string value) =>
-        value.Replace('\t', ' ').Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ');
+        TableText.Of(csvLines.Select(line => (IReadOnlyList<string?>)Fields(line)));
 
     /// <summary>The fields of one CSV line as <see cref="Line(IEnumerable{string?})"/> wrote them, quotes undone.</summary>
     internal static List<string> Fields(string line)

@@ -103,7 +103,7 @@ public sealed class SolutionDocumenter
 
         async Task Section(string name, Func<Task> build)
         {
-            progress?.Report($"Documenting {name}...");
+            progress?.Report($"Documenting {name}…");
             try
             {
                 await build().ConfigureAwait(false);
@@ -418,7 +418,7 @@ public sealed class SolutionDocumenter
     {
         if (string.IsNullOrEmpty(value)) return string.Empty;
         var oneLine = value.Replace("\r", " ").Replace("\n", " ");
-        if (oneLine.Length > 120) oneLine = oneLine[..117] + "...";
+        if (oneLine.Length > 120) oneLine = oneLine[..119] + "…";
         return $"`{oneLine.Replace("`", "'").Replace("|", "\\|")}`";
     }
 

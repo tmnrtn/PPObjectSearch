@@ -18,8 +18,7 @@ public class EnterOpensTests
     /// </summary>
     private static readonly HashSet<string> Exempt = new(StringComparer.Ordinal)
     {
-        "CommandPaletteWindow.xaml: ResultList",
-        "ReferenceDataCompareView.xaml: ListBox of {Binding Entities}"
+        "CommandPaletteWindow.xaml: ResultList"
     };
 
     private static string FindRoot([System.Runtime.CompilerServices.CallerFilePath] string here = "")

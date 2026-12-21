@@ -12,6 +12,10 @@ public static class TableText
     public static string TabSeparated(IEnumerable<string?> header, IEnumerable<IEnumerable<string?>> rows) =>
         string.Join(Environment.NewLine, rows.Select(Line).Prepend(Line(header)));
 
+    /// <summary>Rows whose first is the header, as <see cref="TabSeparated(IEnumerable{string?}, IEnumerable{IEnumerable{string?}})"/> writes them.</summary>
+    public static string Of(IEnumerable<IReadOnlyList<string?>> rows) =>
+        string.Join(Environment.NewLine, rows.Select(Line));
+
     private static string Line(IEnumerable<string?> values) => string.Join('\t', values.Select(Cell));
 
     private static string Cell(string? value) =>

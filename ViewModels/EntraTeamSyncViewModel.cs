@@ -593,7 +593,7 @@ public sealed class EntraTeamSyncViewModel : ObservableObject, IDisposable
                 void Report()
                 {
                     row.Diagnosis = diagnosis;
-                    Status = $"Checking 'team only' users in Entra... {++done}/{targets.Count}";
+                    Status = $"Checking 'team only' users in Entra… {++done}/{targets.Count}";
                 }
 
                 // Tests have no application; there, a lock does the dispatcher's job of one at a time.

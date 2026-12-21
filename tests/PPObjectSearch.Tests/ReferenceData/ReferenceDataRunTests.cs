@@ -44,7 +44,7 @@ public class ReferenceDataRunTests
     };
 
     private static readonly string[] MissingTableSkipped = ["new_missing: skipped - Not in the source environment."];
-    private static readonly string[] ProgressPerStep = ["new_thing: reading metadata...", "new_thing: reading rows...", "new_missing: reading metadata..."];
+    private static readonly string[] ProgressPerStep = ["new_thing: reading metadata…", "new_thing: reading rows…", "new_missing: reading metadata…"];
 
     [Fact]
     public async Task Each_enabled_table_is_planned_read_and_compared()

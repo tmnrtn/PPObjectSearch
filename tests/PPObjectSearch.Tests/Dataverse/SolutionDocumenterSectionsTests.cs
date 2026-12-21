@@ -214,8 +214,8 @@ public class SolutionDocumenterSectionsTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Build(handler, [], new DocumentationOptions { Processes = false, PluginsAndApis = false, Integrations = false, DataVolumes = false, ExecutionVolumes = false }, new SyncProgress(progress)));
 
         Assert.Equal(
-            ["Documenting tables...", "Documenting cloud flows...", "Documenting environment variables...", "Documenting plug-in steps...",
-             "Documenting security roles...", "Documenting dependencies..."],
+            ["Documenting tables…", "Documenting cloud flows…", "Documenting environment variables…", "Documenting plug-in steps…",
+             "Documenting security roles…", "Documenting dependencies…"],
             progress);
     }
 

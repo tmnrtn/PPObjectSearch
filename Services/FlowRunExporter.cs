@@ -91,7 +91,7 @@ public sealed class FlowRunExporter
 
         if (_run.Trigger is { } trigger)
         {
-            _progress?.Report("Exporting the run - the trigger...");
+            _progress?.Report("Exporting the run - the trigger…");
             writer.WritePropertyName("trigger");
             await WriteStepAsync(writer, trigger, places.GetValueOrDefault(trigger.Name)).ConfigureAwait(false);
         }
@@ -100,7 +100,7 @@ public sealed class FlowRunExporter
         for (var i = 0; i < steps.Count; i++)
         {
             _ct.ThrowIfCancellationRequested();
-            _progress?.Report($"Exporting the run - step {i + 1:N0} of {steps.Count:N0}...");
+            _progress?.Report($"Exporting the run - step {i + 1:N0} of {steps.Count:N0}…");
 
             await WriteStepAsync(writer, _run.Actions[steps[i]], places.GetValueOrDefault(steps[i])).ConfigureAwait(false);
             await writer.FlushAsync(_ct).ConfigureAwait(false);

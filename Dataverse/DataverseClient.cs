@@ -271,7 +271,7 @@ public sealed partial class DataverseClient : IDisposable
         var trimmed = body.TrimStart();
         if (trimmed.StartsWith('<')) return "the server returned an HTML error page.";
 
-        return body.Length > 300 ? body[..300] + "..." : body;
+        return body.Length > 300 ? body[..300] + "…" : body;
     }
 
     public async Task<string> WhoAmIAsync(CancellationToken ct = default)

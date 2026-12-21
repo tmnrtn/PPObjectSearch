@@ -185,6 +185,6 @@ public sealed class CsvExporterTests : IDisposable
             CsvExporter.Line("two\nlines", "tab\there")
         };
 
-        Assert.Equal("Name\tNote\r\nSmith, Jo\tsaid \"hi\"\r\ntwo lines\ttab here", CsvExporter.ToTable(lines));
+        Assert.Equal(string.Join(Environment.NewLine, "Name\tNote", "Smith, Jo\tsaid \"hi\"", "two lines\ttab here"), CsvExporter.ToTable(lines));
     }
 }

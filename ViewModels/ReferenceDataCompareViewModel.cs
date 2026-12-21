@@ -1341,7 +1341,7 @@ public sealed class ReferenceDataCompareViewModel : ObservableObject, IDisposabl
     private void CopyTable()
     {
         var rows = ExportRows();
-        Status = ClipboardText.TryCopy(TabSeparated.Of(rows), out var failure)
+        Status = ClipboardText.TryCopy(Services.TableText.Of(rows), out var failure)
             ? $"Copied {rows.Count - 1:N0} line(s) as a table."
             : $"Could not copy: the clipboard is held by another application ({failure}).";
     }

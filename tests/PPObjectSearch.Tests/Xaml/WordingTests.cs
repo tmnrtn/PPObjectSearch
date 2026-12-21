@@ -13,19 +13,6 @@ public partial class WordingTests
     [GeneratedRegex(@"\b(?:Text|Content|ToolTip|Header|Title|core:Ui\.Placeholder|core:Ui\.InlineLabel)=""([^""{]*)""")]
     private static partial Regex ShownText();
 
-    /// <summary>
-    /// Files that still put "..." on screen and belong to another change, which is to fix them and
-    /// take them off this list.
-    /// </summary>
-    private static readonly HashSet<string> NotYetFixed = new(StringComparer.Ordinal)
-    {
-        "ViewModels/EntraTeamSyncViewModel.cs",
-        "Services/FlowRunExporter.cs",
-        "Services/FlowDesignParser.cs",
-        "Services/ReferenceDataRun.cs",
-        "Services/SolutionDocumenter.cs"
-    };
-
     private static string FindRoot([System.Runtime.CompilerServices.CallerFilePath] string here = "")
     {
         for (var dir = new DirectoryInfo(Path.GetDirectoryName(here)!); dir is not null; dir = dir.Parent)
@@ -54,11 +41,10 @@ public partial class WordingTests
     public void Strings_in_code_use_the_ellipsis_character()
     {
         var root = FindRoot();
-        var dots = new[] { "ViewModels", "Views", "Services" }
+        var dots = new[] { "ViewModels", "Views", "Services", "Dataverse" }
             .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root, folder), "*.cs", SearchOption.AllDirectories))
             .Where(f => IsSource(root, f))
             .Select(f => (File: Relative(root, f), Literals: StringLiterals(File.ReadAllText(f))))
-            .Where(file => !NotYetFixed.Contains(file.File))
             .SelectMany(file => file.Literals
                 .Where(literal => literal.Text.Contains("...", StringComparison.Ordinal))
                 .Select(literal => $"{file.File}:{literal.Line}: {literal.Text}"))

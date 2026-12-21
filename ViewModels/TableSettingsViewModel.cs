@@ -756,7 +756,7 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
     internal IReadOnlyList<string> ExportLines() => ExportRows().Select(row => CsvExporter.Line(row)).ToList();
 
     /// <summary>The current view as a tab-separated table with its header - what Copy puts on the clipboard.</summary>
-    internal string ExportTable() => TabSeparated.Of(ExportRows());
+    internal string ExportTable() => Services.TableText.Of(ExportRows());
 
     /// <summary>The current view's cells, header first: one source for the CSV and the copied table.</summary>
     private List<string?[]> ExportRows()
