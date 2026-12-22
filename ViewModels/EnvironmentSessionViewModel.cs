@@ -1276,7 +1276,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
     }
 
     /// <summary>Ticked solutions the last read of the solution list no longer found, by unique name.</summary>
-    private IReadOnlyList<string> _missingSolutions = [];
+    private List<string> _missingSolutions = [];
 
     /// <summary>
     /// F5: the solution list read again - a solution imported or created since connecting appears,
