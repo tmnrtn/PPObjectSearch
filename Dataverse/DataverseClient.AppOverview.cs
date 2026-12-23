@@ -695,7 +695,7 @@ public sealed partial class DataverseClient
     /// Which of the app's roles would not show the item on their own, and what they lack - one note
     /// for each thing lacked, or a problem when none of them shows it.
     /// </summary>
-    private static IEnumerable<OverviewNote> HiddenNotes(IReadOnlyList<OverviewNeed> needs, IReadOnlyList<(string Role, IReadOnlySet<string> Privileges)>? roles)
+    private static IEnumerable<OverviewNote> HiddenNotes(List<OverviewNeed> needs, IReadOnlyList<(string Role, IReadOnlySet<string> Privileges)>? roles)
     {
         if (needs.Count == 0 || roles is not { Count: > 0 }) yield break;
 
