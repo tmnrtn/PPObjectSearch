@@ -348,7 +348,7 @@ public sealed class ReferenceEntitySettingsViewModel : ObservableObject
     /// Space on the grid: the rows selected are all compared, or - when they all are already -
     /// none of them is. One row is the usual case; several flip together rather than each its own way.
     /// </summary>
-    public void ToggleCompared(IReadOnlyCollection<ColumnChoice> rows)
+    public static void ToggleCompared(IReadOnlyCollection<ColumnChoice> rows)
     {
         if (rows.Count == 0) return;
 

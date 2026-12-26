@@ -70,15 +70,15 @@ public class ReferenceEntitySettingsViewModelTests
         first.IsCompared = true;
         second.IsCompared = false;
 
-        vm.ToggleCompared([first, second]);
+        ReferenceEntitySettingsViewModel.ToggleCompared([first, second]);
         Assert.True(first.IsCompared);
         Assert.True(second.IsCompared);
 
-        vm.ToggleCompared([first, second]);
+        ReferenceEntitySettingsViewModel.ToggleCompared([first, second]);
         Assert.False(first.IsCompared);
         Assert.False(second.IsCompared);
 
-        vm.ToggleCompared([]);
+        ReferenceEntitySettingsViewModel.ToggleCompared([]);
         Assert.False(first.IsCompared);
     }
 
