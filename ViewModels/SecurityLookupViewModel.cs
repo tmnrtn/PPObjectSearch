@@ -191,25 +191,39 @@ public sealed class SecurityLookupViewModel : ObservableObject, IDisposable
     };
 
     /// <summary>Why the tab's list is empty and what to change - shown in its place.</summary>
-    public string EmptyHeading => IsBusy ? "Looking this up…"
-        : LoadError.Length > 0 ? "Not looked up"
-        : _reads.TryGetValue(Tab, out var read) ? read.EmptyHeading : Tab switch
+    public string EmptyHeading
     {
-        SecurityLookupTab.WhoCan => "Who can do it?",
-        SecurityLookupTab.Effective => "Choose a user",
-        SecurityLookupTab.SecuredColumn => "Who sees a secured column?",
-        _ => "Choose two roles"
-    };
+        get
+        {
+            if (IsBusy) return "Looking this up…";
+            if (LoadError.Length > 0) return "Not looked up";
+            if (_reads.TryGetValue(Tab, out var read)) return read.EmptyHeading;
+            return Tab switch
+            {
+                SecurityLookupTab.WhoCan => "Who can do it?",
+                SecurityLookupTab.Effective => "Choose a user",
+                SecurityLookupTab.SecuredColumn => "Who sees a secured column?",
+                _ => "Choose two roles"
+            };
+        }
+    }
 
-    public string EmptyText => IsBusy ? Status
-        : LoadError.Length > 0 ? LoadError
-        : _reads.TryGetValue(Tab, out var read) ? read.EmptyText : Tab switch
+    public string EmptyText
     {
-        SecurityLookupTab.WhoCan => "Choose a privilege and a table above, then Look up.",
-        SecurityLookupTab.Effective => "Pick a user above, then Show - the widest depth across every role they hold, directly and through their teams.",
-        SecurityLookupTab.SecuredColumn => "Enter a table and a column above, then Look up.",
-        _ => "Pick a role on each side - in one environment or two - then Compare."
-    };
+        get
+        {
+            if (IsBusy) return Status;
+            if (LoadError.Length > 0) return LoadError;
+            if (_reads.TryGetValue(Tab, out var read)) return read.EmptyText;
+            return Tab switch
+            {
+                SecurityLookupTab.WhoCan => "Choose a privilege and a table above, then Look up.",
+                SecurityLookupTab.Effective => "Pick a user above, then Show - the widest depth across every role they hold, directly and through their teams.",
+                SecurityLookupTab.SecuredColumn => "Enter a table and a column above, then Look up.",
+                _ => "Pick a role on each side - in one environment or two - then Compare."
+            };
+        }
+    }
 
     private static string Plural(int count, string word) => $"{count:N0} {word}{(count == 1 ? string.Empty : "s")}";
 

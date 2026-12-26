@@ -81,8 +81,11 @@ public sealed class OverviewCheck(IReadOnlyList<string?> row, IReadOnlyList<stri
 
     /// <summary>The issue, short when the components it needs are listed below it.</summary>
     public string Issue { get; } = needed.Count > 0
-        ? $"Needs {(needed.Count == 1 ? "a component" : $"{needed.Count:N0} components")} the app does not include."
+        ? $"Needs {ComponentsText(needed.Count)} the app does not include."
         : row.ElementAtOrDefault(1) ?? string.Empty;
+
+    /// <summary>"a component", "3 components".</summary>
+    private static string ComponentsText(int count) => count == 1 ? "a component" : $"{count:N0} components";
 
     public string Where { get; } = row.ElementAtOrDefault(2) ?? "—";
 
@@ -265,16 +268,7 @@ public sealed class OverviewTreePart : OverviewPart
             line.UserNote = missing.Count > 0 ? $"Hidden for {userName} - no {SitemapReader.JoinAnd(missing)}" : null;
         }
 
-        // A group shows only with an item in it, and an area only with a group.
-        for (var depth = 1; depth >= 0; depth--)
-        {
-            for (var i = 0; i < Lines.Count; i++)
-            {
-                if (Lines[i].Depth != depth) continue;
-                var children = Lines.Skip(i + 1).TakeWhile(l => l.Depth > depth).Where(l => l.Depth == depth + 1).ToList();
-                Lines[i].IsHiddenForUser = children.Count > 0 && children.All(c => c.IsHiddenForUser);
-            }
-        }
+        HideEmptyParents();
 
         var items = Lines.Where(l => l.Depth == 2).ToList();
         var status = $"{userName} sees {items.Count(l => !l.IsHiddenForUser):N0} of {items.Count:N0} items.";
@@ -289,6 +283,20 @@ public sealed class OverviewTreePart : OverviewPart
         }
 
         return status;
+    }
+
+    /// <summary>A group shows only with an item in it, and an area only with a group.</summary>
+    private void HideEmptyParents()
+    {
+        for (var depth = 1; depth >= 0; depth--)
+        {
+            for (var i = 0; i < Lines.Count; i++)
+            {
+                if (Lines[i].Depth != depth) continue;
+                var children = Lines.Skip(i + 1).TakeWhile(l => l.Depth > depth).Where(l => l.Depth == depth + 1).ToList();
+                Lines[i].IsHiddenForUser = children.Count > 0 && children.TrueForAll(c => c.IsHiddenForUser);
+            }
+        }
     }
 }
 

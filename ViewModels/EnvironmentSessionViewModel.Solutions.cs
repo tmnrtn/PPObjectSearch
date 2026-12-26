@@ -148,7 +148,7 @@ public sealed partial class EnvironmentSessionViewModel
     /// After the solution list is read: the ticked solutions found again by unique name. One no
     /// longer in the environment - or now the picked one, or the default - drops out.
     /// </summary>
-    private IReadOnlyList<string> RestoreMoreSolutions()
+    private List<string> RestoreMoreSolutions()
     {
         var found = new List<SolutionInfo>();
         var missing = new List<string>();

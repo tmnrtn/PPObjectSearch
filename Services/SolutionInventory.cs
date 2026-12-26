@@ -401,7 +401,7 @@ internal sealed class SolutionInventory
         var counted = _environmentWide ? tables.Where(IsCountable) : custom.Concat(extended).Select(r => r.Table);
         var counts = await _client.GetRecordCountsAsync(counted.Select(t => t.LogicalName), ct).ConfigureAwait(false);
         long? Records(InventoryTable t) => counts.TryGetValue(t.LogicalName, out var n) ? n : null;
-        string Shown(long? n) => n is { } v ? $"{v:N0}" : string.Empty;
+        static string Shown(long? n) => n is { } v ? $"{v:N0}" : string.Empty;
 
         var md = new StringBuilder().AppendLine("# Data volumes").AppendLine()
             .AppendLine("Record counts are Dataverse's stored snapshot (RetrieveTotalRecordCount), refreshed about daily. " +

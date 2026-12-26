@@ -52,7 +52,7 @@ public sealed class ToolbarPanel : Panel
         if (rows.Count == 0) return new Size(0, 0);
 
         var width = double.IsInfinity(availableSize.Width) ? rows.Max(r => r.Width) : availableSize.Width;
-        return new Size(width, Height(rows));
+        return new Size(width, TotalHeight(rows));
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -79,7 +79,7 @@ public sealed class ToolbarPanel : Panel
     private static double Natural(UIElement child) =>
         GetFill(child) && child is FrameworkElement { MinWidth: > 0 } element ? element.MinWidth : child.DesiredSize.Width;
 
-    private double Height(List<Row> rows) =>
+    private double TotalHeight(List<Row> rows) =>
         rows.Count == 0 ? 0 : rows.Sum(r => r.Height) + RowSpacing * (rows.Count - 1);
 
     /// <summary>The children, visible ones only, broken into rows no wider than <paramref name="width"/>.</summary>

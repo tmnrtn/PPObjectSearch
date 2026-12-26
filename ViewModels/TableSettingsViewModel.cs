@@ -69,6 +69,7 @@ public sealed class FolderChoice : ObservableObject
 public sealed class TableSettingsViewModel : ObservableObject, IDisposable
 {
     private const string TableHeader = "Table";
+    private const string TableNoun = "table";
 
     private readonly AppSettings _settings;
     private readonly Action<AppSettings> _save;
@@ -370,7 +371,7 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
     /// <summary>The status bar's right side: what the current view lists.</summary>
     public string CountLabel => !HasResults ? string.Empty : SelectedTab switch
     {
-        TableSettingsTab.Tables => Count(TableRows.Count, "table"),
+        TableSettingsTab.Tables => Count(TableRows.Count, TableNoun),
         TableSettingsTab.Columns => Count(ColumnRows.Count, "column"),
         TableSettingsTab.Gaps => Count(GapMatrixRows.Count, "unaudited column"),
         TableSettingsTab.Links => Count(LinkRows.Count, "linked table"),
@@ -503,8 +504,8 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
             Rebuild();
 
             Problems = string.Join("\n", snapshots.SelectMany(s => s.Problems.Select(p => $"{s.Environment}: {p}")));
-            ReadSummary = $"Read {Count(tables.Count, "table")} in {Count(snapshots.Length, "environment")} in " +
-                          $"{clock.Elapsed.TotalSeconds:0.0} s: {Count(TableFindings, "table")} differ" +
+            ReadSummary = $"Read {Count(tables.Count, TableNoun)} in {Count(snapshots.Length, "environment")} in " +
+                          $"{clock.Elapsed.TotalSeconds:0.0} s: {Count(TableFindings, TableNoun)} differ" +
                           (TableFindings == 1 ? "s" : string.Empty) +
                           $", {Count(GapCount, "unaudited column")}, {Count(LinkProblems + SearchProblems, "sync problem")}";
             Status = string.Empty;
@@ -693,7 +694,7 @@ public sealed class TableSettingsViewModel : ObservableObject, IDisposable
             TableSettingsTab.Links => $"{Count(hidden, "linked table")} without problems hidden",
             TableSettingsTab.Search => $"{Count(hidden, "indexed table")} without problems hidden",
             TableSettingsTab.Environments => $"{Count(hidden, "setting")} without findings hidden",
-            _ => $"{Count(hidden, "table")} without findings hidden"
+            _ => $"{Count(hidden, TableNoun)} without findings hidden"
         };
     }
 

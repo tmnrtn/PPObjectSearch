@@ -105,13 +105,18 @@ public static class CsvExporter
         var field = new StringBuilder();
         var quoted = false;
 
-        for (var i = 0; i < line.Length; i++)
+        var i = 0;
+        while (i < line.Length)
         {
             var c = line[i];
-            if (quoted && c == '"' && i + 1 < line.Length && line[i + 1] == '"') { field.Append('"'); i++; }
+            // A doubled quote inside quotes is one quote, and takes both characters.
+            var escapedQuote = quoted && c == '"' && i + 1 < line.Length && line[i + 1] == '"';
+            if (escapedQuote) field.Append('"');
             else if (c == '"') quoted = !quoted;
             else if (c == ',' && !quoted) { fields.Add(field.ToString()); field.Clear(); }
             else field.Append(c);
+
+            i += escapedQuote ? 2 : 1;
         }
 
         fields.Add(field.ToString());

@@ -16,7 +16,7 @@ public static class Log
 {
     private const int KeepDays = 14;
 
-    private static readonly object Sync = new();
+    private static readonly Lock Sync = new();
     private static bool _pruned;
 
     public static string Folder { get; } = Path.Combine(AppPaths.DataDirectory, "logs");

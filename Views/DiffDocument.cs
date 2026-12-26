@@ -29,6 +29,9 @@ public static class DiffDocument
     /// <summary>Roughly one monospace character at the document's font size.</summary>
     private const double CharWidth = 7.5;
 
+    /// <summary>The theme brush for line numbers and notes.</summary>
+    private const string MutedBrush = "Muted";
+
     /// <summary>
     /// Each line is a paragraph with its own elements, and a FlowDocument does not virtualise, so
     /// a diff is drawn up to this many rows and says how many more there are - a definition of tens
@@ -97,14 +100,14 @@ public static class DiffDocument
                 Margin = new Thickness(GutterWidth, 4, 0, 0),
                 FontStyle = FontStyles.Italic
             };
-            more.SetResourceReference(TextElement.ForegroundProperty, "Muted");
+            more.SetResourceReference(TextElement.ForegroundProperty, MutedBrush);
             document.Blocks.Add(more);
         }
 
         if (document.Blocks.Count == 0)
         {
             var empty = new Paragraph(new Run("(no value)")) { Margin = new Thickness(GutterWidth, 0, 0, 0), FontStyle = FontStyles.Italic };
-            empty.SetResourceReference(TextElement.ForegroundProperty, "Muted");
+            empty.SetResourceReference(TextElement.ForegroundProperty, MutedBrush);
             document.Blocks.Add(empty);
         }
 
@@ -141,7 +144,7 @@ public static class DiffDocument
 
         if (lineBrush is null)
         {
-            paragraph.SetResourceReference(TextElement.ForegroundProperty, "Muted");
+            paragraph.SetResourceReference(TextElement.ForegroundProperty, MutedBrush);
         }
         else
         {
@@ -175,7 +178,7 @@ public static class DiffDocument
             TextAlignment = TextAlignment.Right,
             FontSize = 11
         };
-        number.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        number.SetResourceReference(TextBlock.ForegroundProperty, MutedBrush);
 
         var marker = new TextBlock
         {

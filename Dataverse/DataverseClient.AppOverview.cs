@@ -32,6 +32,11 @@ internal sealed record SitemapContext
 public sealed partial class DataverseClient
 {
     private const string NoneChosen = " (none chosen)";
+    private const string WebResourceIdColumn = "webresourceid";
+    private const string ChartKind = "Chart";
+    private const string ProcessFlowKind = "Business process flow";
+    private const string DashboardKind = "Dashboard";
+    private const string WarningSeverity = "Warning";
 
     /// <summary>A component of an app as the Overview names it.</summary>
     private sealed record AppComponent(int Type, Guid ObjectId, string Kind, string Name, string? Table);
@@ -48,9 +53,9 @@ public sealed partial class DataverseClient
         public List<(Guid Id, string Name)>? Roles { get; set; }
         public List<(string Role, IReadOnlySet<string> Privileges)>? RolePrivileges { get; set; }
         public IReadOnlyList<OverviewTreeLine>? Sitemap { get; set; }
-        public List<IReadOnlyList<string?>>? CheckerIssues { get; set; }
+        public List<IReadOnlyList<string?>>? CheckerIssueRows { get; set; }
         /// <summary>For each checker issue, the components it needs that the app does not include - all of them.</summary>
-        public List<IReadOnlyList<string>>? CheckerNeeded { get; set; }
+        public List<IReadOnlyList<string>>? CheckerNeededRows { get; set; }
         public OverviewTable? Commands { get; set; }
         public OverviewTable? Settings { get; set; }
         public OverviewTable? Scripts { get; set; }
@@ -132,7 +137,7 @@ public sealed partial class DataverseClient
         overview.Properties.Add(new("Featured", YesNo(JsonHelper.GetBool(row, "isfeatured"))));
 
         // The icon and welcome page are web resources, named by id.
-        var icon = ParseGuid(JsonHelper.GetString(row, "webresourceid"));
+        var icon = ParseGuid(JsonHelper.GetString(row, WebResourceIdColumn));
         var welcome = ParseGuid(JsonHelper.GetString(row, "welcomepageid"));
         var names = await WebResourceNamesAsync([icon, welcome], overview, ct).ConfigureAwait(false);
         overview.Properties.Add(new("Icon", icon is { } i ? names.GetValueOrDefault(i, i.ToString()) : null));
@@ -168,11 +173,9 @@ public sealed partial class DataverseClient
         try
         {
             var rows = await ReadRowsAsync(
-                EnvironmentUrl + ApiPath + "webresourceset?$select=webresourceid,name,displayname&$filter=" + InFilter("webresourceid", wanted.Select(w => w.ToString())),
-                row => ParseGuid(JsonHelper.GetString(row, "webresourceid")) is { } id
-                    ? Tuple.Create(id, JsonHelper.GetString(row, "displayname") is { Length: > 0 } display
-                        ? $"{display} ({JsonHelper.GetString(row, "name")})"
-                        : JsonHelper.GetString(row, "name") ?? id.ToString())
+                EnvironmentUrl + ApiPath + "webresourceset?$select=webresourceid,name,displayname&$filter=" + InFilter(WebResourceIdColumn, wanted.Select(w => w.ToString())),
+                row => ParseGuid(JsonHelper.GetString(row, WebResourceIdColumn)) is { } id
+                    ? Tuple.Create(id, WebResourceName(row, id))
                     : null,
                 ct).ConfigureAwait(false);
             foreach (var (id, name) in rows) names[id] = name;
@@ -185,6 +188,12 @@ public sealed partial class DataverseClient
 
         return names;
     }
+
+    /// <summary>A web resource's display name with its name, else its name, else its id.</summary>
+    private static string WebResourceName(JsonElement row, Guid id) =>
+        JsonHelper.GetString(row, "displayname") is { Length: > 0 } display
+            ? $"{display} ({JsonHelper.GetString(row, "name")})"
+            : JsonHelper.GetString(row, "name") ?? id.ToString();
 
     /// <summary>
     /// The app-wide event handlers as event, library and function, from XML or JSON - whichever the
@@ -260,12 +269,9 @@ public sealed partial class DataverseClient
             return;
         }
 
-        foreach (var property in element.EnumerateObject())
+        foreach (var property in element.EnumerateObject().Where(p => p.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array))
         {
-            if (property.Value.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
-            {
-                JsonHandlers(property.Value, Get("eventName", "event", "name") ?? (property.Value.ValueKind == JsonValueKind.Array ? property.Name : eventName), rows, depth + 1);
-            }
+            JsonHandlers(property.Value, Get("eventName", "event", "name") ?? (property.Value.ValueKind == JsonValueKind.Array ? property.Name : eventName), rows, depth + 1);
         }
     }
 
@@ -275,10 +281,10 @@ public sealed partial class DataverseClient
     private static readonly Dictionary<int, (string Kind, string Set, string Id, string Name, string? Table)> AppComponentSources = new()
     {
         [26] = ("View", "savedqueries", "savedqueryid", "name", "returnedtypecode"),
-        [59] = ("Chart", "savedqueryvisualizations", "savedqueryvisualizationid", "name", "primaryentitytypecode"),
+        [59] = (ChartKind, "savedqueryvisualizations", "savedqueryvisualizationid", "name", "primaryentitytypecode"),
         [60] = ("Form", "systemforms", "formid", "name", "objecttypecode"),
-        [29] = ("Business process flow", "workflows", "workflowid", "name", "primaryentity"),
-        [61] = ("Web resource", "webresourceset", "webresourceid", "name", null),
+        [29] = (ProcessFlowKind, "workflows", "workflowid", "name", "primaryentity"),
+        [61] = ("Web resource", "webresourceset", WebResourceIdColumn, "name", null),
         [62] = ("Sitemap", "sitemaps", "sitemapid", "sitemapname", null),
         [300] = ("Custom page", "canvasapps", "canvasappid", "displayname", null)
     };
@@ -346,7 +352,7 @@ public sealed partial class DataverseClient
         if (!Guid.TryParse(JsonHelper.GetString(row, source.Id), out var rowId)) return null;
 
         // A dashboard is a form of type Dashboard.
-        var kind = type == 60 && JsonHelper.GetInt(row, "type") is 0 or 10 ? "Dashboard" : source.Kind;
+        var kind = type == 60 && JsonHelper.GetInt(row, "type") is 0 or 10 ? DashboardKind : source.Kind;
         var table = source.Table is null ? null : JsonHelper.GetString(row, source.Table);
         return Tuple.Create(rowId, kind, JsonHelper.GetString(row, source.Name) ?? rowId.ToString(), table);
     }
@@ -383,8 +389,8 @@ public sealed partial class DataverseClient
                 logical,
                 Chosen("Form", logical, "All forms"),
                 Chosen("View", logical, "All views"),
-                Chosen("Chart", logical, "All charts"),
-                opened is null ? null : opened.Contains(logical) ? "Yes" : "No"])
+                Chosen(ChartKind, logical, "All charts"),
+                opened?.Contains(logical) switch { null => null, true => "Yes", false => "No" }])
             .OrderBy(r => r[0], StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -410,14 +416,14 @@ public sealed partial class DataverseClient
     {
         var tables = components.Where(c => c.Kind == TableKind).Select(c => c.Table ?? c.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var rows = components
-            .Where(c => c.Kind != TableKind && (c.Kind is not ("Form" or "View" or "Chart") || c.Table is null || !tables.Contains(c.Table)))
+            .Where(c => c.Kind != TableKind && (c.Kind is not ("Form" or "View" or ChartKind) || c.Table is null || !tables.Contains(c.Table)))
             .Select(c => (IReadOnlyList<string?>)[c.Kind, c.Name, c.Table])
             .ToList();
 
-        if (!components.Any(c => c.Kind == "Dashboard")) rows.Add(["Dashboard", "All dashboards" + NoneChosen, null]);
-        if (!components.Any(c => c.Kind == "Business process flow")) rows.Add(["Business process flow", "All business process flows" + NoneChosen, null]);
+        if (!components.Exists(c => c.Kind == DashboardKind)) rows.Add([DashboardKind, "All dashboards" + NoneChosen, null]);
+        if (!components.Exists(c => c.Kind == ProcessFlowKind)) rows.Add([ProcessFlowKind, "All business process flows" + NoneChosen, null]);
 
-        var order = new[] { "Dashboard", "Business process flow", "Custom page", "Web resource", "Form", "View", "Chart", "Sitemap" };
+        var order = new[] { DashboardKind, ProcessFlowKind, "Custom page", "Web resource", "Form", "View", ChartKind, "Sitemap" };
         return new OverviewTable
         {
             Title = "Dashboards, processes and other parts",
@@ -590,34 +596,41 @@ public sealed partial class DataverseClient
 
         foreach (var entry in entries)
         {
-            var notes = new List<OverviewNote>();
-
-            if (entry.Depth < 2)
-            {
-                if (entry.Title is null) notes.Add(new(OverviewNoteKind.Classic, "No title - shown here by its id"));
-                if (entry.Classic.Count > 0) notes.Add(new(OverviewNoteKind.Classic, "Classic settings: " + string.Join(", ", entry.Classic)));
-                lines.Add(new OverviewTreeLine(entry.Depth, entry.Title ?? entry.Id, null) { Notes = notes });
-                continue;
-            }
-
-            var (fallback, opens) = Describe(entry, context);
-            if (entry.Title is null && fallback is null) notes.Add(new(OverviewNoteKind.Classic, "No title - shown here by its id"));
-
-            var needs = Needs(entry, context);
-            if (entry.Rules.Count > 0) notes.Add(new(OverviewNoteKind.Rule, $"Needs {SitemapReader.RulesText(entry.Rules)} - set on this item"));
-
-            if (entry.TargetKind == SitemapTargetKind.Table && context.AppTables is { } appTables && !appTables.Contains(entry.Target!))
-            {
-                notes.Add(new(OverviewNoteKind.Problem, $"{entry.Target} is not one of the app's tables"));
-            }
-
-            notes.AddRange(HiddenNotes(needs, context.Roles));
-            if (entry.Classic.Count > 0) notes.Add(new(OverviewNoteKind.Classic, "Classic settings: " + string.Join(", ", entry.Classic)));
-
-            lines.Add(new OverviewTreeLine(2, entry.Title ?? fallback ?? entry.Id, opens) { Notes = notes, Needs = needs });
+            lines.Add(entry.Depth < 2 ? SitemapGroupLine(entry) : SitemapItemLine(entry, context));
         }
 
         return lines;
+    }
+
+    /// <summary>An area or group of the sitemap as a line, with notes on its classic settings.</summary>
+    private static OverviewTreeLine SitemapGroupLine(SitemapEntry entry)
+    {
+        var notes = new List<OverviewNote>();
+        if (entry.Title is null) notes.Add(new(OverviewNoteKind.Classic, "No title - shown here by its id"));
+        if (entry.Classic.Count > 0) notes.Add(new(OverviewNoteKind.Classic, "Classic settings: " + string.Join(", ", entry.Classic)));
+        return new OverviewTreeLine(entry.Depth, entry.Title ?? entry.Id, null) { Notes = notes };
+    }
+
+    /// <summary>A sitemap item as a line: what it opens, the privileges it needs, and notes on its rules, the roles it is hidden from and its problems.</summary>
+    private static OverviewTreeLine SitemapItemLine(SitemapEntry entry, SitemapContext context)
+    {
+        var notes = new List<OverviewNote>();
+
+        var (fallback, opens) = Describe(entry, context);
+        if (entry.Title is null && fallback is null) notes.Add(new(OverviewNoteKind.Classic, "No title - shown here by its id"));
+
+        var needs = Needs(entry, context);
+        if (entry.Rules.Count > 0) notes.Add(new(OverviewNoteKind.Rule, $"Needs {SitemapReader.RulesText(entry.Rules)} - set on this item"));
+
+        if (entry.TargetKind == SitemapTargetKind.Table && context.AppTables is { } appTables && !appTables.Contains(entry.Target!))
+        {
+            notes.Add(new(OverviewNoteKind.Problem, $"{entry.Target} is not one of the app's tables"));
+        }
+
+        notes.AddRange(HiddenNotes(needs, context.Roles));
+        if (entry.Classic.Count > 0) notes.Add(new(OverviewNoteKind.Classic, "Classic settings: " + string.Join(", ", entry.Classic)));
+
+        return new OverviewTreeLine(2, entry.Title ?? fallback ?? entry.Id, opens) { Notes = notes, Needs = needs };
     }
 
     /// <summary>The title the app shows for an untitled item - a table's plural, a dashboard's or page's name - and what the item opens.</summary>
@@ -650,13 +663,13 @@ public sealed partial class DataverseClient
     }
 
     /// <summary>What an item needs to show: Read on the table it opens, and every privilege its rules name.</summary>
-    private static IReadOnlyList<OverviewNeed> Needs(SitemapEntry entry, SitemapContext context)
+    private static List<OverviewNeed> Needs(SitemapEntry entry, SitemapContext context)
     {
         var needs = new List<OverviewNeed>();
 
         void Add(string text, string? name)
         {
-            if (name is not null && !needs.Any(n => n.PrivilegeName.Equals(name, StringComparison.OrdinalIgnoreCase))) needs.Add(new OverviewNeed(text, name));
+            if (name is not null && !needs.Exists(n => n.PrivilegeName.Equals(name, StringComparison.OrdinalIgnoreCase))) needs.Add(new OverviewNeed(text, name));
         }
 
         if (entry.TargetKind == SitemapTargetKind.Table) Add($"Read on {entry.Target}", PrivilegeName(entry.Target!, "Read", context));
@@ -682,7 +695,7 @@ public sealed partial class DataverseClient
     /// Which of the app's roles would not show the item on their own, and what they lack - one note
     /// for each thing lacked, or a problem when none of them shows it.
     /// </summary>
-    private static IEnumerable<OverviewNote> HiddenNotes(IReadOnlyList<OverviewNeed> needs, IReadOnlyList<(string Role, IReadOnlySet<string> Privileges)>? roles)
+    private static IEnumerable<OverviewNote> HiddenNotes(List<OverviewNeed> needs, IReadOnlyList<(string Role, IReadOnlySet<string> Privileges)>? roles)
     {
         if (needs.Count == 0 || roles is not { Count: > 0 }) yield break;
 
@@ -713,8 +726,8 @@ public sealed partial class DataverseClient
     private async Task AppCheckerAsync(AppReading app, CancellationToken ct)
     {
         using var doc = await GetOneAsync($"ValidateApp(AppModuleId={app.Id})", ct).ConfigureAwait(false);
-        app.CheckerIssues = CheckerIssues(doc.RootElement);
-        app.CheckerNeeded = CheckerNeeded(doc.RootElement);
+        app.CheckerIssueRows = CheckerIssues(doc.RootElement);
+        app.CheckerNeededRows = CheckerNeeded(doc.RootElement);
     }
 
     /// <summary>For each issue, in <see cref="CheckerIssues"/>'s order, every component it needs that the app does not include.</summary>
@@ -744,20 +757,27 @@ public sealed partial class DataverseClient
             var severity = JsonHelper.GetString(issue, "ErrorType") switch
             {
                 "1" or "Error" => "Error",
-                "2" or "Warning" => "Warning",
+                "2" or WarningSeverity => WarningSeverity,
                 var other => other
             };
-            var component = JsonHelper.GetString(issue, "DisplayName");
-            if (JsonHelper.GetString(issue, "ParentEntityName") is { Length: > 0 } parent && parent != component)
-            {
-                component = component is null ? parent : $"{component} ({parent})";
-            }
 
             var message = JsonHelper.GetString(issue, "Message");
-            issues.Add([severity, string.IsNullOrWhiteSpace(message) ? RequiredMessage(issue) : message, component]);
+            issues.Add([severity, string.IsNullOrWhiteSpace(message) ? RequiredMessage(issue) : message, CheckerComponent(issue)]);
         }
 
         return issues;
+    }
+
+    /// <summary>The component a ValidateApp issue is about, with its table when it has one.</summary>
+    private static string? CheckerComponent(JsonElement issue)
+    {
+        var component = JsonHelper.GetString(issue, "DisplayName");
+        if (JsonHelper.GetString(issue, "ParentEntityName") is { Length: > 0 } parent && parent != component)
+        {
+            component = component is null ? parent : $"{component} ({parent})";
+        }
+
+        return component;
     }
 
     /// <summary>
@@ -783,9 +803,13 @@ public sealed partial class DataverseClient
     /// <summary>"Table ect_offence", "View Active cases (incident)" - a required component by type and name.</summary>
     private static string? RequiredName(JsonElement component)
     {
-        var name = JsonHelper.GetString(component, "DisplayName") is { Length: > 0 } display
-            ? display
-            : JsonHelper.GetString(component, "SchemaName") is { Length: > 0 } schema ? schema : JsonHelper.GetString(component, "ComponentId");
+        var name = JsonHelper.GetString(component, "DisplayName");
+        if (string.IsNullOrEmpty(name))
+        {
+            var schema = JsonHelper.GetString(component, "SchemaName");
+            name = string.IsNullOrEmpty(schema) ? JsonHelper.GetString(component, "ComponentId") : schema;
+        }
+
         if (name is null) return null;
 
         if (JsonHelper.GetString(component, "ParentEntityName") is { Length: > 0 } parent && !parent.Equals(name, StringComparison.OrdinalIgnoreCase))
@@ -801,19 +825,19 @@ public sealed partial class DataverseClient
     {
         // Each issue with the components it needs, so the part can list them all.
         var rows = new List<(IReadOnlyList<string?> Row, IReadOnlyList<string> Needed)>();
-        if (app.IsInactive) rows.Add((["Warning", "The app is turned off (Inactive), so no one can open it", "App"], []));
+        if (app.IsInactive) rows.Add(([WarningSeverity, "The app is turned off (Inactive), so no one can open it", "App"], []));
 
         foreach (var line in app.Sitemap ?? [])
         {
             foreach (var note in line.Notes.Where(n => n.Kind == OverviewNoteKind.Problem))
             {
-                rows.Add((["Warning", $"Navigation item: {note.Text}", $"Navigation: {line.Text}"], []));
+                rows.Add(([WarningSeverity, $"Navigation item: {note.Text}", $"Navigation: {line.Text}"], []));
             }
         }
 
-        if (app.CheckerIssues is { } issues)
+        if (app.CheckerIssueRows is { } issues)
         {
-            rows.AddRange(issues.Select((issue, i) => (issue, app.CheckerNeeded is { } needed && i < needed.Count ? needed[i] : (IReadOnlyList<string>)[])));
+            rows.AddRange(issues.Select((issue, i) => (issue, app.CheckerNeededRows is { } needed && i < needed.Count ? needed[i] : (IReadOnlyList<string>)[])));
         }
         else if (rows.Count == 0)
         {
@@ -825,7 +849,7 @@ public sealed partial class DataverseClient
         return new OverviewTable
         {
             Title = "Checks",
-            Note = app.CheckerIssues is null
+            Note = app.CheckerIssueRows is null
                 ? "The app checker could not be run, so only this tab's own checks are shown."
                 : "Dataverse's app checker - the app designer's Check - and this tab's own checks of the sitemap.",
             Columns = ["Severity", "Issue", "Component"],
