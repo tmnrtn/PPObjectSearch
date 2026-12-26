@@ -492,11 +492,12 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
 
     private string? AdminCenterUrl => MakerPortalLinkBuilder.BuildAdminCenterUrl(Owner.Session.EnvironmentId, Client.Cloud);
 
-    public string AdminCenterToolTip => AdminCenterUrl is not null
-        ? "This environment in the Power Platform admin centre, in your browser - the user's name is copied to paste into Settings > Users + permissions > Users"
-        : Owner.Session.EnvironmentId is null
-            ? "The environment id could not be resolved, so the admin centre cannot be linked to"
-            : "The admin centre is not known for this cloud";
+    public string AdminCenterToolTip => (AdminCenterUrl, Owner.Session.EnvironmentId) switch
+    {
+        ({ }, _) => "This environment in the Power Platform admin centre, in your browser - the user's name is copied to paste into Settings > Users + permissions > Users",
+        (null, null) => "The environment id could not be resolved, so the admin centre cannot be linked to",
+        _ => "The admin centre is not known for this cloud",
+    };
 
     private void OpenInAdminCenter()
     {

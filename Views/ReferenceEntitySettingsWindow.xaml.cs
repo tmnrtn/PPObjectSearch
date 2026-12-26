@@ -26,13 +26,13 @@ public partial class ReferenceEntitySettingsWindow : Window
     private void Columns_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None) return;
-        if (DataContext is not ReferenceEntitySettingsViewModel viewModel) return;
+        if (DataContext is not ReferenceEntitySettingsViewModel) return;
 
         var rows = ColumnsGrid.SelectedItems.OfType<ColumnChoice>().ToList();
         if (rows.Count == 0 && ColumnsGrid.CurrentItem is ColumnChoice current) rows.Add(current);
         if (rows.Count == 0) return;
 
-        viewModel.ToggleCompared(rows);
+        ReferenceEntitySettingsViewModel.ToggleCompared(rows);
         e.Handled = true;
     }
 }
