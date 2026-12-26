@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows.Data;
 using PPObjectSearch.Core;
 using PPObjectSearch.Dataverse;
@@ -435,6 +436,12 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
         OpenRecordCommand = new RelayCommand(_ => Owner.Session.OpenUrl(SelectedUserUrl), _ => SelectedUser is not null);
         OpenInAdminCenterCommand = new RelayCommand(_ => OpenInAdminCenter(), _ => SelectedUser is not null && AdminCenterUrl is not null);
         CopyUserIdCommand = new RelayCommand(p => CopyUserId(p as string), p => UserId(p as string) is { Length: > 0 });
+        // The pane can open a few seconds before the session resolves the environment id. Weak: the session outlives it.
+        PropertyChangedEventManager.AddHandler(Owner.Session, (_, _) =>
+        {
+            OpenInAdminCenterCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(AdminCenterToolTip));
+        }, nameof(EnvironmentSessionViewModel.EnvironmentId));
         ClearLicensesCommand = new RelayCommand(_ => ClearLicenseChoices());
         RoleAssignments.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AccessCount));
         FieldProfiles.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AccessCount));
