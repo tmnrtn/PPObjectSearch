@@ -1224,6 +1224,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
             _linkBuilder = new MakerPortalLinkBuilder(
                 environmentId, _client.EnvironmentUrl, _settings.MakerLinkTemplates, tables);
             LinksAvailable = _linkBuilder.CanBuildLinks;
+            OnPropertyChanged(nameof(EnvironmentId));
 
             Status = "Loading solutions…";
             FillSolutions(await _client.GetSolutionsAsync(cts.Token));

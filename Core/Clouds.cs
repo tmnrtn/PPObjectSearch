@@ -20,7 +20,8 @@ public sealed record Cloud(
     string? PowerAppsResource = null,
     string? PowerAppsApi = null,
     string? PlayPortal = null,
-    string? CopilotStudioPortal = null);
+    string? CopilotStudioPortal = null,
+    string? AdminPortal = null);
 
 /// <summary>
 /// The Azure side of a cloud, where an environment's Application Insights resource lives. Each
@@ -64,7 +65,8 @@ public static class Clouds
         PowerAppsResource: "https://service.powerapps.com/",
         PowerAppsApi: "https://api.powerapps.com",
         PlayPortal: "https://apps.powerapps.com",
-        CopilotStudioPortal: "https://copilotstudio.microsoft.com");
+        CopilotStudioPortal: "https://copilotstudio.microsoft.com",
+        AdminPortal: "https://admin.powerplatform.microsoft.com");
 
     /// <summary>
     /// GCC: the commercial directory and Graph, the government Power Platform services. A GCC
@@ -84,7 +86,8 @@ public static class Clouds
         PublicAzure,
         PowerAppsResource: "https://gov.service.powerapps.us/",
         PowerAppsApi: "https://gov.api.powerapps.us",
-        PlayPortal: "https://apps.gov.powerapps.us");
+        PlayPortal: "https://apps.gov.powerapps.us",
+        AdminPortal: "https://gcc.admin.powerplatform.microsoft.us");
 
     public static readonly Cloud UsGccHigh = new(
         "US Government (GCC High)",
@@ -100,7 +103,8 @@ public static class Clouds
         GovernmentAzure,
         PowerAppsResource: "https://high.service.powerapps.us/",
         PowerAppsApi: "https://high.api.powerapps.us",
-        PlayPortal: "https://apps.high.powerapps.us");
+        PlayPortal: "https://apps.high.powerapps.us",
+        AdminPortal: "https://high.admin.powerplatform.microsoft.us");
 
     public static readonly Cloud UsDod = new(
         "US Government (DoD)",
@@ -116,7 +120,8 @@ public static class Clouds
         GovernmentAzure,
         PowerAppsResource: "https://service.apps.appsplatform.us/",
         PowerAppsApi: "https://api.apps.appsplatform.us",
-        PlayPortal: "https://play.apps.appsplatform.us");
+        PlayPortal: "https://play.apps.appsplatform.us",
+        AdminPortal: "https://admin.appsplatform.us");
 
     public static readonly Cloud China = new(
         "China (21Vianet)",

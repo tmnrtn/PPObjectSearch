@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows.Data;
 using PPObjectSearch.Core;
 using PPObjectSearch.Dataverse;
@@ -433,7 +434,14 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
             _ => { if (SelectedUser is { } user) Owner.Session.OpenSecurityLookup(user); },
             _ => SelectedUser is not null);
         OpenRecordCommand = new RelayCommand(_ => Owner.Session.OpenUrl(SelectedUserUrl), _ => SelectedUser is not null);
+        OpenInAdminCenterCommand = new RelayCommand(_ => OpenInAdminCenter(), _ => SelectedUser is not null && AdminCenterUrl is not null);
         CopyUserIdCommand = new RelayCommand(p => CopyUserId(p as string), p => UserId(p as string) is { Length: > 0 });
+        // The pane can open a few seconds before the session resolves the environment id. Weak: the session outlives it.
+        PropertyChangedEventManager.AddHandler(Owner.Session, (_, _) =>
+        {
+            OpenInAdminCenterCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(AdminCenterToolTip));
+        }, nameof(EnvironmentSessionViewModel.EnvironmentId));
         ClearLicensesCommand = new RelayCommand(_ => ClearLicenseChoices());
         RoleAssignments.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AccessCount));
         FieldProfiles.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AccessCount));
@@ -475,6 +483,31 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
 
     internal string? SelectedUserUrl =>
         SelectedUser is { } user ? TableDataViewModel.RecordUrl(Client.EnvironmentUrl, "systemuser", user.SystemUserId) : null;
+
+    /// <summary>
+    /// The environment in the Power Platform admin centre, with the selected user's name copied for
+    /// its user search: the admin centre has no documented link to one user.
+    /// </summary>
+    public RelayCommand OpenInAdminCenterCommand { get; }
+
+    private string? AdminCenterUrl => MakerPortalLinkBuilder.BuildAdminCenterUrl(Owner.Session.EnvironmentId, Client.Cloud);
+
+    public string AdminCenterToolTip => AdminCenterUrl is not null
+        ? "This environment in the Power Platform admin centre, in your browser - the user's name is copied to paste into Settings > Users + permissions > Users"
+        : Owner.Session.EnvironmentId is null
+            ? "The environment id could not be resolved, so the admin centre cannot be linked to"
+            : "The admin centre is not known for this cloud";
+
+    private void OpenInAdminCenter()
+    {
+        if (SelectedUser is not { } user || AdminCenterUrl is not { } url) return;
+
+        var name = string.IsNullOrWhiteSpace(user.DomainName) ? user.FullName : user.DomainName;
+        Status = ClipboardText.TryCopy(name, out var failure)
+            ? $"Opened the admin centre and copied {name} - paste it into Users + permissions > Users"
+            : $"Opened the admin centre, but could not copy {name}: {failure}";
+        Owner.Session.OpenUrl(url);
+    }
 
     public ObservableCollection<UserInfo> Items { get; } = new();
     public ListCollectionView View { get; }
@@ -844,6 +877,8 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
             OwnedRecordsCommand.RaiseCanExecuteChanged();
             EffectiveAccessCommand.RaiseCanExecuteChanged();
             OpenRecordCommand.RaiseCanExecuteChanged();
+            OpenInAdminCenterCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(AdminCenterToolTip));
             CopyUserIdCommand.RaiseCanExecuteChanged();
             Owner.Work.Track(LoadDetailsAsync(value));
             ShowLicensesFor(value);

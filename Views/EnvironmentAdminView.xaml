@@ -468,6 +468,8 @@
                                                         ToolTip="Count the records this user owns, table by table - not those owned by their teams" />
                                                 <Button Style="{StaticResource SmallButton}" Content="Open in Power Apps ↗" Margin="0,0,6,4" Command="{Binding OpenRecordCommand}"
                                                         ToolTip="The user's record in the environment, in your browser - Manage Roles there assigns their security roles" />
+                                                <Button Style="{StaticResource SmallButton}" Content="Open in admin centre ↗" Margin="0,0,6,4" Command="{Binding OpenInAdminCenterCommand}"
+                                                        ToolTip="{Binding AdminCenterToolTip}" ToolTipService.ShowOnDisabled="True" />
                                             </WrapPanel>
                                         </StackPanel>
 
