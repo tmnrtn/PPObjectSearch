@@ -8,9 +8,25 @@
         MinHeight="360" MinWidth="460"
         WindowStartupLocation="CenterOwner">
 
+    <Window.Resources>
+        <!-- The row the keyboard is on: an Accent ring inside the row, so neighbours do not clip it.
+             Keyboard focus only - a click shows no ring - and the tick is left as it is. -->
+        <Style x:Key="RowFocusRing">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Rectangle Margin="2,1" RadiusX="4" RadiusY="4" StrokeThickness="2"
+                                   Stroke="{DynamicResource Accent}" SnapsToDevicePixels="True" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <Border Style="{StaticResource WindowBody}">
         <Grid>
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
@@ -62,7 +78,10 @@
                            Visibility="{Binding SolutionProblem, Converter={StaticResource EmptyToCollapsed}}" />
             </Grid>
 
-            <ListBox Grid.Row="1" ItemsSource="{Binding ItemsView}"
+            <!-- Managed tables the search also matches, which Hide managed keeps out of the list. -->
+            <ContentControl Grid.Row="1" Style="{StaticResource Notice}" Margin="16,0,16,10" />
+
+            <ListBox Grid.Row="2" ItemsSource="{Binding ItemsView}"
                      BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0"
                      VirtualizingPanel.IsVirtualizing="True"
                      VirtualizingPanel.VirtualizationMode="Recycling">
@@ -70,7 +89,7 @@
                     <Style TargetType="ListBoxItem">
                         <Setter Property="Foreground" Value="{DynamicResource Text}" />
                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource RowFocusRing}" />
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="ListBoxItem">
@@ -130,7 +149,7 @@
                 </ListBox.ItemTemplate>
             </ListBox>
 
-            <Border Grid.Row="2" Style="{StaticResource Footer}">
+            <Border Grid.Row="3" Style="{StaticResource Footer}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

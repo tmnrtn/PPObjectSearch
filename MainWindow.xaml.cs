@@ -26,9 +26,18 @@ public partial class MainWindow : Window
         _shell.AiWorkspace.ReadView = ReadForAi;
         _shell.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(ShellViewModel.IsAiPanelOpen)) SizeAiColumn();
+            if (e.PropertyName == nameof(ShellViewModel.IsAiPanelOpen))
+            {
+                SizeAiColumn();
+                FoldSidebarForAi();
+            }
+            else if (e.PropertyName == nameof(ShellViewModel.IsSidebarCollapsed))
+            {
+                SizeSidebarColumn();
+            }
         };
         SizeAiColumn();
+        SizeSidebarColumn();
 
         // The tab chosen - by click, Ctrl+Tab or the list of every screen - scrolls into view.
         _shell.Screens.PropertyChanged += (_, e) =>
@@ -56,6 +65,35 @@ public partial class MainWindow : Window
 
     private void SizeAiColumn() =>
         AiColumn.Width = _shell.IsAiPanelOpen ? new GridLength(_aiWidth) : new GridLength(0);
+
+    /// <summary>The sidebar's width: the full list, or the 48px rail it folds to.</summary>
+    private void SizeSidebarColumn() =>
+        SidebarColumn.Width = new GridLength(_shell.IsSidebarCollapsed ? 48 : 232);
+
+    /// <summary>The sidebar was folded because Ask AI opened, so it opens again when Ask AI closes.</summary>
+    private bool _foldedForAi;
+
+    /// <summary>
+    /// Below this width, opening Ask AI folds the sidebar: beside a 380px panel and the full sidebar,
+    /// a screen would get under 700px, less than most screens' toolbars need.
+    /// </summary>
+    internal const double FoldSidebarBelow = 1440;
+
+    /// <summary>Folds the sidebar while Ask AI is open in a narrow window, and opens it again after.</summary>
+    private void FoldSidebarForAi()
+    {
+        if (_shell.IsAiPanelOpen)
+        {
+            if (_shell.IsSidebarCollapsed || ActualWidth >= FoldSidebarBelow) return;
+            _foldedForAi = true;
+            _shell.IsSidebarCollapsed = true;
+        }
+        else if (_foldedForAi)
+        {
+            _foldedForAi = false;
+            _shell.IsSidebarCollapsed = false;
+        }
+    }
 
     private void AiSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
     {

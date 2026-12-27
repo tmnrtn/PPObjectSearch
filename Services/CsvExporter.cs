@@ -89,4 +89,37 @@ public static class CsvExporter
     }
 
     private static readonly char[] QuoteTriggers = { ',', '"', '\n', '\r' };
+
+    /// <summary>
+    /// The same rows as a table to paste: tab-separated, one row a line, so a spreadsheet or a
+    /// Teams or email table takes them cell by cell. Built from the CSV lines an export writes, so
+    /// Copy and Save always hold the same columns. Tabs and line breaks inside a value become spaces.
+    /// </summary>
+    public static string ToTable(IEnumerable<string> csvLines) =>
+        TableText.Of(csvLines.Select(line => (IReadOnlyList<string?>)Fields(line)));
+
+    /// <summary>The fields of one CSV line as <see cref="Line(IEnumerable{string?})"/> wrote them, quotes undone.</summary>
+    internal static List<string> Fields(string line)
+    {
+        var fields = new List<string>();
+        var field = new StringBuilder();
+        var quoted = false;
+
+        var i = 0;
+        while (i < line.Length)
+        {
+            var c = line[i];
+            // A doubled quote inside quotes is one quote, and takes both characters.
+            var escapedQuote = quoted && c == '"' && i + 1 < line.Length && line[i + 1] == '"';
+            if (escapedQuote) field.Append('"');
+            else if (c == '"') quoted = !quoted;
+            else if (c == ',' && !quoted) { fields.Add(field.ToString()); field.Clear(); }
+            else field.Append(c);
+
+            i += escapedQuote ? 2 : 1;
+        }
+
+        fields.Add(field.ToString());
+        return fields;
+    }
 }

@@ -15,6 +15,10 @@ namespace PPObjectSearch.Views;
 /// </summary>
 public sealed class ScreenWindow : Window
 {
+    /// <summary>The smallest a screen window goes when its view names no minimum of its own.</summary>
+    internal const double DefaultMinWidth = 720;
+    internal const double DefaultMinHeight = 480;
+
     public ScreenWindow(OpenScreen screen, ScreenView view)
     {
         Screen = screen;
@@ -24,8 +28,9 @@ public sealed class ScreenWindow : Window
 
         Width = view.WindowWidth;
         Height = view.WindowHeight;
-        MinWidth = view.WindowMinWidth;
-        MinHeight = view.WindowMinHeight;
+        // A screen that names no minimum still gets one, so its window cannot be dragged to nothing.
+        MinWidth = view.WindowMinWidth > 0 ? view.WindowMinWidth : DefaultMinWidth;
+        MinHeight = view.WindowMinHeight > 0 ? view.WindowMinHeight : DefaultMinHeight;
 
         // Code that finds a screen's window by its view model still finds this one.
         DataContext = view.DataContext;

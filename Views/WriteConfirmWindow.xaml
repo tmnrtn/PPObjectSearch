@@ -31,7 +31,7 @@
                 </ItemsControl>
                 <TextBlock x:Name="Caveat" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,12,0,0"
                            Visibility="Collapsed" />
-                <TextBlock Text="Asks first; the change is recorded in the run log." Foreground="{DynamicResource Muted}"
+                <TextBlock Text="The change is recorded in the run log." Foreground="{DynamicResource Muted}"
                            TextWrapping="Wrap" Margin="0,12,0,0" />
             </StackPanel>
 

@@ -185,7 +185,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
 
         await sync.LoadTeamsAsync();
 
-        Assert.StartsWith("Could not load teams - ", sync.Status);
+        Assert.StartsWith("Could not load teams: ", sync.Status);
         Assert.Contains("No read on team.", sync.Status);
         Assert.False(sync.IsBusy);
     });
@@ -209,6 +209,32 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
         await sync.LoadTeamsAsync();
 
         Assert.Equal(SalesTeam, sync.SelectedTeam?.TeamId);
+    });
+
+    [Fact]
+    public void Refresh_reads_the_teams_and_the_picked_teams_comparison_again() => AdminUiThread.Run(async () =>
+    {
+        var world = new World();
+        using var sync = Sync(world);
+        await sync.LoadTeamsAsync();
+
+        // Nothing picked: Refresh is still there, and reads the teams.
+        Assert.True(sync.RefreshCommand.CanExecute(null));
+        await sync.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(2, world.Handler.Requests.Count(r => r.Url.Contains("/teams?")));
+        Assert.False(sync.HasComparison);
+
+        sync.SelectedTeam = sync.Teams.Single(t => t.TeamId == SalesTeam);
+        await AdminSessions.Until(() => !sync.IsBusy);
+        var membersRead = world.Handler.Requests.Count(r => r.Url.Contains("teammembership_association"));
+
+        await sync.RefreshCommand.ExecuteAsync(null);
+        await AdminSessions.Until(() => !sync.IsBusy);
+
+        Assert.Equal(3, world.Handler.Requests.Count(r => r.Url.Contains("/teams?")));
+        Assert.True(world.Handler.Requests.Count(r => r.Url.Contains("teammembership_association")) > membersRead);
+        Assert.Equal(SalesTeam, sync.SelectedTeam?.TeamId);
+        Assert.True(sync.HasComparison);
     });
 
     // ---------------------------------------------------------------- the comparison
@@ -373,7 +399,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
         await AdminSessions.Until(() => !sync.IsBusy);
 
         Assert.Equal(SalesTeam, sync.SelectedTeam?.TeamId);
-        Assert.StartsWith("Could not compare - ", sync.Status);
+        Assert.StartsWith("Could not compare: ", sync.Status);
     });
 
     [Fact]
@@ -388,7 +414,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
         sync.SelectedTeam = sync.Teams[0];
         await AdminSessions.Until(() => !sync.IsBusy);
 
-        Assert.StartsWith("Could not compare - ", sync.Status);
+        Assert.StartsWith("Could not compare: ", sync.Status);
         Assert.Contains("Team is locked.", sync.Status);
         Assert.False(sync.HasComparison);
     });
@@ -527,7 +553,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
 
         await sync.DiagnoseCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Diagnosing 'team only' users failed - ", sync.Status);
+        Assert.StartsWith("Diagnosing 'team only' users failed: ", sync.Status);
         Assert.False(sync.IsDiagnosed);
         Assert.False(sync.IsBusy);
     });
@@ -546,7 +572,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
 
         await sync.DiagnoseCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Diagnosing 'group only' users failed - ", sync.Status);
+        Assert.StartsWith("Diagnosing 'group only' users failed: ", sync.Status);
         Assert.Contains("Query timed out.", sync.Status);
         Assert.False(sync.IsGroupDiagnosed);
     });
@@ -565,7 +591,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
 
         Assert.NotNull(shown);
         Assert.True(shown.IsForecast);
-        Assert.Equal("Sync team from Entra group", shown.Operation);
+        Assert.Equal("Sync from Entra", shown.Operation);
         Assert.Equal("Sales RBAC", shown.SourceName);
         Assert.Equal(["Erin", "Bob", "Carol", "Frank"], shown.Rows.Select(r => r.Name));
         Assert.Equal("In the group; has a Dataverse user, but it is disabled.", shown.Rows[0].Reason);
@@ -648,7 +674,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
         await sync.SyncCommand.ExecuteAsync(null);
 
         Assert.False(shown);
-        Assert.Equal("Could not prepare the sync - The environment is not connected.", sync.Status);
+        Assert.Equal("Could not prepare the sync: The environment is not connected.", sync.Status);
         Assert.False(sync.IsBusy);
     });
 
@@ -691,7 +717,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
         var write = Assert.Single(world.Handler.Requests, IsWrite);
         Assert.Equal(Fakes.ApiRoot + $"teams({SalesTeam})/Microsoft.Dynamics.CRM.RemoveMembersTeam", write.Url);
         Assert.Contains(BobDv.ToString(), write.Body);
-        Assert.Equal("Done - 1 change(s) made to Sales.", sync.Status);
+        Assert.Equal("Done: 1 change(s) made to Sales.", sync.Status);
         Assert.Equal(2, sync.CountDataverseOnly);
         Assert.True(sync.IsDiagnosed);
     });
@@ -739,7 +765,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
         await sync.RemoveLeftoversCommand.ExecuteAsync(null);
 
         Assert.False(shown);
-        Assert.Equal("Could not prepare the removal - The environment is not connected.", sync.Status);
+        Assert.Equal("Could not prepare the removal: The environment is not connected.", sync.Status);
     });
 
     // ---------------------------------------------------------------- pull in
@@ -761,7 +787,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
         Assert.Equal(["Dan", "Erin"], shown.Rows.Select(r => r.Name));
         Assert.Equal(Guid.Parse(DanId), shown.Rows[0].Change.SystemUserId);
         Assert.Contains("SyncGroupMembersToTeam is NOT run afterwards: the team has 3 'team only' user(s)", shown.Note);
-        Assert.Equal("Pull in 2", shown.ApplyLabel);
+        Assert.Equal("Apply 2 changes", shown.ApplyLabel);
         Assert.DoesNotContain(world.Handler.Requests, r => r.Url.Contains("/WhoAmI"));
     });
 
@@ -826,7 +852,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
 
         await sync.PullInCommand.ExecuteAsync(null);
 
-        Assert.EndsWith("The rest may land in a few minutes - Re-read, then Diagnose to see why any remain.", sync.Status);
+        Assert.EndsWith("The rest may land in a few minutes. Re-read, then Diagnose to see why any remain.", sync.Status);
     });
 
     [Fact]
@@ -876,7 +902,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
         await sync.PullInCommand.ExecuteAsync(null);
 
         Assert.False(shown);
-        Assert.Equal("Could not prepare the pull-in - The environment is not connected.", sync.Status);
+        Assert.Equal("Could not prepare the pull-in: The environment is not connected.", sync.Status);
     });
 
     [Fact]
@@ -893,7 +919,7 @@ public sealed class EntraTeamSyncViewModelTests : IDisposable
 
         await sync.RemoveLeftoversCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Done - 1 change(s) made to Sales. Re-reading the team failed - ", sync.Status);
+        Assert.StartsWith("Done: 1 change(s) made to Sales. Re-reading the team failed: ", sync.Status);
         Assert.Contains("Try later.", sync.Status);
         Assert.False(sync.IsBusy);
     });

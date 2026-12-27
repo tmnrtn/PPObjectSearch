@@ -207,6 +207,46 @@ public class TableSettingsViewModelTests
     }
 
     [Fact]
+    public async Task Findings_only_says_what_it_hides_and_shows_it_again()
+    {
+        var o = Open(prod: Environment(caseAudited: true));
+        o.Vm.Scope = TableScope.CustomTables;
+        await o.Vm.RunCommand.ExecuteAsync(null);
+        Assert.Equal(string.Empty, o.Vm.Notice);
+
+        o.Vm.FindingsOnly = true;
+
+        Assert.Equal("2 tables without findings hidden", o.Vm.Notice);
+        Assert.Equal("Show them", o.Vm.NoticeAction);
+        Assert.True(o.Vm.NoticeCommand.CanExecute(null));
+
+        // Counted after the filter text, so it says what Show them would add.
+        o.Vm.FilterText = "note";
+        Assert.Equal("1 table without findings hidden", o.Vm.Notice);
+
+        o.Vm.NoticeCommand.Execute(null);
+
+        Assert.False(o.Vm.FindingsOnly);
+        Assert.Equal(["contoso_note"], o.Vm.TableRows.Select(r => r.Name));
+        Assert.Equal(string.Empty, o.Vm.Notice);
+        Assert.Equal(string.Empty, o.Vm.NoticeAction);
+    }
+
+    [Fact]
+    public async Task Copy_puts_the_view_on_screen_on_the_clipboard_as_a_table()
+    {
+        var o = Open();
+        await o.Vm.RunCommand.ExecuteAsync(null);
+        o.Vm.Kind = TableSettingKind.Audit;
+
+        var table = o.Vm.ExportTable().Split(System.Environment.NewLine);
+
+        Assert.Equal($"Table\tDisplay name\t{o.Dev.Title}\t{o.Prod.Title}\tConsistent\tDifference", table[0]);
+        Assert.StartsWith("contoso_case\t\tOn\tOff\tNo\t", table[1]);
+        Assert.Equal(o.Vm.ExportLines().Count, table.Length);
+    }
+
+    [Fact]
     public async Task What_could_not_be_read_is_said_per_environment()
     {
         var prod = new FakeHttpHandler()

@@ -4,7 +4,8 @@
                   xmlns:local="clr-namespace:PPObjectSearch.Views"
                   xmlns:vm="clr-namespace:PPObjectSearch.ViewModels"
                   xmlns:core="clr-namespace:PPObjectSearch.Core"
-                  ScreenTitle="Compare environments"
+                  ScreenTitle="Compare objects"
+                  RefreshCommand="{Binding CompareCommand}"
                   WindowHeight="720"
                   WindowWidth="1180">
 
@@ -17,44 +18,56 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- Heading, then the sides -->
+            <!-- Heading, then the sides: they wrap beneath each other rather than clip in a narrow window. -->
             <StackPanel Grid.Row="0" Margin="16,14,16,12">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="Compare environments" Style="{StaticResource WindowHeading}" />
-                    <ContentControl Style="{StaticResource Chip}" Content="Read-only" Foreground="{DynamicResource Muted}" Margin="8,2,0,0" ToolTip="Reads the lists already loaded in each tab - nothing is written" />
-                </StackPanel>
-                <Grid Margin="0,10,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <ComboBox Grid.Column="0" Style="{StaticResource EnvPicker}" Width="270"
-                              core:Ui.InlineLabel="Left"
+                <DockPanel>
+                    <!-- Compare again, then export. -->
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding ComparedAgo}" FontSize="11" Foreground="{DynamicResource Muted}"
+                                   VerticalAlignment="Center" Margin="12,0,8,0" />
+                        <Button core:Ui.OpensMenu="True" AutomationProperties.Name="Export"
+                                ToolTip="The rows showing, as a table or a CSV file">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Export" VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" FontSize="8" Margin="7,1,0,0"
+                                           Foreground="{DynamicResource Muted}" />
+                            </StackPanel>
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Copy" />
+                                    <MenuItem Header="Rows as table" Command="{Binding CopyTableCommand}"
+                                              ToolTip="The rows showing, tab-separated with a header row - pastes into Excel as a table" />
+                                    <Separator />
+                                    <MenuItem Style="{StaticResource MenuGroupHeader}" Header="Save" />
+                                    <MenuItem Header="CSV…" Command="{Binding ExportCommand}"
+                                              ToolTip="The rows showing, with their status and modified dates" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Compare objects" Style="{StaticResource WindowHeading}" />
+                        <ContentControl Style="{StaticResource Chip}" Content="Read-only" Foreground="{DynamicResource Muted}" Margin="8,2,0,0" ToolTip="Reads the lists already loaded in each tab - nothing is written" />
+                    </StackPanel>
+                </DockPanel>
+                <WrapPanel Margin="0,10,0,0">
+                    <ComboBox Style="{StaticResource EnvPicker}" Width="270" Margin="0,0,0,6"
+                              core:Ui.InlineLabel="Left" AutomationProperties.Name="Left environment"
                               ItemsSource="{Binding Sessions}" SelectedItem="{Binding Left}" />
 
-                    <Button AutomationProperties.Name="Swap left and right" Grid.Column="1" Style="{StaticResource GhostButton}" Width="32" Height="32" Padding="0"
-                            Margin="6,0" FontFamily="{StaticResource IconFont}" FontSize="13"
+                    <Button AutomationProperties.Name="Swap left and right" Style="{StaticResource GhostButton}" Width="28" Height="28" Padding="0"
+                            Margin="6,0,6,6" FontFamily="{StaticResource IconFont}" FontSize="13"
                             Foreground="{DynamicResource Muted}" Content="&#xE8AB;"
                             ToolTip="Swap left and right" Command="{Binding SwapCommand}" />
 
-                    <ComboBox Grid.Column="2" Style="{StaticResource EnvPicker}" Width="270"
-                              core:Ui.InlineLabel="Right"
+                    <ComboBox Style="{StaticResource EnvPicker}" Width="270" Margin="0,0,0,6"
+                              core:Ui.InlineLabel="Right" AutomationProperties.Name="Right environment"
                               ItemsSource="{Binding Sessions}" SelectedItem="{Binding Right}" />
 
-                    <Button Grid.Column="3" Style="{StaticResource PrimaryButton}" Content="Compare" Height="32"
-                            Padding="16,0" Margin="8,0,0,0" Command="{Binding CompareCommand}" />
-
-                    <TextBlock Grid.Column="5" Text="{Binding ComparedAgo}" FontSize="11" Foreground="{DynamicResource Muted}"
-                               VerticalAlignment="Center" Margin="12,0,8,0" />
-
-                    <Button Grid.Column="6" Content="Export CSV…" Height="32" Command="{Binding ExportCommand}" />
-                </Grid>
+                    <Button Style="{StaticResource PrimaryButton}" Content="Compare" Height="32"
+                            Padding="16,0" Margin="8,0,0,6" Command="{Binding CompareCommand}"
+                            AutomationProperties.AcceleratorKey="F5" ToolTip="Compare (F5)" />
+                </WrapPanel>
             </StackPanel>
 
             <!-- Filters -->
@@ -109,10 +122,12 @@
                       SelectedItem="{Binding SelectedRow}"
                       IsReadOnly="True"
                       BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
-                <!-- Double-click: Diff where both sides have it, else open its details. -->
+                <!-- Double-click or Enter: Diff where both sides have it, else open its details. -->
                 <DataGrid.InputBindings>
                     <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenRowCommand}"
                                   CommandParameter="{Binding SelectedItem, ElementName=RowsGrid}" />
+                    <KeyBinding Key="Enter" Command="{Binding OpenRowCommand}"
+                                CommandParameter="{Binding SelectedItem, ElementName=RowsGrid}" />
                 </DataGrid.InputBindings>
 
                 <DataGrid.Columns>
@@ -221,8 +236,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding MatchDescription}" Foreground="{DynamicResource Muted}"
-                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Summary}" />
+                    <TextBlock Text="{Binding StatusLine}" Style="{StaticResource StatusText}" ToolTip="{Binding Summary}" />
                     <TextBlock Grid.Column="1" Text="{Binding ResultSummary}" FontWeight="SemiBold" Margin="12,0,0,0"
                                VerticalAlignment="Center" />
                 </Grid>

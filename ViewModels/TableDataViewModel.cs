@@ -991,7 +991,7 @@ public sealed class TableDataViewModel : ObservableObject, IDisposable
         if (row is null || SelectedTable is not { } table || _session.Client is not { } client) return;
 
         _session.OpenUrl(RecordUrl(client.EnvironmentUrl, table.LogicalName, row.Record.Id));
-        Status = $"Opened {Describe(row)} in Dynamics 365.";
+        Status = $"Opened {Describe(row)} in Power Apps.";
     }
 
     /// <summary>

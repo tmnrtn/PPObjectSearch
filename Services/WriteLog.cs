@@ -52,7 +52,7 @@ public sealed class WriteLog
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
 
     public static string DefaultFolder { get; } = System.IO.Path.Combine(AppPaths.DataDirectory, "writes");
 

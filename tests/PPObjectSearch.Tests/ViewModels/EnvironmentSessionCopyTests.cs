@@ -99,4 +99,21 @@ public sealed class EnvironmentSessionCopyTests : IDisposable
         Assert.Equal("Could not copy - the clipboard is held by another application (OpenClipboard failed).", session.Status);
         Assert.Empty(_copied);
     });
+
+    [Fact]
+    public Task Export_copies_every_row_on_screen_as_a_table() => EnvironmentSessionThread.Run(async () =>
+    {
+        var (_, session) = await EnvironmentSessionFilterTests.ConnectedAsync();
+        session.SetSelection([Row(session, "Account")]);
+
+        session.CopyRowsAsTableCommand.Execute(null);
+
+        // Every row showing, not just the selection.
+        Assert.Equal("Copied 5 row(s) as a table.", session.Status);
+        Assert.Equal(6, _copied.Single().Split(Environment.NewLine).Length);
+
+        session.SearchText = "no such thing";
+        EnvironmentSessionThread.Elapse(session, TimeSpan.FromMilliseconds(200));
+        Assert.False(session.CopyRowsAsTableCommand.CanExecute(null));
+    });
 }

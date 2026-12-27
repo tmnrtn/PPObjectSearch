@@ -58,7 +58,7 @@ public sealed class UserLibrary
     /// <summary>The one library the app uses; tests make their own.</summary>
     public static UserLibrary Shared => SharedInstance.Value;
 
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private string _path = string.Empty;
 
     /// <summary>Keyed by environment host, so a URL written with or without a slash is the same place.</summary>

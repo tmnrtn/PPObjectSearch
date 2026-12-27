@@ -9,9 +9,6 @@ namespace PPObjectSearch.Tests.Dataverse;
 public class ComponentOverviewPartsTests
 {
     private static readonly Guid Id = Guid.Parse("34343434-3434-3434-3434-343434343434");
-    private static readonly Guid UniqueId = Guid.Parse("56565656-5656-5656-5656-565656565656");
-    private static readonly Guid AccountTable = Guid.Parse("78787878-7878-7878-7878-787878787878");
-    private static readonly Guid AccountForm = Guid.Parse("9a9a9a9a-9a9a-9a9a-9a9a-9a9a9a9a9a9a");
 
     private const string Formatted = "@OData.Community.Display.V1.FormattedValue";
 
@@ -96,89 +93,6 @@ public class ComponentOverviewPartsTests
 
         Assert.Empty(overview.Problems);
         Assert.Empty(Assert.Single(overview.Tables).Rows);
-    }
-
-    [Fact]
-    public async Task A_model_driven_app_shows_its_navigation_components_and_roles()
-    {
-        const string sitemap = """<SiteMap><Area Id="a" Title="Sales"><Group Id="g" Title="Customers"><SubArea Id="s" Entity="account" Title="Accounts" /></Group></Area></SiteMap>""";
-        var handler = new FakeHttpHandler()
-            .OnJson(HttpMethod.Get, $"appmodules({Id})?$select=appmoduleidunique", $$"""{"appmoduleidunique":"{{UniqueId}}"}""")
-            .OnJson(HttpMethod.Get, $"appmodules({Id})/appmoduleroles_association", """{"value":[{"name":"Sales Manager"},{"name":"Basic User"}]}""")
-            .OnJson(HttpMethod.Get, $"appmodules({Id})?", $$"""
-                {"name":"Sales Hub","uniquename":"new_sales","description":"For sellers","appmoduleversion":"1.0.0.0",
-                 "publishedon{{Formatted}}":"03/04/2024","navigationtype{{Formatted}}":"Single session"}
-                """)
-            .OnJson(HttpMethod.Get, "sitemaps?", System.Text.Json.JsonSerializer.Serialize(new { value = new[] { new { sitemapxml = sitemap } } }))
-            .OnJson(HttpMethod.Get, "appmodulecomponents?", $$"""
-                {"value":[{"componenttype":60,"componenttype{{Formatted}}":"System Form","objectid":"{{AccountForm}}"},
-                          {"componenttype":1,"componenttype{{Formatted}}":"Entity","objectid":"{{AccountTable}}"}]}
-                """)
-            .OnJson(HttpMethod.Get, "EntityDefinitions?$select=MetadataId", $$$$"""
-                {"value":[{"MetadataId":"{{{{AccountTable}}}}","LogicalName":"account","DisplayName":{"UserLocalizedLabel":{"Label":"Account"}}}]}
-                """)
-            .OnJson(HttpMethod.Get, "systemforms?", $$"""
-                {"value":[{"formid":"{{AccountForm}}","name":"Account main","objecttypecode":"account","type":2}]}
-                """);
-
-        var overview = await Fakes.Dataverse(handler).GetOverviewAsync(Item(80));
-
-        Assert.Empty(overview.Problems);
-        Assert.Equal("Sales Hub", Value(overview, "Name"));
-        Assert.Equal("Single session", Value(overview, "Navigation"));
-        Assert.Equal(
-            [["Sales", null], ["    Customers", null], ["        Accounts", "Table: account"]],
-            overview.Tables.Single(t => t.Title == "Navigation (sitemap)").Rows);
-        Assert.Equal(
-            [["Table", "Account", "account"], ["Form", "Account main", "account"]],
-            overview.Tables.Single(t => t.Title == "Tables, forms, views and dashboards in the app").Rows);
-        Assert.Equal([["Basic User"], ["Sales Manager"]], overview.Tables.Single(t => t.Title == "Security roles with access").Rows);
-        Assert.Contains(handler.Requests, r => r.Url.Contains("sitemapnameunique eq 'new_sales'"));
-        Assert.Contains(handler.Requests, r => r.Url.Contains($"_appmoduleidunique_value eq {UniqueId}"));
-    }
-
-    [Fact]
-    public async Task A_model_driven_app_without_a_unique_name_or_sitemap_still_lists_its_parts()
-    {
-        var handler = new FakeHttpHandler()
-            .OnJson(HttpMethod.Get, $"appmodules({Id})?$select=appmoduleidunique", "{}")
-            .OnJson(HttpMethod.Get, $"appmodules({Id})/appmoduleroles_association", """{"value":[]}""")
-            .OnJson(HttpMethod.Get, $"appmodules({Id})?", """{"name":"Nameless"}""")
-            .OnJson(HttpMethod.Get, "appmodulecomponents?", """{"value":[]}""");
-
-        var overview = await Fakes.Dataverse(handler).GetOverviewAsync(Item(80));
-
-        Assert.Empty(overview.Problems);
-        Assert.DoesNotContain(handler.Requests, r => r.Url.Contains("sitemaps"));
-        Assert.DoesNotContain(overview.Tables, t => t.Title.StartsWith("Navigation", StringComparison.Ordinal));
-        Assert.Contains(handler.Requests, r => r.Url.Contains($"_appmoduleidunique_value eq {Id}"));
-    }
-
-    [Fact]
-    public async Task A_model_driven_app_with_an_empty_sitemap_shows_no_navigation()
-    {
-        var handler = new FakeHttpHandler()
-            .OnJson(HttpMethod.Get, $"appmodules({Id})?$select=appmoduleidunique", "{}")
-            .OnJson(HttpMethod.Get, $"appmodules({Id})/appmoduleroles_association", """{"value":[]}""")
-            .OnJson(HttpMethod.Get, $"appmodules({Id})?", """{"name":"App","uniquename":"new_app"}""")
-            .OnJson(HttpMethod.Get, "sitemaps?", """{"value":[]}""")
-            .OnJson(HttpMethod.Get, "appmodulecomponents?", """{"value":[]}""");
-
-        var overview = await Fakes.Dataverse(handler).GetOverviewAsync(Item(80));
-
-        Assert.Empty(overview.Problems);
-        Assert.DoesNotContain(overview.Tables, t => t.Title.StartsWith("Navigation", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public async Task Each_failing_part_of_a_model_driven_app_is_reported_on_its_own()
-    {
-        var overview = await Fakes.Dataverse(new FakeHttpHandler()).GetOverviewAsync(Item(80));
-
-        Assert.Equal(3, overview.Problems.Count);
-        Assert.StartsWith("app:", overview.Problems[0]);
-        Assert.StartsWith("components:", overview.Problems[1]);
-        Assert.StartsWith("security roles:", overview.Problems[2]);
     }
 
     [Fact]
@@ -293,14 +207,6 @@ public class ComponentOverviewPartsTests
         var handler = new FakeHttpHandler().On(HttpMethod.Get, "canvasapps", _ => throw new OperationCanceledException());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Fakes.Dataverse(handler).GetOverviewAsync(Item(300)));
-    }
-
-    [Fact]
-    public void A_sitemap_title_falls_back_to_the_id_and_a_subarea_may_open_nothing()
-    {
-        var rows = DataverseClient.SitemapOutline("""<SiteMap><Area Id="area1"><Group Id="group1"><SubArea Id="sub1" /></Group></Area></SiteMap>""");
-
-        Assert.Equal(["area1", "group1", "sub1", null], rows.Single());
     }
 
     [Fact]

@@ -90,7 +90,7 @@ public sealed class WriteConfirmationTests : IDisposable
         Assert.False(allowed);
         Assert.Empty(_prompts);
         Assert.Equal(
-            ("Could not check whether contoso may be written to - The environment is not connected.", "Sync team"),
+            ("Could not check whether contoso may be written to: The environment is not connected.", "Sync team"),
             Assert.Single(_refusals));
     }
 }

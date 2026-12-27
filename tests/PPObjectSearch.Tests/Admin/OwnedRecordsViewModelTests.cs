@@ -183,4 +183,34 @@ public class OwnedRecordsViewModelTests
         Assert.True(admin.Users.OwnedRecordsCommand.CanExecute(null));
         Assert.True(admin.Teams.OwnedRecordsCommand.CanExecute(null));
     }
+
+    [Fact]
+    public async Task A_selected_user_or_team_opens_as_its_record_in_the_environment()
+    {
+        var handler = new FakeHttpHandler()
+            .OnJson(HttpMethod.Get, "systemusers?", JsonSerializer.Serialize(new
+            {
+                value = new[] { new Dictionary<string, object?> { ["systemuserid"] = Alice, ["fullname"] = "Alice Smith", ["isdisabled"] = false } }
+            }))
+            .OnJson(HttpMethod.Get, "teams?", JsonSerializer.Serialize(new
+            {
+                value = new[] { new Dictionary<string, object?> { ["teamid"] = ServiceDesk, ["name"] = "Service Desk", ["teamtype"] = 0, ["teamtype" + Fv] = "Owner" } }
+            }))
+            .OnJson(HttpMethod.Get, "", """{"value":[]}""");
+        var admin = new EnvironmentAdminViewModel(AdminSessions.Disconnected(), Fakes.Dataverse(handler));
+        await admin.Users.EnsureLoadedAsync();
+        await admin.Teams.EnsureLoadedAsync();
+
+        Assert.False(admin.Users.OpenRecordCommand.CanExecute(null));
+        Assert.Null(admin.Users.SelectedUserUrl);
+
+        admin.Users.SelectedUser = admin.Users.Items[0];
+        admin.Teams.SelectedTeam = admin.Teams.Items[0];
+        await admin.Work.WhenIdleAsync();
+
+        Assert.True(admin.Users.OpenRecordCommand.CanExecute(null));
+        Assert.True(admin.Teams.OpenRecordCommand.CanExecute(null));
+        Assert.Equal($"{Fakes.EnvironmentUrl.TrimEnd('/')}/main.aspx?pagetype=entityrecord&etn=systemuser&id={Alice}", admin.Users.SelectedUserUrl);
+        Assert.Equal($"{Fakes.EnvironmentUrl.TrimEnd('/')}/main.aspx?pagetype=entityrecord&etn=team&id={ServiceDesk}", admin.Teams.SelectedTeamUrl);
+    }
 }

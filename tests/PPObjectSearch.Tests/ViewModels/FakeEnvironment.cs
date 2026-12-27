@@ -57,22 +57,22 @@ internal sealed class FakeEnvironment
         _solutions.RemoveAll(s => s is Dictionary<string, object?> solution && Equals(solution["solutionid"], id));
 
     public Guid AddComponent(Guid solutionId, int type, string name, string? displayName = null, bool managed = false,
-        int? workflowCategory = null)
+        int? workflowCategory = null, Guid? objectId = null)
     {
-        var objectId = Guid.NewGuid();
+        var id = objectId ?? Guid.NewGuid();
         _components[solutionId].Add(new Dictionary<string, object?>
         {
             ["msdyn_componenttype"] = type, ["msdyn_name"] = name, ["msdyn_displayname"] = displayName,
-            ["msdyn_objectid"] = objectId, ["msdyn_ismanaged"] = managed, ["msdyn_subtypename"] = null,
+            ["msdyn_objectid"] = id, ["msdyn_ismanaged"] = managed, ["msdyn_subtypename"] = null,
             ["msdyn_componentlogicalname"] = null
         });
 
         if (workflowCategory is { } category)
         {
-            _workflows.Add(new Dictionary<string, object?> { ["workflowid"] = objectId, ["category"] = category });
+            _workflows.Add(new Dictionary<string, object?> { ["workflowid"] = id, ["category"] = category });
         }
 
-        return objectId;
+        return id;
     }
 
     public static string Value(IEnumerable<object> rows) => JsonSerializer.Serialize(new { value = rows });
@@ -147,11 +147,11 @@ internal sealed class FakeEnvironment
     public static EnvironmentAuthContext Auth() =>
         new((resource, _) => Task.FromResult<string?>("token:" + resource), tenantId: "22222222-0000-0000-0000-000000000002");
 
-    public EnvironmentSessionViewModel Session(AppSettings? settings = null, string? solution = null)
+    public EnvironmentSessionViewModel Session(AppSettings? settings = null, string? solution = null, List<string>? moreSolutions = null)
     {
         Routes();
         return new EnvironmentSessionViewModel(new AuthenticationService(), settings ?? new AppSettings(),
-            new TabState { EnvironmentUrl = Url, SolutionUniqueName = solution },
+            new TabState { EnvironmentUrl = Url, SolutionUniqueName = solution, MoreSolutions = moreSolutions },
             Auth, (auth, url) => new DataverseClient(auth, url, new LikeTheNetwork(Handler)));
     }
 

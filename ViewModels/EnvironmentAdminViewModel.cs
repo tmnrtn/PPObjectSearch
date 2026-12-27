@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows.Data;
 using PPObjectSearch.Core;
 using PPObjectSearch.Dataverse;
@@ -29,7 +30,7 @@ public enum QueueTypeFilter { All, Public, Private }
 public enum TeamTypeFilter { All, Owner, Access, Entra }
 
 /// <summary>What the selected user's pane lists below their properties.</summary>
-public enum UserDetailView { Roles, Teams, FieldSecurity, Licenses, Groups }
+public enum UserDetailView { Access, Membership, Licenses, Details }
 
 /// <summary>What the selected team's pane lists below its properties.</summary>
 public enum TeamDetailView { Members, Roles, FieldSecurity }
@@ -140,6 +141,19 @@ public sealed class EnvironmentAdminViewModel : ObservableObject, IDisposable
     public RelayCommand ExportCsvCommand => _exportCsvCommand ??= new RelayCommand(_ => ExportCsv());
     private RelayCommand? _exportCsvCommand;
 
+    /// <summary>The tab showing, as its filters leave it, to the clipboard as a table to paste.</summary>
+    public RelayCommand CopyTableCommand => _copyTableCommand ??= new RelayCommand(_ => CopyTable());
+    private RelayCommand? _copyTableCommand;
+
+    private void CopyTable()
+    {
+        var pane = Pane(SelectedTab);
+        var lines = pane.CsvLines();
+        pane.ReportExport(ClipboardText.TryCopy(CsvExporter.ToTable(lines), out var failure)
+            ? $"Copied {lines.Count - 1:N0} row(s) as a table."
+            : "Could not copy - " + failure);
+    }
+
     /// <summary>Asks where to save; replaced in tests. Null when cancelled.</summary>
     internal Func<string, string?> ChooseFile { get; set; } = suggested =>
     {
@@ -177,9 +191,14 @@ public sealed class EnvironmentAdminViewModel : ObservableObject, IDisposable
         get => _selectedTab;
         set
         {
-            if (SetProperty(ref _selectedTab, value)) Work.Track(Pane(value).EnsureLoadedAsync());
+            if (!SetProperty(ref _selectedTab, value)) return;
+            OnPropertyChanged(nameof(SelectedPane));
+            Work.Track(Pane(value).EnsureLoadedAsync());
         }
     }
+
+    /// <summary>The tab showing, which the header's Refresh reads again.</summary>
+    public AdminPaneViewModel SelectedPane => Pane(SelectedTab);
 
     public AdminPaneViewModel Pane(AdminTab tab) => tab switch
     {
@@ -271,6 +290,37 @@ public abstract class AdminPaneViewModel : ObservableObject
     {
         get => _showingSummary;
         protected set => SetProperty(ref _showingSummary, value);
+    }
+
+    private string _notice = string.Empty;
+    /// <summary>
+    /// A line above the list about something a filter hides, which <see cref="NoticeCommand"/>
+    /// shows - "2 disabled users also match". Empty when there is nothing to say.
+    /// </summary>
+    public string Notice
+    {
+        get => _notice;
+        protected set
+        {
+            if (SetProperty(ref _notice, value)) NoticeCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    private string _noticeAction = string.Empty;
+    /// <summary>The notice's button: what it does, in words - "Show them".</summary>
+    public string NoticeAction { get => _noticeAction; protected set => SetProperty(ref _noticeAction, value); }
+
+    private string _noticeToolTip = string.Empty;
+    /// <summary>What the notice's button costs, when it is more than a filter - "Reads about 3,000 more registrations".</summary>
+    public string NoticeToolTip { get => _noticeToolTip; protected set => SetProperty(ref _noticeToolTip, value); }
+
+    private RelayCommand? _noticeCommand;
+    /// <summary>The notice's action.</summary>
+    public RelayCommand NoticeCommand => _noticeCommand ??= new RelayCommand(_ => OnNoticeAction(), _ => Notice.Length > 0);
+
+    /// <summary>What the notice's button does.</summary>
+    protected virtual void OnNoticeAction()
+    {
     }
 
     /// <summary>"Showing 287 users", or "Showing 12 of 287 users" when the search or a filter narrows it.</summary>
@@ -383,7 +433,18 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
         EffectiveAccessCommand = new RelayCommand(
             _ => { if (SelectedUser is { } user) Owner.Session.OpenSecurityLookup(user); },
             _ => SelectedUser is not null);
+        OpenRecordCommand = new RelayCommand(_ => Owner.Session.OpenUrl(SelectedUserUrl), _ => SelectedUser is not null);
+        OpenInAdminCenterCommand = new RelayCommand(_ => OpenInAdminCenter(), _ => SelectedUser is not null && AdminCenterUrl is not null);
+        CopyUserIdCommand = new RelayCommand(p => CopyUserId(p as string), p => UserId(p as string) is { Length: > 0 });
+        // The pane can open a few seconds before the session resolves the environment id. Weak: the session outlives it.
+        PropertyChangedEventManager.AddHandler(Owner.Session, (_, _) =>
+        {
+            OpenInAdminCenterCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(AdminCenterToolTip));
+        }, nameof(EnvironmentSessionViewModel.EnvironmentId));
         ClearLicensesCommand = new RelayCommand(_ => ClearLicenseChoices());
+        RoleAssignments.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AccessCount));
+        FieldProfiles.CollectionChanged += (_, _) => OnPropertyChanged(nameof(AccessCount));
     }
 
     /// <summary>
@@ -392,8 +453,62 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
     /// </summary>
     public RelayCommand EffectiveAccessCommand { get; }
 
-    /// <summary>A group team the user is in, opened in Entra team sync - which writes, so it asks there first.</summary>
+    /// <summary>A group team the user is in, selected under Membership, opened in Entra team sync - which writes, so it asks there first.</summary>
     public RelayCommand EntraTeamSyncCommand { get; }
+
+    /// <summary>The selected user's record in the environment, where Manage Roles assigns their security roles.</summary>
+    public RelayCommand OpenRecordCommand { get; }
+
+    /// <summary>"Copy id ▾": the selected user's Entra object id ("Entra"), systemuserid ("User") or app id ("App").</summary>
+    public RelayCommand CopyUserIdCommand { get; }
+
+    /// <summary>One of the selected user's ids, by the name the Copy id menu passes; null when they have none.</summary>
+    internal string? UserId(string? which) => which switch
+    {
+        "Entra" => SelectedUser?.AadObjectId?.ToString(),
+        "User" => SelectedUser?.SystemUserId.ToString(),
+        "App" => SelectedUser?.ApplicationId?.ToString(),
+        _ => null
+    };
+
+    private void CopyUserId(string? which)
+    {
+        if (SelectedUser is not { } user || UserId(which) is not { Length: > 0 } id) return;
+
+        var name = which switch { "Entra" => "Entra object id", "App" => "app id", _ => "user id" };
+        Status = ClipboardText.TryCopy(id, out var failure)
+            ? $"Copied {user.FullName}'s {name}"
+            : $"Could not copy {user.FullName}'s {name}: {failure}";
+    }
+
+    internal string? SelectedUserUrl =>
+        SelectedUser is { } user ? TableDataViewModel.RecordUrl(Client.EnvironmentUrl, "systemuser", user.SystemUserId) : null;
+
+    /// <summary>
+    /// The environment in the Power Platform admin centre, with the selected user's name copied for
+    /// its user search: the admin centre has no documented link to one user.
+    /// </summary>
+    public RelayCommand OpenInAdminCenterCommand { get; }
+
+    private string? AdminCenterUrl => MakerPortalLinkBuilder.BuildAdminCenterUrl(Owner.Session.EnvironmentId, Client.Cloud);
+
+    public string AdminCenterToolTip => (AdminCenterUrl, Owner.Session.EnvironmentId) switch
+    {
+        ({ }, _) => "This environment in the Power Platform admin centre, in your browser - the user's name is copied to paste into Settings > Users + permissions > Users",
+        (null, null) => "The environment id could not be resolved, so the admin centre cannot be linked to",
+        _ => "The admin centre is not known for this cloud",
+    };
+
+    private void OpenInAdminCenter()
+    {
+        if (SelectedUser is not { } user || AdminCenterUrl is not { } url) return;
+
+        var name = string.IsNullOrWhiteSpace(user.DomainName) ? user.FullName : user.DomainName;
+        Status = ClipboardText.TryCopy(name, out var failure)
+            ? $"Opened the admin centre and copied {name} - paste it into Users + permissions > Users"
+            : $"Opened the admin centre, but could not copy {name}: {failure}";
+        Owner.Session.OpenUrl(url);
+    }
 
     public ObservableCollection<UserInfo> Items { get; } = new();
     public ListCollectionView View { get; }
@@ -477,7 +592,7 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
     /// </summary>
     public string LicenseFilterLabel => (_chosenSkus.Count, LicenseMatch) switch
     {
-        (0, _) => "Any",
+        (0, _) => "all users",
         (1, LicenseMatch.NoneOf) => "Without " + ChosenName,
         (1, _) => "With " + ChosenName,
         (var n, LicenseMatch.NoneOf) => $"None of {n}",
@@ -662,13 +777,16 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
             UserStatusFilter.Disabled => (CountDisabled, "disabled"),
             _ => (CountAll, "users")
         };
-        ShowingSummary = Showing(View.Count, inStatus, noun) + HiddenByStatus();
+        ShowingSummary = Showing(View.Count, inStatus, noun);
+        Notice = HiddenByStatus();
+        NoticeAction = Notice.Length > 0 ? "Show them" : string.Empty;
     }
 
     /// <summary>
-    /// " - 1 disabled also matches" when a search or the licence filter finds users the status
+    /// "1 disabled user also matches" when a search or the licence filter finds users the status
     /// filter hides: a search for someone's object id that shows nothing otherwise looks like they
-    /// are not in the environment, and most unlicensed users are disabled.
+    /// are not in the environment, and most unlicensed users are disabled. Shown above the list,
+    /// with a button that shows them.
     /// </summary>
     private string HiddenByStatus()
     {
@@ -679,24 +797,28 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
         if (hidden == 0) return string.Empty;
 
         var other = StatusFilter == UserStatusFilter.Enabled ? "disabled" : "enabled";
-        return $" - {hidden:N0} {other} also match{(hidden == 1 ? "es" : string.Empty)}";
+        return hidden == 1 ? $"1 {other} user also matches" : $"{hidden:N0} {other} users also match";
     }
 
+    /// <summary>"Show them": the users the status filter hid, alongside the rest.</summary>
+    protected override void OnNoticeAction() => StatusFilter = UserStatusFilter.All;
+
     private UserDetailView _detailView;
-    /// <summary>Security roles, Teams, Field security, Licences or Entra groups, below the user's properties.</summary>
+    /// <summary>Access (roles and field security), Membership (teams and Entra groups) or Licences, below the user's properties.</summary>
     public UserDetailView DetailView
     {
         get => _detailView;
         set
         {
             if (!SetProperty(ref _detailView, value)) return;
-            OnPropertyChanged(nameof(IsRolesView));
+            OnPropertyChanged(nameof(IsAccessView));
+            OnPropertyChanged(nameof(ShowsTeamSync));
             EnsureLicenses();
             EnsureGroups();
         }
     }
 
-    public bool IsRolesView => DetailView == UserDetailView.Roles;
+    public bool IsAccessView => DetailView == UserDetailView.Access;
 
     protected override async Task LoadCoreAsync()
     {
@@ -755,6 +877,10 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
             ShowMailboxCommand.RaiseCanExecuteChanged();
             OwnedRecordsCommand.RaiseCanExecuteChanged();
             EffectiveAccessCommand.RaiseCanExecuteChanged();
+            OpenRecordCommand.RaiseCanExecuteChanged();
+            OpenInAdminCenterCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(AdminCenterToolTip));
+            CopyUserIdCommand.RaiseCanExecuteChanged();
             Owner.Work.Track(LoadDetailsAsync(value));
             ShowLicensesFor(value);
             ShowGroupsFor(value);
@@ -762,6 +888,23 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
     }
 
     public ObservableCollection<TeamInfo> Teams { get; } = new();
+
+    private TeamInfo? _selectedMembershipTeam;
+    /// <summary>The team selected under Membership: a group team gets the pane's one write, Entra team sync, at its foot.</summary>
+    public TeamInfo? SelectedMembershipTeam
+    {
+        get => _selectedMembershipTeam;
+        set
+        {
+            if (SetProperty(ref _selectedMembershipTeam, value)) OnPropertyChanged(nameof(ShowsTeamSync));
+        }
+    }
+
+    /// <summary>The WRITES footer shows: a group team is selected, on the Membership tab.</summary>
+    public bool ShowsTeamSync => DetailView == UserDetailView.Membership && SelectedMembershipTeam is { IsEntraGroupTeam: true };
+
+    /// <summary>The Access tab's count: roles and field security profiles together.</summary>
+    public int AccessCount => RoleAssignments.Count + FieldProfiles.Count;
 
     /// <summary>Direct roles first, then each team's, by name.</summary>
     public ObservableCollection<RoleAssignment> RoleAssignments { get; } = new();
@@ -1004,7 +1147,7 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
         p => Owner.Work.Track(ShowTeamAsync((p as EntraUserGroup)?.Team)), p => p is EntraUserGroup { Team: not null });
     private RelayCommand? _showGroupTeamCommand;
 
-    /// <summary>The user whose groups are on show or being read; null until the Entra groups view is opened for them.</summary>
+    /// <summary>The user whose groups are on show or being read; null until the Membership view is opened for them.</summary>
     private Guid? _groupsFor;
     private int _groupRequest;
 
@@ -1020,10 +1163,10 @@ public sealed class AdminUsersViewModel : AdminPaneViewModel
         if (user is not null) EnsureGroups();
     }
 
-    /// <summary>Like licences, groups come from Microsoft Graph - so they are read only once their view is opened.</summary>
+    /// <summary>Like licences, groups come from Microsoft Graph - so they are read only once Membership is opened.</summary>
     private void EnsureGroups()
     {
-        if (DetailView != UserDetailView.Groups || SelectedUser is not { } user || _groupsFor == user.SystemUserId) return;
+        if (DetailView != UserDetailView.Membership || SelectedUser is not { } user || _groupsFor == user.SystemUserId) return;
 
         _groupsFor = user.SystemUserId;
         Owner.Work.Track(LoadGroupsAsync(user, ++_groupRequest));
@@ -1213,6 +1356,7 @@ public sealed class AdminTeamsViewModel : AdminPaneViewModel
         EntraTeamSyncCommand = new RelayCommand(
             _ => { if (SelectedTeam is { IsEntraGroupTeam: true } team) Owner.Session.ShowEntraTeamSync(team.TeamId); },
             _ => SelectedTeam is { IsEntraGroupTeam: true });
+        OpenRecordCommand = new RelayCommand(_ => Owner.Session.OpenUrl(SelectedTeamUrl), _ => SelectedTeam is not null);
     }
 
     public ObservableCollection<TeamDetail> Items { get; } = new();
@@ -1227,6 +1371,12 @@ public sealed class AdminTeamsViewModel : AdminPaneViewModel
 
     /// <summary>The selected group team, opened in Entra team sync - which writes, so it asks there first.</summary>
     public RelayCommand EntraTeamSyncCommand { get; }
+
+    /// <summary>The selected team's record in the environment, where Manage Roles assigns its security roles.</summary>
+    public RelayCommand OpenRecordCommand { get; }
+
+    internal string? SelectedTeamUrl =>
+        SelectedTeam is { } team ? TableDataViewModel.RecordUrl(Client.EnvironmentUrl, "team", team.TeamId) : null;
 
     private TeamTypeFilter _typeFilter;
     public TeamTypeFilter TypeFilter
@@ -1329,6 +1479,7 @@ public sealed class AdminTeamsViewModel : AdminPaneViewModel
             ShowQueueCommand.RaiseCanExecuteChanged();
             OwnedRecordsCommand.RaiseCanExecuteChanged();
             EntraTeamSyncCommand.RaiseCanExecuteChanged();
+            OpenRecordCommand.RaiseCanExecuteChanged();
             Owner.Work.Track(LoadDetailsAsync(value));
         }
     }

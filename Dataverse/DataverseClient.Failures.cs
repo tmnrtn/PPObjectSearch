@@ -21,7 +21,7 @@ public sealed partial class DataverseClient
 
         async Task Source(string what, Func<Task> read)
         {
-            progress?.Report($"Reading {what}...");
+            progress?.Report($"Reading {what}…");
             try
             {
                 await read().ConfigureAwait(false);

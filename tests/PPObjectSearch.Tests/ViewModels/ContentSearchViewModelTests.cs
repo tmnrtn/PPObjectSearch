@@ -149,6 +149,13 @@ public class ContentSearchViewModelTests
         Assert.StartsWith("Could not search - ", search.Status);
         Assert.Equal(search.Status, search.StatusLine);
         Assert.False(search.IsSearching);
+
+        // In place of the list: why, with Retry - the search again.
+        Assert.False(search.IsBusy);
+        Assert.Equal("The definitions were not searched", search.EmptyHeading);
+        Assert.NotEmpty(search.LoadError);
+        Assert.Equal(search.LoadError, search.EmptyText);
+        Assert.Same(search.SearchCommand, search.RefreshCommand);
     }
 
     [Fact]

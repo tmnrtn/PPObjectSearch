@@ -32,7 +32,7 @@ public static class ReferenceDataRun
         foreach (var entity in (config.Entities ?? new List<ReferenceEntityConfig>()).Where(e => e.IsEnabled))
         {
             ct.ThrowIfCancellationRequested();
-            progress?.Report($"{entity.LogicalName}: reading metadata...");
+            progress?.Report($"{entity.LogicalName}: reading metadata…");
 
             var plan = await planner.BuildAsync(entity, config.MatchLookupsByName, ct).ConfigureAwait(false);
             result.Warnings.AddRange(plan.Warnings);
@@ -45,7 +45,7 @@ public static class ReferenceDataRun
 
             if (plan.Plan is null) continue;
 
-            progress?.Report($"{entity.LogicalName}: reading rows...");
+            progress?.Report($"{entity.LogicalName}: reading rows…");
             var sourceRows = source.GetRecordsAsync(plan.Plan.Entity, plan.Plan.SelectNames, plan.Plan.Filter, max, ct: ct);
             var targetRows = target.GetRecordsAsync(plan.Plan.Entity, plan.Plan.SelectNames, plan.Plan.Filter, max, ct: ct);
             await Task.WhenAll(sourceRows, targetRows).ConfigureAwait(false);

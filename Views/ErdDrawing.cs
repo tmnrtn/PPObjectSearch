@@ -20,7 +20,7 @@ public static class ErdDrawing
     private const double MaxSide = 16000;
     private const double MaxPixels = 64_000_000;
 
-    private static readonly object MeasureLock = new();
+    private static readonly Lock MeasureLock = new();
     private static GlyphTypeface? _regularGlyphs;
     private static GlyphTypeface? _boldGlyphs;
     private static bool _glyphsRead;

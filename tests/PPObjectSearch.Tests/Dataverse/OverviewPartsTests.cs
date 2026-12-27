@@ -12,10 +12,6 @@ namespace PPObjectSearch.Tests.Dataverse;
 public class OverviewPartsTests
 {
     private static readonly Guid Id = Guid.Parse("34343434-3434-3434-3434-343434343434");
-    private static readonly Guid Unique = Guid.Parse("56565656-5656-5656-5656-565656565656");
-    private static readonly Guid Account = Guid.Parse("a1a1a1a1-0000-0000-0000-000000000001");
-    private static readonly Guid MainForm = Guid.Parse("f0f0f0f0-0000-0000-0000-000000000001");
-    private static readonly Guid Dashboard = Guid.Parse("f0f0f0f0-0000-0000-0000-000000000002");
     private static readonly Guid View = Guid.Parse("e0e0e0e0-0000-0000-0000-000000000001");
     private static readonly Guid Column = Guid.Parse("c0c0c0c0-0000-0000-0000-000000000001");
 
@@ -23,68 +19,6 @@ public class OverviewPartsTests
     {
         Name = "x", ComponentTypeName = "T", ComponentType = type, ComponentLogicalName = logical, ProcessCategory = category, ObjectId = Id
     };
-
-    [Fact]
-    public void A_sitemap_reads_as_an_indented_tree()
-    {
-        var rows = DataverseClient.SitemapTree("""
-            <SiteMap>
-              <Area Id="sales" Title="Sales">
-                <Group Id="customers" Title="Customers">
-                  <SubArea Id="accounts" Entity="account" Title="Accounts" />
-                  <SubArea Id="home" DashboardId="{1}" Title="Home" />
-                </Group>
-              </Area>
-            </SiteMap>
-            """);
-
-        Assert.Equal(
-        [
-            ["Sales", null],
-            ["    Customers", null],
-            ["        Accounts", "Table: account"],
-            ["        Home", "Dashboard: {1}"]
-        ], rows);
-        Assert.Empty(DataverseClient.SitemapTree("<not xml"));
-    }
-
-    [Fact]
-    public async Task A_model_driven_apps_components_are_named_and_grouped_by_kind()
-    {
-        var handler = new FakeHttpHandler()
-            .OnJson(HttpMethod.Get, $"appmodules({Id})?$select=appmoduleidunique", $$"""{"appmoduleidunique":"{{Unique}}"}""")
-            .OnJson(HttpMethod.Get, $"appmodules({Id})?$select=name", """{"name":"Sales Hub","uniquename":"salesHub"}""")
-            .OnJson(HttpMethod.Get, "sitemaps?", """{"value":[]}""")
-            .OnJson(HttpMethod.Get, "appmoduleroles_association", """{"value":[]}""")
-            .OnJson(HttpMethod.Get, "appmodulecomponents?", $$"""
-                {"value":[
-                  {"componenttype":1,"objectid":"{{Account}}"},
-                  {"componenttype":60,"objectid":"{{MainForm}}"},
-                  {"componenttype":60,"objectid":"{{Dashboard}}"},
-                  {"componenttype":26,"objectid":"{{View}}"}
-                ]}
-                """)
-            .OnJson(HttpMethod.Get, "EntityDefinitions?$select=MetadataId", $$$$"""
-                {"value":[{"MetadataId":"{{{{Account}}}}","LogicalName":"account","DisplayName":{"UserLocalizedLabel":{"Label":"Account"}}}]}
-                """)
-            .OnJson(HttpMethod.Get, "systemforms?", $$"""
-                {"value":[{"formid":"{{MainForm}}","name":"Account main","objecttypecode":"account","type":2},
-                          {"formid":"{{Dashboard}}","name":"Sales overview","objecttypecode":"none","type":0}]}
-                """)
-            .OnStatus(HttpMethod.Get, "savedqueries?", HttpStatusCode.Forbidden);
-
-        var overview = await Fakes.Dataverse(handler).GetOverviewAsync(Item(80));
-
-        var components = overview.Tables.Single(t => t.Title.StartsWith("Tables, forms"));
-        Assert.Equal(
-        [
-            ["Table", "Account", "account"],
-            ["Form", "Account main", "account"],
-            ["View", View.ToString(), null],
-            ["Dashboard", "Sales overview", null]
-        ], components.Rows);
-        Assert.Contains(overview.Problems, p => p.StartsWith("component names:"));
-    }
 
     [Theory]
     [InlineData("""{"channels":[{"channelId":"MsTeams"},{"channelId":"directline"}]}""", "MsTeams,directline")]

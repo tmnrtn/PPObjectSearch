@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Windows;
 using System.Windows.Data;
 using System.Windows.Threading;
 using PPObjectSearch.Core;
@@ -44,7 +43,8 @@ public sealed class CompareViewModel : ObservableObject, IDisposable
         _agoTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _agoTimer.Tick += (_, _) => OnPropertyChanged(nameof(ComparedAgo));
         _agoTimer.Start();
-        ExportCommand = new RelayCommand(_ => Export(), _ => Rows.Count > 0);
+        ExportCommand = new RelayCommand(_ => Export(), _ => RowsView.Count > 0);
+        CopyTableCommand = new RelayCommand(_ => CopyTable(), _ => RowsView.Count > 0);
         CompareDefinitionCommand = new RelayCommand(
             p => CompareDefinition(p as CompareRow ?? SelectedRow),
             p => (p as CompareRow ?? SelectedRow) is { ExistsOnBothSides: true });
@@ -59,9 +59,15 @@ public sealed class CompareViewModel : ObservableObject, IDisposable
     public ObservableCollection<CompareRow> Rows { get; }
     public ListCollectionView RowsView { get; }
 
+    /// <summary>Compares the two tabs' loaded lists again - the Compare button, and F5.</summary>
     public RelayCommand CompareCommand { get; }
     public RelayCommand SwapCommand { get; }
+
+    /// <summary>Export ▾ › Save › CSV…</summary>
     public RelayCommand ExportCommand { get; }
+
+    /// <summary>Export ▾ › Copy › Rows as table.</summary>
+    public RelayCommand CopyTableCommand { get; }
     public RelayCommand CompareDefinitionCommand { get; }
 
     private readonly DispatcherTimer _agoTimer;
@@ -138,6 +144,20 @@ public sealed class CompareViewModel : ObservableObject, IDisposable
         if (row.Left is { } left) ComparedLeft?.OpenDetails(left);
         else if (row.Right is { } right) ComparedRight?.OpenDetails(right);
     });
+
+    private string _status = string.Empty;
+    /// <summary>What the last export or copy did, or why it could not.</summary>
+    public string Status
+    {
+        get => _status;
+        private set
+        {
+            if (SetProperty(ref _status, value)) OnPropertyChanged(nameof(StatusLine));
+        }
+    }
+
+    /// <summary>The status bar's left side: what just happened, else how the rows were paired.</summary>
+    public string StatusLine => string.IsNullOrEmpty(Status) ? MatchDescription : Status;
 
     private string _resultSummary = string.Empty;
     /// <summary>"47 differences · 2,904 in both".</summary>
@@ -312,14 +332,15 @@ public sealed class CompareViewModel : ObservableObject, IDisposable
         SelectedTypeFilter = TypeFilters[0];
 
         _comparedAt = DateTimeOffset.Now;
+        Status = string.Empty;
         OnPropertyChanged(nameof(ComparedAgo));
         OnPropertyChanged(nameof(MatchDescription));
+        OnPropertyChanged(nameof(StatusLine));
         OnPropertyChanged(nameof(LeftHeader));
         OnPropertyChanged(nameof(RightHeader));
         OnPropertyChanged(nameof(ComparedLeft));
         OnPropertyChanged(nameof(ComparedRight));
         RefreshView();
-        ExportCommand.RaiseCanExecuteChanged();
     }
 
     private void RefreshView()
@@ -345,6 +366,8 @@ public sealed class CompareViewModel : ObservableObject, IDisposable
         CountModifiedDiffers = narrowed.Count(r => r.ModifiedDiffers);
         CountSameModified = CountBoth - CountModifiedDiffers;
 
+        ExportCommand.RaiseCanExecuteChanged();
+        CopyTableCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(IsListEmpty));
         OnPropertyChanged(nameof(CanClearFilters));
         OnPropertyChanged(nameof(EmptyHeading));
@@ -435,6 +458,19 @@ public sealed class CompareViewModel : ObservableObject, IDisposable
         return true;
     }
 
+    private static string? Stamp(DateTimeOffset? value) =>
+        value?.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static readonly string[] Headers = ["Status", "Name", "Object type", "Sub type", "Left modified", "Right modified"];
+
+    private IEnumerable<string?[]> Values() =>
+        RowsView.Cast<CompareRow>().Select(r => new[]
+        {
+            r.StatusLabel, r.Name, r.ComponentTypeName, r.SubType, Stamp(r.LeftModified), Stamp(r.RightModified)
+        });
+
+    private void CopyTable() => Status = TableText.Copy(Headers, Values().ToList<IEnumerable<string?>>());
+
     private void Export()
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
@@ -447,18 +483,13 @@ public sealed class CompareViewModel : ObservableObject, IDisposable
 
         try
         {
-            var lines = new List<string> { "Status,Name,Object type,Sub type,Left modified,Right modified" };
-
-            lines.AddRange(RowsView.Cast<CompareRow>().Select(r => CsvExporter.Line(
-                r.StatusLabel, r.Name, r.ComponentTypeName, r.SubType,
-                r.LeftModified?.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
-                r.RightModified?.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture))));
-
+            var lines = Values().Select(v => CsvExporter.Line(v)).Prepend(CsvExporter.Line(Headers)).ToList();
             CsvExporter.WriteLines(dialog.FileName, lines);
+            Status = $"Exported {lines.Count - 1:N0} row(s) to {dialog.FileName}.";
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "PPObjectSearch", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Status = "Could not export - " + ex.Message;
         }
     }
 }

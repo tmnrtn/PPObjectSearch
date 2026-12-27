@@ -116,7 +116,7 @@ public sealed class QueueSyncViewModelTests : IDisposable
 
         await sync.LoadAsync();
 
-        Assert.StartsWith("Could not load teams and queues - ", sync.Status);
+        Assert.StartsWith("Could not load teams and queues: ", sync.Status);
         Assert.Contains("No read on team.", sync.Status);
         Assert.Empty(sync.Teams);
     }
@@ -303,7 +303,7 @@ public sealed class QueueSyncViewModelTests : IDisposable
 
         var sync = await Previewed(Sync(handler));
 
-        Assert.StartsWith("Could not preview - ", sync.Status);
+        Assert.StartsWith("Could not preview: ", sync.Status);
         Assert.Contains("Queue is locked.", sync.Status);
         Assert.False(sync.HasPlan);
         Assert.False(sync.IsBusy);
@@ -357,7 +357,7 @@ public sealed class QueueSyncViewModelTests : IDisposable
         await sync.ApplyCommand.ExecuteAsync(null);
 
         Assert.NotNull(shown);
-        Assert.Equal("Sync queue members from team", shown.Operation);
+        Assert.Equal("Apply changes", shown.Operation);
         Assert.Equal("Support", shown.TargetName);
         Assert.Equal("Service Desk", shown.SourceName);
         Assert.False(shown.IsBlocked);
@@ -395,7 +395,7 @@ public sealed class QueueSyncViewModelTests : IDisposable
         Assert.Equal(HttpMethod.Delete, writes[1].Method);
         Assert.Equal(Fakes.ApiRoot + $"queues({Support})/queuemembership_association({Carl})/$ref", writes[1].Url);
 
-        Assert.Equal("Done - 2 change(s) made to Support. The preview has been read again.", sync.Status);
+        Assert.Equal("Done: 2 change(s) made to Support. The preview has been read again.", sync.Status);
         Assert.Equal((0, 1), (sync.CountAdd, sync.CountRemove));
         Assert.True(File.Exists(Assert.Single(Directory.GetFiles(_logFolder))));
     }
@@ -418,8 +418,8 @@ public sealed class QueueSyncViewModelTests : IDisposable
         await sync.ApplyCommand.ExecuteAsync(null);
 
         Assert.NotNull(shown);
-        Assert.Equal("Add team members to queue", shown.Operation);
-        Assert.Equal("Additive only: 2 queue member(s) not in the team are kept - nobody is removed.", shown.Note);
+        Assert.Equal("Apply changes (add only)", shown.Operation);
+        Assert.Equal("Additive only: 2 queue member(s) not in the team are kept; nobody is removed.", shown.Note);
         Assert.Equal("Alice", Assert.Single(shown.Rows).Name);
         Assert.Equal(HttpMethod.Post, Assert.Single(handler.Requests, IsWrite).Method);
     }
@@ -485,7 +485,7 @@ public sealed class QueueSyncViewModelTests : IDisposable
         await sync.ApplyCommand.ExecuteAsync(null);
 
         Assert.False(shown);
-        Assert.StartsWith("Could not prepare the changes - ", sync.Status);
+        Assert.StartsWith("Could not prepare the changes: ", sync.Status);
         Assert.False(sync.IsBusy);
         Assert.DoesNotContain(handler.Requests, IsWrite);
     }

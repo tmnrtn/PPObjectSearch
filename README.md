@@ -11,7 +11,9 @@ straight into the maker portal.
   MFA sessions are reused. Tokens are cached encrypted with DPAPI, so restarts reconnect silently.
 - **Environment sidebar** — open as many environments as you like; each is an entry in the sidebar,
   restored on the next launch in the order you left them (`Ctrl+T` new, `Ctrl+W` or the entry's ✕
-  to close; drag an entry or use `Ctrl+Shift+PgUp` / `PgDn` to reorder).
+  to close; drag an entry or use `Ctrl+Shift+PgUp` / `PgDn` to reorder). `Ctrl+B` (or the ‹ at
+  its top) folds the sidebar to a 48px rail of icons, each named in its tooltip, giving the screen
+  its width back; opening Ask AI in a window narrower than 1440px folds it until Ask AI closes.
 - **Browser profile per environment** — right-click an environment and choose **Open links in**
   to pick an Edge or Chrome profile (or the default browser). Maker portal and Power Automate
   links for that environment open there, and so do its sign-in prompts - so each tenant signs in
@@ -26,8 +28,14 @@ straight into the maker portal.
   and holds its own account, so tabs in different tenants work simultaneously. *Switch account*,
   in the account menu at the top right, re-signs a single tab without touching the others.
 - **Solution picker** — defaults to the default solution; any visible solution can be selected.
+  **+ Solutions** beside it lists other solutions' objects too: tick them and press **Show**. An
+  object in several is listed once, and a **Solution** column (and the detail pane) says which of
+  them it is in. The tab remembers them, and **Only the picked solution** goes back to one. The
+  default solution, which holds everything, always lists alone. Failures' *Only …* filter, the
+  entity relationship diagram and solution documentation take every listed solution; deployment
+  settings and the readiness check work from the picked one.
   **Refresh** (F5) reads the solution list again, so one imported or created since connecting
-  appears, as well as re-reading the chosen solution's objects.
+  appears, as well as re-reading the chosen solutions' objects.
 - **Instant keyword search** — space-separated terms, all of which must match; matched against
   name, display name, schema name, object type, related table, owner and object id.
 - **Filters** — type, sub type, managed state and layer, each listing what is present with a count.
@@ -310,6 +318,29 @@ Letters match in order, word starts first, so `cmpd` finds *Compare data*. Each 
 shortcut. ↑/↓ choose, Enter runs, Esc closes. Paste a link to a row, or type a table and a row id
 (`account 0f6a…`), and the first result is that row's [audit history](#audit-a-row).
 
+**F5** refreshes whatever screen is showing - the search list, an object's details, Environment
+admin's tab, a log or a report - as its **Refresh (F5)** button does, and the status bar says
+what was read. On Compare objects and Compare data, F5 compares.
+
+**Enter** opens a row wherever a double-click does: the search list (the details of every selected
+row), Compare objects, Removal impact, an import in Solution history (its Import log), a table in
+Compare data (its settings), and Search all environments, which opens the object's details from
+the tab it was found in.
+
+Every screen's **Export ▾** has a **Copy** group - **Rows as table** puts the rows shown on the
+clipboard, tab-separated with a header, to paste into a spreadsheet, email or chat - and a
+**Save** group (CSV, or Markdown where a screen offers it). What was exported, or why it could
+not be, goes in the status bar.
+
+A list with nothing in it says why: *Reading…* while it reads, the reason with **Retry** and
+**Copy error** when the read failed, and only then that there is nothing to show - so Failures
+never says *No failures* about a read that did not happen. Where a filter hides rows that would
+otherwise show - Recent changes' *Unmanaged only*, Readiness's severity toggles, Table settings'
+*Findings only*, Add tables' *Hide managed tables* - a notice above the list says how many, with
+**Show them**. Search boxes and filters wrap to a second line in a narrow window rather than being
+cut off. Buttons that open the browser end in ↗. In a definition or layer diff, a changed line
+carries − or + in the gutter as well as its colour, and the status bar counts the changes.
+
 ## How objects are read
 
 The object list comes from the `msdyn_solutioncomponentsummary` virtual table — the same source
@@ -346,8 +377,12 @@ environment.
    every compared column). The filter above the grid switches between the statuses, and each
    table in the list shows how many of its rows differ.
 
-**Export CSV** writes one line per differing column — table, key, name, status, column, and each
-environment's value — so the output can be sorted and filtered outside the app.
+**Export ▾** copies the rows as a table, or saves one line per differing column — table, key,
+name, status, column, and each environment's value — as CSV, so the output can be sorted and
+filtered outside the app. *Only in source* is green and *only in target* red, as Reconcile shows
+them as creates and deletes. **Reconcile N rows…** sits beside *Change in {target} · WRITES*. A
+configuration is saved under a **Name**; a name already taken is said in the dialog, which stays
+open. In a table's settings, Space ticks or unticks **Compare** on the selected columns.
 
 Some details worth knowing:
 
@@ -434,6 +469,10 @@ than what was true before the writes.
   deleted. Rows Dataverse removed through cascading relationships are not restored, and edits
   made to the same columns since the run are overwritten. It asks first, in the same
   confirmation as every other write, with a count of each kind of write it will reverse.
+  **Stop after this change** ends an undo between steps: the status says how many changes are
+  still in place, those rows read *Still in place*, and **Undo run…** can be run again for them.
+  An undo that fails says so on its row. On production, or an environment of unknown type, the
+  apply button names the environment: *Apply 12 changes to Contoso Prod*.
 - **What else a delete reaches is counted first.** Switching Delete on reads the table's
   relationships and counts the rows that point at the ones being deleted: those Dataverse would
   delete with them (cascade), those that would make the delete fail (restrict), and those that
@@ -493,51 +532,61 @@ time it is opened, and links move between them: a user's role opens it on the Se
 a user's team on the Teams tab, a team's member on the Users tab, a role's holder on the Users or
 Teams tab, a queue's mailbox on the Mailboxes tab, a mailbox's owner on the Users or Queues tab. **Back** and
 **Forward** (Alt+Left / Alt+Right, or the mouse's back and forward buttons) retrace those links.
-**Export ▾** in the header saves the tab showing - users, teams, roles, mailboxes, queues or
-plug-in steps, as its filters leave it - as CSV.
+**Export ▾** in the header copies the tab showing - users, teams, roles, mailboxes, queues or
+plug-in steps, as its filters leave it - as a table to paste (**Rows as table**), or saves it as
+CSV. Each tab's search box comes first in its toolbar; in a narrow window the filters wrap to a
+second row below it rather than running off the edge.
 
 - **Users** — every user, searchable by name, email, UPN, title, Entra object id, an
   application user's app (client) id or user id, filtered by user type (application user, or the
   access mode: Read-Write, Administrative, Non-interactive...), business unit, licence and status
-  (enabled users by default; the status bar says when a search or the licence filter also matches
-  users the status hides). **Licence** reads every person's licences from Entra the first time it
-  is opened, and lists each licence they hold with how many hold it. Tick some and choose **None
-  of**, **Any of** or **All of**: tick the licences that let someone use the environment (Power
-  Apps Premium, a Dynamics 365 app...) with **None of** to find the people who lack one, or a set
-  with **Any of** or **All of** to find who holds them. Dataverse's own licence flag cannot tell
-  who lacks a licence - free and
-  Microsoft 365 licences carry a Dataverse plan, so it counts their holders as licensed.
+  (enabled users by default; when a search or the licence filter also matches users the status
+  hides, a notice above the list says how many, with **Show them**). **Licence** reads every person's licences from Entra the first time it
+  is opened, and lists each licence they hold with how many hold it. Tick some, then choose under
+  the list to *show people who hold* **none**, **any** or **all** of them: tick the licences that
+  let someone use the environment (Power Apps Premium, a Dynamics 365 app…) with **none** to find
+  the people who lack one, or a set with **any** or **all** to find who holds them. With nothing
+  ticked the filter reads *Licence: all users*. Dataverse's own licence flag (the pane's
+  **Licence type**) cannot tell who lacks a licence - free and Microsoft 365 licences carry a
+  Dataverse plan, so it counts their holders as licensed.
   Application users need no licence and are left out, as is anyone whose licences could not be
-  read; **Export** adds each user's Entra licences once they are read. A user shows their teams, and their security roles both direct and through each
-  team, each in the business unit it is held in, their field security profiles (direct and through
-  teams - access to secured columns, which roles do not grant), and their mailbox's approval and
-  test result. **Last sign-in** comes from the audit log - the latest *User Access via Web*
-  entry, so integrations and background jobs running as the user (*via Web Services*) do not
-  count - and says *Not audited* where the environment does not log user access. **Licences**
-  lists the user's licences in Entra, directly or through a group, with the service plans each
-  switches on; they are read from Microsoft Graph only once that view is opened. **Entra groups**
-  lists the groups the user is in, directly or through a nested group, with each group's type and
-  the group team linked to it in this environment, if any (a link to it on the Teams tab) - also
-  read from Graph only once opened. **Effective access…** opens Security lookup on the user's
-  effective access.
+  read; **Export** adds each user's Entra licences once they are read. A user shows their
+  business unit, title, licence type and last sign-in, **Copy id ▾** (their Entra object id, user
+  id or app id), then four tabs. **Access** lists their security roles,
+  direct and through each team, each in the business unit it is held in, and below them their
+  field security profiles (direct and through teams - access to secured columns, which roles do
+  not grant). **Membership** lists their Dataverse teams, and below them the Entra groups they are
+  in, directly or through a nested group, with each group's type and the group team linked to it
+  in this environment, if any (a link to it on the Teams tab); the groups are read from Microsoft
+  Graph only once the tab is opened. Selecting a group team there offers **Entra team sync…** at
+  the pane's foot, marked *WRITES*. **Licences** lists the user's licences in Entra, directly or
+  through a group, with the service plans each switches on - also read from Graph only once
+  opened. **Details** holds the rest of the record - email, created date, the mailbox's approval
+  and test result, and every id - each value copied on click. **Last sign-in** comes from the audit log - the latest *User Access via Web* entry, so
+  integrations and background jobs running as the user (*via Web Services*) do not count - and
+  says *Not audited* where the environment does not log user access. **Effective access…** opens
+  Security lookup on the user's effective access.
 - **Teams** — every team, searchable, filtered by type (owner, access, Entra group) and business
   unit. A team shows its business unit, administrator, default queue, email, Entra group and
   membership type, whether it is a business unit's default team, and then its members (with
   their status), the security roles every member holds through it, and its field security
   profiles. An Entra group team opens straight in Entra team sync.
+- **Open in Power Apps ↗** (on a selected user or team) opens their record in the environment, in
+  the browser, where **Manage Roles** assigns their security roles - Environment admin itself
+  only reads.
 - **Owned records…** (on a selected user or team) counts the rows that user or team owns, in
   every table with an owner, in a window of its own: the tables they own rows in, largest first,
   each opening in Table data filtered to those rows, and exportable to CSV. Only rows owned
   directly count - a user's share of what their teams own is not theirs - and only rows the
   signed-in account can read. A table that cannot be counted (no read privilege, say) is listed
   with why, so a short list is never taken for a complete one. Past 50,000 rows a table is
-  counted by pages, as Table data's row count does. Its **Flows & connections** tab lists what
+  counted by pages, as Table data's row count does. Its **Depends on them** tab lists what
   depends on them and needs handing over before their account goes: the flows, workflows,
   connection references and canvas apps they own; and, for a user, the connections they made
   (with each one's status), the connection references bound to those connections and the cloud
   flows that use them - through a reference or embedded - whoever owns them, the plug-in steps
   that run as them and the teams they administer. Anything already off, disabled or failing is
-  shown in red, and each flow, reference, step or app opens in its details. Every connection is
+  shown in red, and each flow, reference, step or app opens in its details (**Open →**, Enter or a double-click). The status bar counts the tab showing. Every connection is
   checked through the admin route; without admin rights only the connections shared with the
   signed-in account are, and the tab says so.
 - **Security roles** — each role once, at the business unit it is defined in. A role shows its
@@ -553,11 +602,12 @@ plug-in steps, as its filters leave it - as CSV.
   mailbox's approval and test result, and its members.
 - **Plug-ins** — plug-in assemblies, their types, steps and images, as the Plug-in Registration
   Tool lists them, with webhooks and Service Bus or Event Hub endpoints and their steps after
-  them. **Table** and **Message** rearrange the tree to show everything that runs on each table
+  them. **Group by** in the tree's header, set to **Table** or **Message**, rearranges the tree to show everything that runs on each table
   (or message), in the order it runs: stage, then execution order. Dataverse's and Microsoft's own
-  assemblies and steps are hidden until **Microsoft's** is ticked, and are only read then: the tab
-  opens by reading just the other assemblies and their types, steps and images, which is quick, while
-  Microsoft's run to tens of thousands of rows where Dynamics 365 apps are installed. **Enabled** and **Disabled**
+  assemblies and steps are not read at first: the tab opens by reading just the other assemblies
+  and their types, steps and images, which is quick, while Microsoft's run to tens of thousands of
+  rows where Dynamics 365 apps are installed. A notice above the tree says so, with **Read
+  Microsoft's too**; once they are read, **Include Microsoft's** shows or hides them. **Enabled** and **Disabled**
   narrow the steps, and the search finds a step by name, message, table, filtering or image
   column, plug-in type or assembly. A step shows its message, primary and secondary table, stage,
   execution mode and order, deployment, what handles it, who it runs as (a link to the user on the
@@ -567,7 +617,7 @@ plug-in steps, as its filters leave it - as CSV.
   Update step with no filtering columns, which runs on every save, and an image of every column
   are marked with a warning. An assembly shows its version, culture, public key token, isolation
   mode, location and package; a type its assembly, friendly name and workflow activity group.
-  **Open details →** opens an assembly, type or step in its details window, with the plug-in trace
+  **Open details →** (or Enter, or a double-click on a step) opens an assembly, type or step in its details window, with the plug-in trace
   log. Export saves the steps shown, one row each, with their images.
 
 ### Security lookup
@@ -639,7 +689,7 @@ someone removed from the group but not yet re-synced.
 
 Graph is called as the tab's signed-in account, in the environment's tenant. The default client
 is pre-consented; with your own `ClientId`, grant it `GroupMember.Read.All` and `User.Read.All`
-delegated permissions. The Users tab's **Licence** filter, **Licences** and **Entra groups** need `User.Read.All` too.
+delegated permissions. The Users tab's **Licence** filter, and its **Licences** and **Membership** tabs, need `User.Read.All` too.
 
 ### Queue membership sync
 
@@ -651,7 +701,10 @@ not in the team are then shown as *kept*, and only additions go to the confirmat
 added and removed one at a time with a direct associate on
 the queue membership relationship, and each reports its own result; afterwards the preview is
 read again. **Undo run…** then reverses the run - adding back who it removed and removing who it
-added - after the same confirmation as every other write.
+added - after the same confirmation as every other write, and stops between steps like
+Reconcile's. **Apply N changes…** opens a dialog of the same name (*Apply changes (add only)* with
+Additive only), and **Retry failed** runs the changes that failed again. Entra team sync's
+dialogs are named for their buttons too, and it has one **Refresh (F5)** in its header.
 
 ## Where is this used? (search inside definitions)
 
@@ -803,8 +856,8 @@ changes as CSV or Markdown, one line per column changed. Any table row's history
 ## Audit a row
 
 A quick audit check of one row - who changed it, when, and each column's old and new value -
-without finding it in Table data first. **Audit a row…** (sidebar, under Investigate, or *Audit
-history of a row…* in the command palette) asks for the row in one of two ways:
+without finding it in Table data first. **Audit a row…** (sidebar, under Investigate, or the
+command palette) asks for the row in one of two ways:
 
 - **A link to it**, in a field of its own - the browser's address on the row's form
   (`…/main.aspx?…&etn=account&id=…`), an older one that names the table by number (`etc=1`), or a
@@ -814,8 +867,13 @@ history of a row…* in the command palette) asks for the row in one of two ways
   jump to one by logical name), and the row's id. The table chosen last is filled in next time,
   so checking another row of the same table needs only its id.
 
-It opens with the link and id empty, so a row checked before is not offered again. What is
-missing or wrong is said under the fields, and the dialog stays open until it names a row.
+It opens with the link and id empty, so a row checked before is not offered again. Under the
+fields, **Reads from** shows the tab the history is read in as that tab's environment line -
+colour, name and type - this one for a table and id, the tab connected to a link's environment
+for a link. A link that names no row is said in red, and the dialog stays open. A link to an
+environment no tab is connected to is said as it is typed, in a blue notice, and the main button
+becomes **Connect and show history**, which opens a new tab on that environment and shows the
+history there.
 
 Or skip the question: paste the link, or type the table and id, into the **command palette**
 (`Ctrl+K`) and press Enter. A link is read in the tab connected to its environment, whichever tab
@@ -860,9 +918,9 @@ environment-specific settings, option lists. A table's details window opens it o
   **Stop** ends a read in progress.
 - **Export** the rows and columns shown, after both filters, as CSV or as a Markdown table with the
   environment and filters above it.
-- **The row** - click a row and a pane beside the grid shows its values, with **Open in Dynamics
-  365** and **Audit history** as buttons, its lookups as links and its related rows listed.
-- **Open** - press Enter or double-click a row (or right-click it, **Open in Dynamics 365**) to open
+- **The row** - click a row and a pane beside the grid shows its values, with **Open in Power
+  Apps ↗** and **Audit history** as buttons, its lookups as links and its related rows listed.
+- **Open** - press Enter or double-click a row (or right-click it, **Open in Power Apps ↗**) to open
   it on its form, in the environment's browser profile if one is set. It opens in your default app; where
   there is none, Dataverse asks which app.
 - **Follow a lookup** - a lookup's name is a link: click it (or right-click, **Open link**) to open
@@ -900,7 +958,7 @@ parts they are made of.
 | Type | Overview |
 | --- | --- |
 | Canvas app | Owner, type, version, last published and commit message; the connectors and connection references it uses; who it is shared with, and their role |
-| Model-driven app | Version, published date, navigation; its sitemap as an indented tree of areas, groups and what each item opens; the tables, forms, views, dashboards, charts and business process flows in the app, named and grouped by kind; its security roles |
+| Model-driven app | Version, published date, status, navigation, default and featured, icon and welcome page; checks from Dataverse's app checker and the tab's own; its sitemap, with why each item shows (below); each table with the forms, views and charts chosen for it - or All where none is - and whether the sitemap opens it; dashboards, business process flows and custom pages; its security roles and how many sitemap items each shows; its modern commands, app settings and app-wide scripts |
 | Copilot Studio agent | Language, authentication, access, last published; its topics, knowledge sources and actions; the channels set up in its configuration, and the flows its topics and actions call |
 | Custom API | Function or action, binding and bound table, plug-in type, run privilege; request parameters and response properties |
 | Security role | Its privilege matrix by table, and its other privileges |
@@ -912,7 +970,28 @@ A part that cannot be read is named at the top of the tab rather than left empty
 
 A canvas app's sharing is not in Dataverse: it is read from the Power Apps API, which shows it only
 to the app's owners and co-owners and to environment admins - the tab says so for anyone else.
-**Play app** opens a canvas app in the player rather than the studio, and **Open in Environment
+A model-driven app's sitemap is titled as the app titles it - an item with no title of its own takes
+its table's plural name - and names the dashboards it opens. Under each item it says why the item
+shows or not:
+
+- the privileges the item's sitemap entry asks for, besides Read on its table;
+- which of the roles the app is shared with would not show it on their own, and what they lack -
+  a person's roles add up, so this is a guide;
+- an item that opens a table the app does not include, or that no role of the app shows, also as
+  a check;
+- the classic settings the entry carries (Client, SKUs, AvailableOffline...).
+
+A model-driven app's **Checks** come first: the app checker's issues and the tab's own, with the
+number of errors and warnings beside the heading, a pill on each, and where it is. An issue about
+components the app does not include says how many, and folds the full list under it with **Copy
+list**, to find them with a solution's *Add existing*. **Copy table** copies them all. An app with
+none says *No problems found*.
+
+**See it as a user…** picks a user and dims what they would not see, from every role they hold
+directly and through their teams, with groups and areas left empty dimmed too.
+
+Buttons that open the browser end in ↗. **Play app ↗** opens a canvas app in the player rather than the studio, or a model-driven app in the
+environment, and **Show in Environment
 admin** opens a security role in the [Environment admin](#environment-admin) role view, with its
 users, teams and business units.
 
@@ -952,9 +1031,12 @@ solution, and the environment it is going to. Both are only read. It reports:
   changes (up to 400 components).
 
 Above the findings is the verdict - *Not ready* with its blocker and warning counts, or *Ready
-to import* - with a toggle for each severity. Each finding is a *Blocker*, *Warning* or *Info*;
-double-click one to open the component's details. An area that could not be checked is listed as such rather than passing silently.
-**Export Markdown…** saves the report for a pull request or change ticket.
+to import* - with a toggle for each severity. Each finding is a *Blocker*, *Warning* or *Note*;
+double-click one, or press Enter, to open the component's details. Toggles that hide findings
+are said in a notice ("1 note hidden"), and the count reads *9 of 12 findings*. An area that could
+not be checked is listed as such rather than passing silently.
+**Export ▾** copies the findings as a table or saves the report as Markdown for a pull request or
+change ticket.
 
 ## Table settings
 
@@ -971,7 +1053,7 @@ need no solution. The choice is remembered.
 
 Each view has a column per environment, in sidebar order, and a **Difference** column naming the
 exception - "Off in Prod; missing from UAT". **Findings only** keeps just the rows that differ or
-need a look; the filter box narrows every view; **Export CSV…** saves the view on screen.
+need a look; the filter box narrows every view; **Export ▾** copies or saves the view on screen.
 
 - **Tables** - **Show** picks the setting: *Audit*, *Change tracking*, *Synapse Link*,
   *Dataverse search*, or *All settings* packed into one cell (`A C L S`, a dot where one is off).

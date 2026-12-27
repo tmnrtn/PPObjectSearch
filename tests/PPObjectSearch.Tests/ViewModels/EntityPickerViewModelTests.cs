@@ -179,12 +179,42 @@ public class EntityPickerViewModelTests
         picker.HideManaged = true;
 
         Assert.Equal(["contact", "new_country", "new_region"], Shown(picker));
-        Assert.Equal("1 selected · 1 managed tables hidden", picker.Summary);
+        Assert.Equal("1 selected · 3 of 4 tables shown", picker.Summary);
+        Assert.Equal("1 managed table hidden", picker.Notice);
 
         picker.HideManaged = true;
         picker.HideManaged = false;
 
         Assert.Equal(4, Shown(picker).Length);
+        Assert.Equal(string.Empty, picker.Notice);
+    }
+
+    [Fact]
+    public void A_search_that_matches_hidden_managed_tables_says_so_and_can_show_them()
+    {
+        var picker = Picker();
+        picker.HideManaged = true;
+        Assert.Equal("2 managed tables hidden", picker.Notice);
+
+        picker.SearchText = "count";
+
+        // Account is managed and hidden; Country shows.
+        Assert.Equal(["new_country"], Shown(picker));
+        Assert.Equal("1 managed table also matches", picker.Notice);
+        Assert.Equal("Show them", picker.NoticeAction);
+        Assert.True(picker.NoticeCommand.CanExecute(null));
+
+        picker.SearchText = "region";
+        Assert.Equal(string.Empty, picker.Notice);
+        Assert.Equal(string.Empty, picker.NoticeAction);
+        Assert.False(picker.NoticeCommand.CanExecute(null));
+
+        picker.SearchText = "count";
+        picker.NoticeCommand.Execute(null);
+
+        Assert.False(picker.HideManaged);
+        Assert.Equal(["account", "new_country"], Shown(picker));
+        Assert.Equal(string.Empty, picker.Notice);
     }
 
     [Fact]
@@ -310,7 +340,7 @@ public class EntityPickerViewModelTests
 
         Assert.False(picker.IsReadingSolution);
         Assert.Equal(4, Shown(picker).Length);
-        Assert.Equal("The tables in Core could not be read - Forbidden", picker.SolutionProblem);
+        Assert.Equal("The tables in Core could not be read: Forbidden", picker.SolutionProblem);
 
         picker.SelectedSolution = picker.SolutionOptions[0];
 

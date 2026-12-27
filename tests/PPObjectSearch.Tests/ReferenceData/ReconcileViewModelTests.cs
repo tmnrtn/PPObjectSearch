@@ -298,7 +298,7 @@ public class ReconcileViewModelTests
         Assert.Equal(HttpMethod.Delete, undo[2].Method);
         Assert.Contains(G(1).ToString(), undo[2].Url);
 
-        Assert.StartsWith("Undone - 3 write(s)", vm.Status);
+        Assert.StartsWith("Undone: 3 write(s)", vm.Status);
         Assert.False(vm.CanUndo);
         Assert.Contains(WriteLog.Read(vm.RunLogPath!), e => e.Action == "UndoCreate" && e.Succeeded);
     }

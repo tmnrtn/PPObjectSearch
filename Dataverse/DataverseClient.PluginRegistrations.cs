@@ -10,6 +10,8 @@ namespace PPObjectSearch.Dataverse;
 public sealed partial class DataverseClient
 {
     private const string LookupLogicalName = "Microsoft.Dynamics.CRM.lookuplogicalname";
+    private const string DescriptionColumn = "description";
+    private const string IsManagedColumn = "ismanaged";
 
     /// <summary>
     /// The five lists at once; each is every row, Microsoft's included. An environment with
@@ -100,8 +102,8 @@ public sealed partial class DataverseClient
                     Label(row, "isolationmode"),
                     Label(row, "sourcetype"),
                     Label(row, "_packageid_value"),
-                    Blank(JsonHelper.GetString(row, "description")),
-                    JsonHelper.GetBool(row, "ismanaged") == true,
+                    Blank(JsonHelper.GetString(row, DescriptionColumn)),
+                    JsonHelper.GetBool(row, IsManagedColumn) == true,
                     JsonHelper.GetInt(row, "customizationlevel"),
                     JsonHelper.GetDate(row, "createdon"),
                     JsonHelper.GetDate(row, "modifiedon"))
@@ -117,8 +119,8 @@ public sealed partial class DataverseClient
                     id,
                     JsonHelper.GetString(row, "typename") ?? id.ToString(),
                     JsonHelper.GetString(row, "friendlyname"),
-                    Blank(JsonHelper.GetString(row, "description")),
-                    Guid.TryParse(JsonHelper.GetString(row, "_pluginassemblyid_value"), out var assembly) ? assembly : null,
+                    Blank(JsonHelper.GetString(row, DescriptionColumn)),
+                    ParseGuid(JsonHelper.GetString(row, "_pluginassemblyid_value")),
                     Label(row, "_pluginassemblyid_value"),
                     JsonHelper.GetBool(row, "isworkflowactivity") == true,
                     Blank(JsonHelper.GetString(row, "workflowactivitygroupname")),
@@ -142,7 +144,7 @@ public sealed partial class DataverseClient
         return new PluginStepRegistration(
             id,
             JsonHelper.GetString(row, "name") ?? id.ToString(),
-            Blank(JsonHelper.GetString(row, "description")),
+            Blank(JsonHelper.GetString(row, DescriptionColumn)),
             Label(row, "_sdkmessageid_value"),
             TableCode(JsonHelper.GetString(filter, "primaryobjecttypecode")),
             TableCode(JsonHelper.GetString(filter, "secondaryobjecttypecode")),
@@ -162,7 +164,7 @@ public sealed partial class DataverseClient
             Guid.TryParse(JsonHelper.GetString(row, "_eventhandler_value"), out var handler) ? handler : null,
             Label(row, "_eventhandler_value"),
             JsonHelper.GetString(row, "_eventhandler_value@" + LookupLogicalName),
-            JsonHelper.GetBool(row, "ismanaged") == true,
+            JsonHelper.GetBool(row, IsManagedColumn) == true,
             JsonHelper.GetInt(row, "customizationlevel"),
             JsonHelper.GetDate(row, "createdon"),
             JsonHelper.GetDate(row, "modifiedon"));
@@ -184,7 +186,7 @@ public sealed partial class DataverseClient
                     Label(row, "imagetype"),
                     Blank(JsonHelper.GetString(row, "attributes")),
                     JsonHelper.GetString(row, "messagepropertyname"),
-                    JsonHelper.GetBool(row, "ismanaged") == true)
+                    JsonHelper.GetBool(row, IsManagedColumn) == true)
                 : null, ct);
 
     private Task<IReadOnlyList<ServiceEndpointRegistration>> ReadServiceEndpointRegistrationsAsync(CancellationToken ct) =>
@@ -200,8 +202,8 @@ public sealed partial class DataverseClient
                     EndpointTarget(row),
                     Label(row, "messageformat"),
                     Label(row, "authtype"),
-                    Blank(JsonHelper.GetString(row, "description")),
-                    JsonHelper.GetBool(row, "ismanaged") == true)
+                    Blank(JsonHelper.GetString(row, DescriptionColumn)),
+                    JsonHelper.GetBool(row, IsManagedColumn) == true)
                 : null, ct);
 
     /// <summary>A message filter's table: "none" is a message that is not bound to one.</summary>

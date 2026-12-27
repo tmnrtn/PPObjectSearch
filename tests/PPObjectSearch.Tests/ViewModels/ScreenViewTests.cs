@@ -80,4 +80,29 @@ public sealed class ScreenViewTests
         Assert.Same(screen, view.Screen);
         return Task.CompletedTask;
     });
+    [Fact]
+    public Task F5_finds_the_refresh_nearest_the_top_that_is_showing() => EnvironmentSessionThread.Run(() =>
+    {
+        var header = new System.Windows.Controls.Button();
+        System.Windows.Automation.AutomationProperties.SetName(header, "Refresh");
+        var section = new System.Windows.Controls.Button();
+        System.Windows.Automation.AutomationProperties.SetName(section, "Refresh");
+        var hiddenTab = new System.Windows.Controls.StackPanel { Visibility = Visibility.Collapsed };
+        var hidden = new System.Windows.Controls.Button();
+        System.Windows.Automation.AutomationProperties.SetName(hidden, "Refresh");
+        hiddenTab.Children.Add(hidden);
+
+        var body = new System.Windows.Controls.StackPanel();
+        body.Children.Add(section);
+        var root = new System.Windows.Controls.StackPanel();
+        root.Children.Add(hiddenTab);
+        root.Children.Add(body);
+        root.Children.Add(header);
+
+        Assert.Same(header, ScreenView.FindRefresh(root));
+
+        header.Visibility = Visibility.Collapsed;
+        Assert.Same(section, ScreenView.FindRefresh(root));
+        return Task.CompletedTask;
+    });
 }

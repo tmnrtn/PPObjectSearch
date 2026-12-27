@@ -189,7 +189,7 @@ public sealed partial class EnvironmentSessionViewModel
         if (targets.Count == 0 || !ReadyToSwitch()) return;
 
         var names = string.Join("\n", targets.Take(15).Select(t => "  " + (t.Item.DisplayName ?? t.Item.Name))) +
-                    (targets.Count > 15 ? $"\n  ... and {targets.Count - 15:N0} more" : string.Empty);
+                    (targets.Count > 15 ? $"\n  … and {targets.Count - 15:N0} more" : string.Empty);
         var verb = on ? "Turn on" : "Turn off";
         var title = targets.Count == 1 ? VerbFor(targets[0].Kind, on) : verb;
 

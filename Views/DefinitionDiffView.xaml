@@ -121,6 +121,7 @@
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="Copy"
                             VerticalAlignment="Center"
+                            AutomationProperties.Name="{Binding BeforeHeading, StringFormat=Copy {0}}"
                             ToolTip="Copy this whole value to the clipboard."
                             Command="{Binding CopyBeforeCommand}" />
                     <Border Style="{StaticResource SideBar}" Tag="{Binding BeforeMarker}" />
@@ -133,6 +134,7 @@
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="Copy"
                             VerticalAlignment="Center"
+                            AutomationProperties.Name="{Binding AfterHeading, StringFormat=Copy {0}}"
                             ToolTip="Copy this whole value to the clipboard."
                             Command="{Binding CopyAfterCommand}" />
                     <Border Style="{StaticResource SideBar}" Tag="{Binding AfterMarker}" />
@@ -154,5 +156,11 @@
                          views:DiffDocument.Side="Right"
                          views:DiffDocument.Rows="{Binding SelectedChange.Diff, IsAsync=True}" />
         </Grid>
+
+        <!-- Nothing differs: say so - or, while reading or after a failed read, that - in place of the list and panes. -->
+        <Border Grid.ColumnSpan="2" Background="{DynamicResource Surface}"
+                Visibility="{Binding HasChanges, Converter={StaticResource NotBoolToVis}}">
+            <ContentControl Style="{StaticResource EmptyState}" />
+        </Border>
     </Grid>
 </UserControl>

@@ -121,6 +121,17 @@ public class MakerPortalLinkBuilderTests
     }
 
     [Fact]
+    public void Admin_centre_link_is_the_environments_hub_in_its_clouds_admin_centre()
+    {
+        Assert.Equal($"https://admin.powerplatform.microsoft.com/environments/{EnvId}/hub",
+            MakerPortalLinkBuilder.BuildAdminCenterUrl(EnvId));
+        Assert.Equal($"https://high.admin.powerplatform.microsoft.us/environments/{EnvId}/hub",
+            MakerPortalLinkBuilder.BuildAdminCenterUrl(EnvId, PPObjectSearch.Core.Clouds.UsGccHigh));
+        Assert.Null(MakerPortalLinkBuilder.BuildAdminCenterUrl(null));
+        Assert.Null(MakerPortalLinkBuilder.BuildAdminCenterUrl(EnvId, PPObjectSearch.Core.Clouds.China));
+    }
+
+    [Fact]
     public void Generic_component_uses_its_types_entity_set_name()
     {
         var url = Builder().Build(Item(10050, "roleeditorlayout"), SolutionId);

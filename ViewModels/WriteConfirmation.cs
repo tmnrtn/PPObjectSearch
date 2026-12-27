@@ -53,7 +53,7 @@ public static class WriteConfirmation
         }
         catch (Exception ex)
         {
-            Refuse($"Could not check whether {session.Title} may be written to - {ex.Message}", title);
+            Refuse($"Could not check whether {session.Title} may be written to: {ex.Message}", title);
             return false;
         }
 

@@ -279,6 +279,18 @@ public class SecurityLookupViewModelTests
         Assert.StartsWith("Could not look this up - ", lookup.Status);
         Assert.Contains("Entity 'nope' not found.", lookup.Status);
         Assert.False(lookup.IsBusy);
+
+        // In place of the list: why, with Retry - the lookup again - for this tab only.
+        Assert.True(lookup.IsEmpty);
+        Assert.Equal("Not looked up", lookup.EmptyHeading);
+        Assert.Contains("Entity 'nope' not found.", lookup.LoadError);
+        Assert.Equal(lookup.LoadError, lookup.EmptyText);
+        Assert.Same(lookup.RunCommand, lookup.RefreshCommand);
+
+        lookup.Tab = SecurityLookupTab.Effective;
+
+        Assert.Equal(string.Empty, lookup.LoadError);
+        Assert.Equal("Choose a user", lookup.EmptyHeading);
     });
 
     [Fact]

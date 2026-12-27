@@ -401,8 +401,8 @@ public partial class ObjectDetailsTableTests
 
         Assert.True(details.IsCounting);
         Assert.Equal("Stop counting", details.CountButtonLabel);
-        Assert.Equal("Counting account...", details.RowCountText);
-        Assert.Equal("Counting account...", details.RowCountValue);
+        Assert.Equal("Counting account…", details.RowCountText);
+        Assert.Equal("Counting account…", details.RowCountValue);
         Assert.Equal(string.Empty, details.RowCountUnit);
 
         details.Detach();

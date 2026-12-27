@@ -349,7 +349,7 @@ public class FailuresWindowTests
         vm.IncludeClassicWorkflows = false;
 
         Assert.Empty(vm.Components);
-        Assert.Equal("No failures", vm.EmptyHeading);
+        Assert.Equal("Not read yet", vm.EmptyHeading);
     }
 
     // ---------------------------------------------------------------- solution

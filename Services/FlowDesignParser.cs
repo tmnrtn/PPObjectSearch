@@ -600,7 +600,7 @@ public static partial class FlowDesignParser
     private static string Short(JsonElement value)
     {
         var text = value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : value.GetRawText();
-        return text.Length > 120 ? text[..117] + "..." : text;
+        return text.Length > 120 ? text[..119] + "…" : text;
     }
 
     private static string? Str(JsonElement element, string name) =>

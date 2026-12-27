@@ -91,6 +91,18 @@ public sealed class SolutionComponentItem : ObservableObject
         }
     }
 
+    private string? _inSolutions;
+    /// <summary>
+    /// The listed solutions this object is in - "Contoso Core, Contoso Portal" - while the main
+    /// screen lists more than one; null for one. Not cached: it depends on what is listed.
+    /// </summary>
+    [JsonIgnore]
+    public string? InSolutions
+    {
+        get => _inSolutions;
+        set => SetProperty(ref _inSolutions, value);
+    }
+
     private bool _isFavourite;
     /// <summary>Starred by the user in this environment. Kept in the user library, not the cache.</summary>
     [JsonIgnore]

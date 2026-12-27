@@ -149,7 +149,7 @@ public sealed class DeploymentSettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Status = "Could not write the deployment settings - " + ex.Message;
+            Status = "Could not write the deployment settings: " + ex.Message;
         }
         finally
         {
@@ -167,7 +167,7 @@ public sealed class DeploymentSettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Status = "Could not open the folder - " + ex.Message;
+            Status = "Could not open the folder: " + ex.Message;
         }
     }
 

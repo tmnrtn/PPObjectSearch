@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using System.Windows;
+using System.IO;
 using System.Windows.Data;
 using PPObjectSearch.Core;
 using PPObjectSearch.Dataverse;
@@ -35,7 +35,11 @@ public sealed class SolutionHistoryViewModel : ObservableObject
 
         RefreshCommand = new AsyncRelayCommand(_ => LoadAsync());
         ExportCommand = new RelayCommand(_ => Export(), _ => EntriesView.Count > 0);
-        ImportLogCommand = new RelayCommand(_ => OpenImportLog(), _ => SelectedEntry is not null);
+        CopyRowsCommand = new RelayCommand(_ => CopyRows(), _ => EntriesView.Count > 0);
+        ImportLogCommand = new RelayCommand(_ => OpenImportLog(SelectedEntry), _ => SelectedEntry is not null);
+        OpenRowCommand = new RelayCommand(p => OpenImportLog(RowOf(p)), p => IsImport(RowOf(p)));
+        ClearFiltersCommand = new RelayCommand(_ => ClearFilters());
+        ShowImportLog = entry => new Views.ImportLogView { DataContext = new ImportLogViewModel(Session, _client, entry) }.Open();
     }
 
     /// <summary>
@@ -51,11 +55,19 @@ public sealed class SolutionHistoryViewModel : ObservableObject
     /// <summary>The selected operation's import log - every component's result, error and timing.</summary>
     public RelayCommand ImportLogCommand { get; }
 
-    private void OpenImportLog()
-    {
-        if (SelectedEntry is not { } entry) return;
+    /// <summary>Enter or a double-click on a row: an import's log - other operations keep none.</summary>
+    public RelayCommand OpenRowCommand { get; }
 
-        new Views.ImportLogView { DataContext = new ImportLogViewModel(Session, _client, entry) }.Open();
+    /// <summary>Opens an operation's import log; replaced in tests.</summary>
+    internal Action<SolutionHistoryEntry> ShowImportLog { get; set; }
+
+    private SolutionHistoryEntry? RowOf(object? parameter) => parameter as SolutionHistoryEntry ?? SelectedEntry;
+
+    private static bool IsImport(SolutionHistoryEntry? entry) => entry is { OperationCode: 0 };
+
+    private void OpenImportLog(SolutionHistoryEntry? entry)
+    {
+        if (entry is not null) ShowImportLog(entry);
     }
 
     public EnvironmentSessionViewModel Session { get; }
@@ -67,6 +79,10 @@ public sealed class SolutionHistoryViewModel : ObservableObject
 
     public AsyncRelayCommand RefreshCommand { get; }
     public RelayCommand ExportCommand { get; }
+    public RelayCommand CopyRowsCommand { get; }
+
+    /// <summary>Clears the search and the segmented filter - offered when they hide every operation.</summary>
+    public RelayCommand ClearFiltersCommand { get; }
 
     private SolutionHistoryEntry? _selectedEntry;
     public SolutionHistoryEntry? SelectedEntry
@@ -109,7 +125,66 @@ public sealed class SolutionHistoryViewModel : ObservableObject
     public bool IsBusy
     {
         get => _isBusy;
-        private set => SetProperty(ref _isBusy, value);
+        private set
+        {
+            if (SetProperty(ref _isBusy, value)) RaiseEmpty();
+        }
+    }
+
+    private string _loadError = string.Empty;
+    /// <summary>Why the history could not be read; empty when it was, or while reading.</summary>
+    public string LoadError
+    {
+        get => _loadError;
+        private set
+        {
+            if (SetProperty(ref _loadError, value)) RaiseEmpty();
+        }
+    }
+
+    /// <summary>The history has been read at least once.</summary>
+    private bool _read;
+
+    /// <summary>No operation showing - none recorded, none matching, or none read - so the empty state takes the grid's place.</summary>
+    public bool IsEmpty => EntriesView.Count == 0;
+
+    /// <summary>The search or the segmented filter hides every operation there is.</summary>
+    public bool CanClearFilters => !IsBusy && Entries.Count > 0 && EntriesView.Count == 0;
+
+    /// <summary>Why the list is empty and what to change - shown in its place.</summary>
+    public string EmptyHeading => this switch
+    {
+        { IsBusy: true } => "Reading the solution history…",
+        { LoadError.Length: > 0 } => "The solution history was not read",
+        { CanClearFilters: true } => "No operations match",
+        _ when !_read => "Not read yet",
+        _ => "No solution operations recorded"
+    };
+
+    public string EmptyText => this switch
+    {
+        { IsBusy: true } => "Imports, upgrades, uninstalls, exports and publishes, as the maker portal's Solution history keeps them.",
+        { LoadError.Length: > 0 } => string.Empty,
+        { CanClearFilters: true } => "Nothing shown matches the search and the filter above.",
+        _ when !_read => "Refresh (F5) to read it.",
+        _ => "This environment keeps no record of a solution imported, uninstalled, exported or published."
+    };
+
+    private void RaiseEmpty()
+    {
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(CanClearFilters));
+        OnPropertyChanged(nameof(EmptyHeading));
+        OnPropertyChanged(nameof(EmptyText));
+    }
+
+    private void ClearFilters()
+    {
+        _searchText = string.Empty;
+        _filter = SolutionHistoryFilter.All;
+        OnPropertyChanged(nameof(SearchText));
+        OnPropertyChanged(nameof(StatusFilter));
+        Refresh();
     }
 
     private string _status = "Loading solution history…";
@@ -128,6 +203,7 @@ public sealed class SolutionHistoryViewModel : ObservableObject
 
     public async Task LoadAsync()
     {
+        LoadError = string.Empty;
         IsBusy = true;
         Status = "Loading solution history…";
 
@@ -137,6 +213,7 @@ public sealed class SolutionHistoryViewModel : ObservableObject
 
             Entries.Clear();
             foreach (var entry in entries) Entries.Add(entry);
+            _read = true;
 
             Refresh();
             SelectedEntry = EntriesView.Cast<SolutionHistoryEntry>().FirstOrDefault();
@@ -154,6 +231,7 @@ public sealed class SolutionHistoryViewModel : ObservableObject
         catch (Exception ex)
         {
             Status = "Could not read the solution history - " + ex.Message;
+            LoadError = ex.Message;
         }
         finally
         {
@@ -174,6 +252,8 @@ public sealed class SolutionHistoryViewModel : ObservableObject
 
         Summary = $"{EntriesView.Count:N0} of {Entries.Count:N0}";
         ExportCommand.RaiseCanExecuteChanged();
+        CopyRowsCommand.RaiseCanExecuteChanged();
+        RaiseEmpty();
     }
 
     private bool Filter(object obj) =>
@@ -193,29 +273,37 @@ public sealed class SolutionHistoryViewModel : ObservableObject
             SearchText.Split(' ', StringSplitOptions.RemoveEmptyEntries),
             term => entry.SearchText.Contains(term, StringComparison.OrdinalIgnoreCase));
 
+    private static readonly string[] Columns =
+        ["Result", "Solution", "Version", "Operation", "Sub operation", "Managed", "Publisher", "Started", "Ended", "Duration (s)", "Error code", "Exception"];
+
+    /// <summary>The operations shown, a row of values each, in the order of <see cref="Columns"/>.</summary>
+    private List<string?[]> ShownRows()
+    {
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        return EntriesView.Cast<SolutionHistoryEntry>().Select(e => new[]
+        {
+            e.ResultLabel, e.SolutionName, e.Version, e.Operation, e.SubOperation, e.ManagedLabel, e.PublisherName,
+            e.StartTime?.ToString("yyyy-MM-dd HH:mm:ss", invariant), e.EndTime?.ToString("yyyy-MM-dd HH:mm:ss", invariant),
+            e.TotalSeconds?.ToString(invariant), e.ErrorCode, e.ExceptionMessage
+        }).ToList();
+    }
+
+    /// <summary>The operations shown, as a table to paste into a spreadsheet.</summary>
+    private void CopyRows() => Status = Services.TableText.Copy(Columns, ShownRows());
+
     private void Export()
     {
         if (ChooseExportFile($"solution-history-{Session.Title}.csv".Replace(' ', '-')) is not { } path) return;
 
         try
         {
-            var lines = new List<string>
-            {
-                "Result,Solution,Version,Operation,Sub operation,Managed,Publisher,Started,Ended,Duration (s),Error code,Exception"
-            };
-
-            var invariant = System.Globalization.CultureInfo.InvariantCulture;
-            lines.AddRange(EntriesView.Cast<SolutionHistoryEntry>().Select(e => Services.CsvExporter.Line(
-                e.ResultLabel, e.SolutionName, e.Version, e.Operation, e.SubOperation, e.ManagedLabel, e.PublisherName,
-                e.StartTime?.ToString("yyyy-MM-dd HH:mm:ss", invariant), e.EndTime?.ToString("yyyy-MM-dd HH:mm:ss", invariant),
-                e.TotalSeconds?.ToString(invariant), e.ErrorCode, e.ExceptionMessage)));
-
-            Services.CsvExporter.WriteLines(path, lines);
-            Status = $"Exported {lines.Count - 1:N0} operation(s) to {path}.";
+            var rows = ShownRows();
+            Services.CsvExporter.WriteLines(path, rows.Select(Services.CsvExporter.Line).Prepend(Services.CsvExporter.Line(Columns)));
+            Status = $"Exported {rows.Count:N0} operation(s) to {path}.";
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(ex.Message, "PPObjectSearch", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Status = "Could not export - " + ex.Message;
         }
     }
 }

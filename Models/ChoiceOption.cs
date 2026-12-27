@@ -37,9 +37,12 @@ public sealed record ChoiceOption
     public bool IsDefaultForState { get; init; }
 
     /// <summary>What a status option is grouped under: "Active  (state 0)".</summary>
-    public string StateGroup => State is not { } state
-        ? "No state"
-        : string.IsNullOrWhiteSpace(StateLabel) ? $"State {state}" : $"{StateLabel}  (state {state})";
+    public string StateGroup => State switch
+    {
+        null => "No state",
+        { } state when string.IsNullOrWhiteSpace(StateLabel) => $"State {state}",
+        { } state => $"{StateLabel}  (state {state})"
+    };
 }
 
 /// <summary>A child component's properties and, for a choice column, its options.</summary>

@@ -22,6 +22,41 @@ public partial class EnvironmentAdminView : ScreenView
         if (e.OriginalSource is System.Windows.Controls.TreeViewItem item) item.BringIntoView();
     }
 
+    /// <summary>Enter opens the selected registration's details, as on every other list.</summary>
+    private void OnPluginTreeKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None || ViewModel?.Plugins is not { } plugins) return;
+        if (!plugins.OpenDetailsCommand.CanExecute(null)) return;
+
+        plugins.OpenDetailsCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// A double-click on a step, an image or another row with nothing under it opens its details;
+    /// on a row with children it still expands it.
+    /// </summary>
+    private void OnPluginTreeDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (ViewModel?.Plugins is not { SelectedNode: { Children.Count: 0 } } plugins) return;
+        if (e.OriginalSource is not DependencyObject source || ItemUnder(source) is not { IsSelected: true }) return;
+        if (!plugins.OpenDetailsCommand.CanExecute(null)) return;
+
+        plugins.OpenDetailsCommand.Execute(null);
+        e.Handled = true;
+    }
+
+    private static System.Windows.Controls.TreeViewItem? ItemUnder(DependencyObject source)
+    {
+        for (var node = source; node is not null; node = System.Windows.Media.VisualTreeHelper.GetParent(node))
+        {
+            if (node is System.Windows.Controls.TreeViewItem item) return item;
+            if (node is not System.Windows.Media.Visual) return null;
+        }
+
+        return null;
+    }
+
     /// <summary>Alt+Left and Alt+Right, as in a browser. Alt makes the key arrive as a system key.</summary>
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {

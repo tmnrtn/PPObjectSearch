@@ -42,7 +42,7 @@ public class EnvironmentSessionLoadTests
         Assert.Equal("ect_core", session.ToState().SolutionUniqueName);
         Assert.Equal(["new_script.js", "new_style.css"], session.Items.Select(i => i.Name));
         Assert.Contains("Loading objects in 'ECT Core'…", statuses);
-        Assert.Contains("Loading 'ECT Core'... 2", statuses);
+        Assert.Contains("Loading 'ECT Core'… 2", statuses);
         Assert.StartsWith("Loaded 2 objects from 'ECT Core'", session.Status);
     });
 

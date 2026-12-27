@@ -137,7 +137,7 @@ public class DataverseClientCoreTests
 
         var ex = await Assert.ThrowsAsync<DataverseException>(() => client.WhoAmIAsync());
 
-        Assert.Equal("500 Internal Server Error: " + new string('e', 300) + "...", ex.Message);
+        Assert.Equal("500 Internal Server Error: " + new string('e', 300) + "…", ex.Message);
     }
 
     [Fact]

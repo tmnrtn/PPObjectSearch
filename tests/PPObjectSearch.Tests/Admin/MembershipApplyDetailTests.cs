@@ -81,11 +81,11 @@ public sealed class MembershipApplyDetailTests : IDisposable
         Assert.Equal("Confirm removals to apply", vm.ApplyLabel);
 
         vm.RemoveAcknowledged = true;
-        Assert.Equal("Add 1 · remove 1", vm.ApplyLabel);
+        Assert.Equal("Apply 2 changes", vm.ApplyLabel);
         Assert.True(vm.IsDestructiveApply);
 
         vm.Add = false;
-        Assert.Equal("Remove 1", vm.ApplyLabel);
+        Assert.Equal("Apply 1 change", vm.ApplyLabel);
 
         vm.Remove = false;
         Assert.Equal("Nothing to apply", vm.ApplyLabel);

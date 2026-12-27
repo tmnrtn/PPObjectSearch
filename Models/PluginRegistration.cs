@@ -106,9 +106,15 @@ public sealed record PluginStepRegistration(
 
     public bool RunsOnEveryColumn => FiltersOnColumns && FilteringColumns.Count == 0;
 
-    public string FilteringShown => FilteringColumns.Count > 0
-        ? string.Join(", ", FilteringColumns)
-        : FiltersOnColumns ? "All columns" : "—";
+    public string FilteringShown
+    {
+        get
+        {
+            var columns = FilteringColumns;
+            if (columns.Count > 0) return string.Join(", ", columns);
+            return FiltersOnColumns ? "All columns" : "—";
+        }
+    }
 
     public string RunsAsShown => ImpersonatingUser ?? "Calling user";
 

@@ -66,6 +66,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         _environmentUrl = state?.EnvironmentUrl ?? string.Empty;
         _title = DeriveTitle(_environmentUrl);
         _preferredSolutionUniqueName = state?.SolutionUniqueName ?? settings.DefaultSolutionUniqueName;
+        _preferredMoreSolutions = state?.MoreSolutions ?? [];
         _rememberedSku = state?.EnvironmentType;
 
         Items = new BulkObservableCollection<SolutionComponentItem>();
@@ -125,6 +126,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         AllowWritesCommand = new RelayCommand(_ => AllowWrites(), _ => CanAllowWrites);
         RevokeWritesCommand = new RelayCommand(_ => RevokeWrites(), _ => IsWriteAllowlisted);
         ExportCsvCommand = new RelayCommand(_ => ExportCsv(), _ => ItemsView.Count > 0);
+        CopyRowsAsTableCommand = new RelayCommand(_ => CopyAsTable(ItemsView.Cast<SolutionComponentItem>().ToList()), _ => ItemsView.Count > 0);
         // A detail-pane shortcut passes the tab to open on; a row, or nothing, opens the type's own tab.
         ShowDetailsCommand = new RelayCommand(
             p => ShowDetails(Target(p), p as DetailsShortcut),
@@ -388,6 +390,9 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
     public RelayCommand CopyIdCommand { get; }
     public RelayCommand CopyNameCommand { get; }
     public RelayCommand ExportCsvCommand { get; }
+
+    /// <summary>Export ▾ › Copy › Rows as table: every row on screen, filters and all.</summary>
+    public RelayCommand CopyRowsAsTableCommand { get; }
     public RelayCommand ShowDetailsCommand { get; }
     public AsyncRelayCommand CheckUnmanagedLayersCommand { get; }
     public RelayCommand CancelLayerCheckCommand { get; }
@@ -1135,6 +1140,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
             if (!SetProperty(ref _selectedSolution, value) || _suppressSolutionReload || value is null) return;
 
             _preferredSolutionUniqueName = value.UniqueName;
+            DropPickedFromMoreSolutions();
             StateChanged?.Invoke(this, EventArgs.Empty);
             _ = LoadSolutionComponentsAsync();
         }
@@ -1153,6 +1159,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         TenantId = _authContext.TenantId,
         AccountId = _authContext.AccountId,
         SolutionUniqueName = _preferredSolutionUniqueName,
+        MoreSolutions = _preferredMoreSolutions.Count > 0 ? [.. _preferredMoreSolutions] : null,
         EnvironmentType = RememberedSku
     };
 
@@ -1217,6 +1224,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
             _linkBuilder = new MakerPortalLinkBuilder(
                 environmentId, _client.EnvironmentUrl, _settings.MakerLinkTemplates, tables);
             LinksAvailable = _linkBuilder.CanBuildLinks;
+            OnPropertyChanged(nameof(EnvironmentId));
 
             Status = "Loading solutions…";
             FillSolutions(await _client.GetSolutionsAsync(cts.Token));
@@ -1264,8 +1272,12 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         _suppressSolutionReload = false;
 
         _preferredSolutionUniqueName = _selectedSolution?.UniqueName;
+        _missingSolutions = RestoreMoreSolutions();
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Ticked solutions the last read of the solution list no longer found, by unique name.</summary>
+    private List<string> _missingSolutions = [];
 
     /// <summary>
     /// F5: the solution list read again - a solution imported or created since connecting appears,
@@ -1294,6 +1306,10 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
             {
                 note = $"'{chosen.FriendlyName}' is no longer in this environment, so " +
                        (SelectedSolution is { } now ? $"'{now.FriendlyName}' is shown instead." : "there is nothing to show.");
+            }
+            else if (_missingSolutions.Count > 0)
+            {
+                note = $"{string.Join(", ", _missingSolutions)} {(_missingSolutions.Count == 1 ? "is" : "are")} no longer in this environment, so no longer listed.";
             }
         }
         catch (Exception ex)
@@ -1404,6 +1420,9 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         LayerFilters.Clear();
         _selectedSolution = null;
         OnPropertyChanged(nameof(SelectedSolution));
+        // Cleared from the screen, but remembered by name for the next connect.
+        MoreSolutions.Clear();
+        RaiseShownSolutions();
 
         IsConnected = false;
         IsBusy = false;
@@ -1433,7 +1452,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
     {
         if (_client is null || SelectedSolution is null) return;
 
-        var solution = SelectedSolution;
+        var solutions = ShownSolutions;
         var environmentUrl = _client.EnvironmentUrl;
         var superseded = _loadCts;
         var cts = _loadCts = new CancellationTokenSource();
@@ -1446,30 +1465,32 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
 
             // Reading and parsing a large cache is real work; it happens off the UI thread.
             var cached = useCache
-                ? await Task.Run(() => ComponentCache.TryLoad(environmentUrl, solution.SolutionId), cts.Token)
-                : null;
+                ? await Task.Run(() => solutions.Select(s => ComponentCache.TryLoad(environmentUrl, s.SolutionId)).ToList(), cts.Token)
+                : solutions.Select(_ => (CachedComponents?)null).ToList();
 
             if (!ReferenceEquals(cts, _loadCts)) return;
 
-            ShowCachedOrClear(cached, solution);
-
-            var verb = cached is not null ? "Refreshing" : "Loading";
-            var progress = new Progress<int>(count => Status = $"{verb} '{solution.FriendlyName}'... {count:N0}");
+            // The cached rows show at once only when every listed solution has them.
+            var allCached = cached.TrueForAll(c => c is not null);
+            ShowCachedOrClear(allCached ? cached.Select(c => c!).ToList() : null, solutions);
 
             var timer = Stopwatch.StartNew();
-            var components = await ReadComponentsAsync(solution, cached, progress, cts);
-            if (components is null) return;
+            var read = await ReadSolutionsAsync(solutions, cached, allCached, cts);
+            if (read is null) return;
 
             timer.Stop();
             if (cts.IsCancellationRequested) return;
 
-            Populate(components, solution);
+            Populate(MergeSolutions(read));
 
             // Written in the background: serialising tens of thousands of rows would otherwise
             // hold the window up after the list is already on screen.
-            _ = Task.Run(() => ComponentCache.Save(environmentUrl, solution.SolutionId, components), CancellationToken.None);
+            foreach (var (solution, components) in read)
+            {
+                _ = Task.Run(() => ComponentCache.Save(environmentUrl, solution.SolutionId, components), CancellationToken.None);
+            }
 
-            Status = LoadedStatus(components, solution, timer.Elapsed);
+            Status = LoadedStatus(read, timer.Elapsed);
         }
         catch (OperationCanceledException)
         {
@@ -1485,13 +1506,36 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         }
     }
 
+    /// <summary>
+    /// Each solution's components read afresh in turn, the status showing progress. Null where a
+    /// read failed with cached rows on screen.
+    /// </summary>
+    private async Task<List<(SolutionInfo Solution, IReadOnlyList<SolutionComponentItem> Components)>?> ReadSolutionsAsync(
+        IReadOnlyList<SolutionInfo> solutions, List<CachedComponents?> cached, bool allCached, CancellationTokenSource cts)
+    {
+        var read = new List<(SolutionInfo Solution, IReadOnlyList<SolutionComponentItem> Components)>();
+        for (var i = 0; i < solutions.Count; i++)
+        {
+            var solution = solutions[i];
+            var verb = cached[i] is not null ? "Refreshing" : "Loading";
+            var of = solutions.Count > 1 ? $" ({i + 1} of {solutions.Count})" : string.Empty;
+            var progress = new Progress<int>(count => Status = $"{verb} '{solution.FriendlyName}'{of}… {count:N0}");
+
+            var components = await ReadComponentsAsync(solution, allCached ? cached[i] : null, progress, cts);
+            if (components is null) return null;
+            read.Add((solution, components));
+        }
+
+        return read;
+    }
+
     /// <summary>The cached rows while the fresh read runs, or an empty list where there is no cache.</summary>
-    private void ShowCachedOrClear(CachedComponents? cached, SolutionInfo solution)
+    private void ShowCachedOrClear(List<CachedComponents>? cached, IReadOnlyList<SolutionInfo> solutions)
     {
         if (cached is not null)
         {
-            Populate(cached.Items, solution);
-            Status = $"Showing {cached.Items.Count:N0} objects cached at {cached.LoadedAt:g} - refreshing…";
+            Populate(MergeSolutions(solutions.Select((s, i) => (s, (IReadOnlyList<SolutionComponentItem>)cached[i].Items)).ToList()));
+            Status = $"Showing {_allItems.Count:N0} objects cached at {cached.Min(c => c.LoadedAt):g} - refreshing…";
             return;
         }
 
@@ -1503,7 +1547,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         StateFilters.Clear();
         LayerFilters.Clear();
         ResultSummary = string.Empty;
-        Status = $"Loading objects in '{solution.FriendlyName}'…";
+        Status = $"Loading objects in '{ShownSolutionsLabel}'…";
     }
 
     /// <summary>
@@ -1531,31 +1575,32 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         }
     }
 
-    private string LoadedStatus(IReadOnlyList<SolutionComponentItem> components, SolutionInfo solution, TimeSpan took)
+    private string LoadedStatus(IReadOnlyList<(SolutionInfo Solution, IReadOnlyList<SolutionComponentItem> Components)> read, TimeSpan took)
     {
-        if (components is ComponentList { IsTruncated: true })
+        var label = ShownSolutionsLabel;
+        if (read.FirstOrDefault(r => r.Components is ComponentList { IsTruncated: true }) is { Solution: { } truncated })
         {
-            return $"Loaded the first {_allItems.Count:N0} objects from '{solution.FriendlyName}' - it has more " +
+            return $"Loaded the first {_allItems.Count:N0} objects from '{label}' - '{truncated.FriendlyName}' has more " +
                    "than this tool reads, so an object not listed may still be in the solution.";
         }
 
         var elapsed = $"{took.TotalSeconds:0.0}s";
         return LinksAvailable
-            ? $"Loaded {_allItems.Count:N0} objects from '{solution.FriendlyName}' in {elapsed}."
-            : $"Loaded {_allItems.Count:N0} objects from '{solution.FriendlyName}' in {elapsed}. Maker portal " +
+            ? $"Loaded {_allItems.Count:N0} objects from '{label}' in {elapsed}."
+            : $"Loaded {_allItems.Count:N0} objects from '{label}' in {elapsed}. Maker portal " +
               "links are unavailable - the environment id could not be resolved (add it to \"EnvironmentIds\" " +
               "in settings.json).";
     }
 
     /// <summary>Swaps in a result set, preserving the user's current filter selections.</summary>
-    private void Populate(IReadOnlyList<SolutionComponentItem> components, SolutionInfo solution)
+    private void Populate(IReadOnlyList<(SolutionComponentItem Item, SolutionInfo From)> components)
     {
         var favourites = Library.For(EnvironmentUrl).Favourites;
 
         _allItems.Clear();
         _insights.Clear();
 
-        foreach (var item in components)
+        foreach (var (item, solution) in components)
         {
             item.MakerUrl = _linkBuilder?.Build(item, solution.SolutionId);
             if (item.HasUnmanagedLayer is null && _layerChecks.TryGetValue(item.ObjectId, out var layered))
@@ -1704,6 +1749,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
             : $"{shown:N0} of {_allItems.Count:N0} objects";
 
         ExportCsvCommand.RaiseCanExecuteChanged();
+        CopyRowsAsTableCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(HasActiveFilters));
         RaiseEmptyState();
     }
@@ -1733,7 +1779,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         (_, _, true) => "No object matches the search and filters.",
         (_, true, _) => "The selected solution's components are being read.",
         _ when SelectedSolution is null => "Choose a solution to list its objects.",
-        _ => $"{SelectedSolution.FriendlyName} has no components of the types listed here."
+        _ => $"{ShownSolutionsLabel} {(ShowsSeveralSolutions ? "have" : "has")} no components of the types listed here."
     };
 
     private void RaiseEmptyState()
@@ -1866,7 +1912,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         {
             IsCheckingLayers = true;
             var total = targets.Count;
-            var progress = new Progress<int>(count => Status = $"Checking for unmanaged layers... {count:N0}/{total:N0}");
+            var progress = new Progress<int>(count => Status = $"Checking for unmanaged layers… {count:N0}/{total:N0}");
 
             var layers = await _client.GetComponentLayersBulkAsync(
                 targets.Select(t => (t.ObjectId, t.ComponentType)).ToList(), progress, cts.Token);
@@ -1963,7 +2009,8 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
 
     private void ExportCsv(IReadOnlyList<SolutionComponentItem>? only = null)
     {
-        var solution = SelectedSolution?.UniqueName ?? "objects";
+        var more = ShowsSeveralSolutions ? $"-and-{MoreSolutions.Count}-more" : string.Empty;
+        var solution = SelectedSolution is null ? "objects" : SelectedSolution.UniqueName + more;
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Filter = "CSV file (*.csv)|*.csv",
@@ -1981,7 +2028,7 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, MessageCaption, MessageBoxButton.OK, MessageBoxImage.Warning);
+            Status = "Could not export - " + ex.Message;
         }
     }
 
@@ -2068,17 +2115,39 @@ public sealed partial class EnvironmentSessionViewModel : ObservableObject, IDis
     {
         if (_client is null) return;
 
-        var prompt = new AuditRowPromptViewModel(_settings.LastAuditTable);
+        var shell = Application.Current?.MainWindow?.DataContext as ShellViewModel;
+        var sessions = shell?.Sessions.AsEnumerable() ?? [this];
+        var prompt = new AuditRowPromptViewModel(_settings.LastAuditTable, Title,
+            host => SessionFor(new RecordReference(string.Empty, Guid.Empty, host), this, sessions)?.Title)
+        {
+            CurrentSession = this,
+            SessionFor = host => SessionFor(new RecordReference(string.Empty, Guid.Empty, host), this, sessions)
+        };
         var window = new Views.AuditRowPromptWindow { DataContext = prompt, Owner = Application.Current?.MainWindow };
 
         using var closed = new CancellationTokenSource();
         window.Closed += (_, _) => closed.Cancel();
         _ = prompt.LoadTablesAsync(_client, closed.Token);
 
-        if (window.ShowDialog() != true || !prompt.TryGetReference(out var reference)) return;
+        if (window.ShowDialog() != true) return;
+
+        if (prompt.ConnectRequested)
+        {
+            if (shell is not null && prompt.TryConnectInstead(out var linked)) _ = AuditInNewTabAsync(shell, linked!);
+            return;
+        }
+
+        if (!prompt.TryGetReference(out var reference)) return;
 
         RememberAuditTable(prompt);
         AuditRecord(reference!);
+    }
+
+    /// <summary>"Connect to it": a new tab connects to the link's environment, then shows the row's history.</summary>
+    private static async Task AuditInNewTabAsync(ShellViewModel shell, RecordReference reference)
+    {
+        var session = await shell.ConnectNewTabAsync(reference.Host!);
+        if (session.IsConnected) session.ShowRecordAuditHistory(reference);
     }
 
     /// <summary>The table chosen, to offer next time - not one a link named.</summary>

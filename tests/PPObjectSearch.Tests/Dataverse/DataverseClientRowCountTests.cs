@@ -166,8 +166,8 @@ public partial class DataverseClientRowCountTests
 
         await client.CountRowsAsync(MetadataId, expectedRows: 60_000, progress: new SyncProgress(reports));
 
-        Assert.Contains("Counting account... page 1", reports);
-        Assert.Contains("Counting account... page 2", reports);
+        Assert.Contains("Counting account… page 1", reports);
+        Assert.Contains("Counting account… page 2", reports);
     }
 
     [Fact]

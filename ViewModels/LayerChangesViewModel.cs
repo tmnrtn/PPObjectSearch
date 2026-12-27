@@ -39,7 +39,14 @@ public sealed class LayerChangesViewModel : DefinitionDiffViewModel
 
     public string Summary { get; }
 
-    public string Title => $"{ComponentLabel} - changes in '{Layer.SolutionName}'";
+    public string Title => $"{ComponentLabel} — changes in '{Layer.SolutionName}'";
+
+    /// <summary>The status bar's left side: what the layer changed, and that the panes can be copied from.</summary>
+    public string StatusLine => WithCopyHint(Summary);
+
+    public override string EmptyHeading => HasDefinition ? "No changes in this layer" : "No definition";
+
+    public override string EmptyText => Summary;
 
     public string BelowLabel => Below is null
         ? "This is the bottom layer, so everything in it is new."

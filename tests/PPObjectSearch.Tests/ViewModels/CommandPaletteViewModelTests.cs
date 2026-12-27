@@ -221,7 +221,7 @@ public sealed class CommandPaletteViewModelTests : IDisposable
         Assert.Equal(new RecordReference("account", Guid.Parse(RowId)), audit.Parameter);
         Assert.True(audit.Command.CanExecute(audit.Parameter));
 
-        Assert.Contains(CommandPaletteViewModel.BuildItems(Shell, session), i => i.Title == "Audit history of a row…" && i.Command == session.AuditRowCommand);
+        Assert.Contains(CommandPaletteViewModel.BuildItems(Shell, session), i => i.Title == "Audit a row…" && i.Command == session.AuditRowCommand);
     }
 
     [Fact]

@@ -47,7 +47,7 @@
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button AutomationProperties.Name="Refresh" Style="{StaticResource IconButton}" Content="&#xE72C;"
-                            Command="{Binding RefreshCommand}" ToolTip="Refresh - read again" />
+                            Command="{Binding RefreshCommand}" ToolTip="Refresh (F5)" />
                     <Button Margin="6,0,0,0" core:Ui.OpensMenu="True" ToolTip="The changes listed, one line per column changed, as CSV or Markdown">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Export" VerticalAlignment="Center" />
@@ -142,7 +142,7 @@
                                                                 </Style>
                                                             </TextBlock.Style>
                                                         </TextBlock>
-                                                        <TextBlock Text="  →  " Foreground="{DynamicResource Faint}" />
+                                                        <TextBlock Text="  →  " Foreground="{DynamicResource Muted}" />
                                                         <TextBlock Text="{Binding NewShown, Mode=OneWay}" FontWeight="SemiBold"
                                                                    TextWrapping="Wrap" ToolTip="Click to copy the new value"
                                                                    core:CopyOnClick.IsEnabled="True" core:CopyOnClick.Text="{Binding NewValue}" />

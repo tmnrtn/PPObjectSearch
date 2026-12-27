@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Windows;
 using System.Windows.Data;
 using System.Windows.Threading;
 using PPObjectSearch.Core;
@@ -76,44 +75,20 @@ public sealed class GlobalSearchViewModel : ObservableObject
     /// <summary>The columns an export puts ahead of each item's own.</summary>
     private static readonly string[] ExportLeadingHeaders = ["Environment", "Environment URL", "Solution"];
 
+    private static readonly string[] TableHeaders =
+        ["Environment", "Environment URL", "Solution", "Name", "Display name", "Object type", "Sub type", "State", "Modified", "Maker portal link"];
+
     private readonly List<GlobalSearchRow> _all = new();
+    private readonly IEnumerable<EnvironmentSessionViewModel> _sessions;
     private readonly DispatcherTimer _debounce;
     private string[] _terms = Array.Empty<string>();
 
+    /// <param name="sessions">The open tabs - the shell's own list, so Refresh finds tabs opened or connected since.</param>
     public GlobalSearchViewModel(IEnumerable<EnvironmentSessionViewModel> sessions)
     {
-        var sessionList = sessions.ToList();
-
+        _sessions = sessions;
         _selectedScope = new SearchScope { Label = "All", IsSelected = true };
-        Scopes.Add(_selectedScope);
 
-        foreach (var (session, order) in sessionList.Select((s, i) => (s, i)))
-        {
-            Scopes.Add(new SearchScope { Session = session, Label = session.Title, IsConnected = session.IsConnected });
-            if (!session.IsConnected) continue;
-
-            foreach (var item in session.AllItems)
-            {
-                _all.Add(new GlobalSearchRow
-                {
-                    Source = session,
-                    Environment = session.Title,
-                    Solution = session.SelectedSolution?.FriendlyName ?? string.Empty,
-                    Item = item,
-                    SessionOrder = order
-                });
-            }
-        }
-
-        var skipped = sessionList.Where(s => !s.IsConnected).Select(s => s.Title).ToList();
-        SkippedMessage = skipped.Count switch
-        {
-            0 => string.Empty,
-            1 => $"{skipped[0]} is not connected and was skipped.",
-            _ => $"{string.Join(", ", skipped)} are not connected and were skipped."
-        };
-
-        Rows = new ObservableCollection<GlobalSearchRow>(_all);
         RowsView = (ListCollectionView)CollectionViewSource.GetDefaultView(Rows);
         RowsView.Filter = Filter;
 
@@ -133,33 +108,87 @@ public sealed class GlobalSearchViewModel : ObservableObject
 
         OpenLinkCommand = new RelayCommand(
             // Each row opens in its own environment's browser profile.
-            p => (p as GlobalSearchRow)?.Source.OpenUrl((p as GlobalSearchRow)?.Item.MakerUrl),
-            p => (p as GlobalSearchRow)?.Item.MakerUrl is not null);
+            p => Row(p)?.Source.OpenUrl(Row(p)?.Item.MakerUrl),
+            p => Row(p)?.Item.MakerUrl is not null);
 
+        OpenCommand = new RelayCommand(p => Open(Row(p)), p => Row(p) is not null);
         ExportCommand = new RelayCommand(_ => Export(), _ => RowsView.Count > 0);
+        CopyTableCommand = new RelayCommand(_ => CopyTable(), _ => RowsView.Count > 0);
+        RefreshCommand = new RelayCommand(_ => Read());
 
         SelectScopeCommand = new RelayCommand(p =>
         {
             if (p is SearchScope { IsConnected: true } scope) SelectedScope = scope;
         });
 
-        Apply();
+        Read();
     }
 
-    public ObservableCollection<GlobalSearchRow> Rows { get; }
+    public ObservableCollection<GlobalSearchRow> Rows { get; } = new();
     public ListCollectionView RowsView { get; }
 
     /// <summary>"All" followed by one entry per tab, connected or not.</summary>
     public ObservableCollection<SearchScope> Scopes { get; } = new();
 
+    /// <summary>The row in the maker portal, in its environment's browser profile.</summary>
     public RelayCommand OpenLinkCommand { get; }
+
+    /// <summary>The row's details, from its own tab - what Enter and a double-click do.</summary>
+    public RelayCommand OpenCommand { get; }
+
+    /// <summary>Export ▾ › Save › CSV…</summary>
     public RelayCommand ExportCommand { get; }
+
+    /// <summary>Export ▾ › Copy › Rows as table.</summary>
+    public RelayCommand CopyTableCommand { get; }
+
+    /// <summary>Reads the open tabs again (F5), so a tab connected since is searched too.</summary>
+    public RelayCommand RefreshCommand { get; }
+
     public RelayCommand SelectScopeCommand { get; }
+
+    private GlobalSearchRow? _selectedRow;
+    /// <summary>The row the grid has selected - what Enter and the row menu act on.</summary>
+    public GlobalSearchRow? SelectedRow
+    {
+        get => _selectedRow;
+        set
+        {
+            if (!SetProperty(ref _selectedRow, value)) return;
+            OpenCommand.RaiseCanExecuteChanged();
+            OpenLinkCommand.RaiseCanExecuteChanged();
+        }
+    }
+
+    /// <summary>The row a command was given, else the one selected.</summary>
+    private GlobalSearchRow? Row(object? parameter) => parameter as GlobalSearchRow ?? SelectedRow;
 
     public int EnvironmentCount => _all.Select(r => r.Source).Distinct().Count();
 
+    private string _skippedMessage = string.Empty;
     /// <summary>Which tabs were left out because they are not connected.</summary>
-    public string SkippedMessage { get; }
+    public string SkippedMessage
+    {
+        get => _skippedMessage;
+        private set
+        {
+            if (SetProperty(ref _skippedMessage, value)) OnPropertyChanged(nameof(StatusLine));
+        }
+    }
+
+    private string _status = string.Empty;
+    /// <summary>What the last export, copy or open did, or why it could not.</summary>
+    public string Status
+    {
+        get => _status;
+        private set
+        {
+            if (SetProperty(ref _status, value)) OnPropertyChanged(nameof(StatusLine));
+        }
+    }
+
+    /// <summary>The status bar's left side: what just happened, else which tabs were skipped.</summary>
+    public string StatusLine => string.IsNullOrEmpty(Status) ? SkippedMessage : Status;
 
     private string _searchText = string.Empty;
     public string SearchText
@@ -192,6 +221,54 @@ public sealed class GlobalSearchViewModel : ObservableObject
         get => _summary;
         private set => SetProperty(ref _summary, value);
     }
+
+    /// <summary>
+    /// Takes the open tabs' loaded lists - again on Refresh, when a tab connected since shows up -
+    /// keeping the search and, while its tab is still connected, the environment picked.
+    /// </summary>
+    private void Read()
+    {
+        var sessionList = _sessions.ToList();
+        var picked = _selectedScope.Session;
+
+        _all.Clear();
+        Scopes.Clear();
+        Scopes.Add(new SearchScope { Label = "All" });
+
+        foreach (var (session, order) in sessionList.Select((s, i) => (s, i)))
+        {
+            Scopes.Add(new SearchScope { Session = session, Label = session.Title, IsConnected = session.IsConnected });
+            if (session.IsConnected) _all.AddRange(RowsOf(session, order));
+        }
+
+        var skipped = sessionList.Where(s => !s.IsConnected).Select(s => s.Title).ToList();
+        SkippedMessage = skipped.Count switch
+        {
+            0 => string.Empty,
+            1 => $"{skipped[0]} is not connected and was skipped.",
+            _ => $"{string.Join(", ", skipped)} are not connected and were skipped."
+        };
+        Status = string.Empty;
+
+        Rows.Clear();
+        foreach (var row in _all) Rows.Add(row);
+
+        _selectedScope = Scopes.FirstOrDefault(s => s is { IsConnected: true, Session: not null } && ReferenceEquals(s.Session, picked)) ?? Scopes[0];
+        foreach (var scope in Scopes) scope.IsSelected = ReferenceEquals(scope, _selectedScope);
+        OnPropertyChanged(nameof(SelectedScope));
+        OnPropertyChanged(nameof(EnvironmentCount));
+        Apply();
+    }
+
+    private static IEnumerable<GlobalSearchRow> RowsOf(EnvironmentSessionViewModel session, int order) =>
+        session.AllItems.Select(item => new GlobalSearchRow
+        {
+            Source = session,
+            Environment = session.Title,
+            Solution = session.SelectedSolution?.FriendlyName ?? string.Empty,
+            Item = item,
+            SessionOrder = order
+        });
 
     private void Apply()
     {
@@ -231,6 +308,7 @@ public sealed class GlobalSearchViewModel : ObservableObject
             : $"{shown:N0} matches across {environments} of {EnvironmentCount} environment(s)";
 
         ExportCommand.RaiseCanExecuteChanged();
+        CopyTableCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(IsListEmpty));
         OnPropertyChanged(nameof(CanClearFilters));
         OnPropertyChanged(nameof(EmptyHeading));
@@ -248,7 +326,7 @@ public sealed class GlobalSearchViewModel : ObservableObject
     {
         (true, true) => $"No object in any environment matches '{SearchText.Trim()}'.",
         (true, false) => $"No object in {SelectedScope.Label} matches '{SearchText.Trim()}'.",
-        _ when SkippedMessage.Length > 0 => "No tab is connected. Connect one to search its objects.",
+        _ when SkippedMessage.Length > 0 => "No tab is connected. Connect one, then Refresh (F5) to search its objects.",
         _ => "The connected tabs list no objects."
     };
 
@@ -308,6 +386,38 @@ public sealed class GlobalSearchViewModel : ObservableObject
             row.Item.SearchIndex.Contains(term, StringComparison.Ordinal) ||
             row.Environment.Contains(term, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// The row's details from the tab it came from. A tab closed or signed out since the search
+    /// read it cannot read them, so the status bar says to read the tabs again.
+    /// </summary>
+    private void Open(GlobalSearchRow? row)
+    {
+        if (row is null) return;
+
+        if (!row.Source.IsConnected || !_sessions.Contains(row.Source))
+        {
+            Status = $"{row.Environment} is no longer connected - Refresh (F5) to search the tabs as they are now.";
+            return;
+        }
+
+        row.Source.OpenDetails(row.Item);
+    }
+
+    private void CopyTable()
+    {
+        var rows = RowsView.Cast<GlobalSearchRow>()
+            .Select(r => (IEnumerable<string?>)
+            [
+                r.Environment, r.Source.EnvironmentUrl, r.Solution, r.Item.Name, r.Item.DisplayName, r.Item.ComponentTypeName,
+                r.Item.SubType, r.Item.ManagedLabel,
+                r.Item.ModifiedOn?.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+                r.Item.MakerUrl
+            ])
+            .ToList();
+
+        Status = TableText.Copy(TableHeaders, rows);
+    }
+
     private void Export()
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
@@ -327,11 +437,11 @@ public sealed class GlobalSearchViewModel : ObservableObject
                 rows.Select(r => (r.Item, (IReadOnlyList<string?>)new[] { r.Environment, r.Source.EnvironmentUrl, r.Solution })),
                 ExportLeadingHeaders);
 
-            Summary = $"Exported {rows.Count:N0} row(s) to {dialog.FileName}.";
+            Status = $"Exported {rows.Count:N0} row(s) to {dialog.FileName}.";
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "PPObjectSearch", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Status = "Could not export - " + ex.Message;
         }
     }
 }
