@@ -1627,10 +1627,10 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
     public ObservableCollection<DependencyRef> Dependents { get; } = new();
 
     private RelayCommand? _openDependencyCommand;
-    /// <summary>A dependency in the loaded list opens in its own details window, as in the Dependency explorer.</summary>
+    /// <summary>A dependency opens in its own details window - one in the loaded list, or one found outside it.</summary>
     public RelayCommand OpenDependencyCommand => _openDependencyCommand ??= new RelayCommand(
-        p => { if (p is DependencyRef { Item: { } item }) Session?.OpenDetails(item); },
-        p => Session is not null && p is DependencyRef { Item: not null });
+        p => { if (p is DependencyRef { OpenTarget: { } item }) Session?.OpenDetails(item); },
+        p => Session is not null && p is DependencyRef { OpenTarget: not null });
     public ObservableCollection<DependencyRef> Required { get; } = new();
     public ObservableCollection<ComponentLayer> Layers { get; } = new();
 
@@ -1855,8 +1855,7 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
 
             // Each is useful on its own, so one failing must not hide the others.
             await LoadSolutionsAsync(problems);
-            await LoadDependenciesAsync(DependencyDirection.Dependent, Dependents, problems);
-            await LoadDependenciesAsync(DependencyDirection.Required, Required, problems);
+            await LoadDependenciesAsync(problems);
 
             // The stored count is one quick request, so it shows before the child components load.
             if (_detached) return;
@@ -1941,28 +1940,64 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
         }
     }
 
-    private async Task LoadDependenciesAsync(
-        DependencyDirection direction,
-        ObservableCollection<DependencyRef> target,
-        List<string> problems)
+    /// <summary>
+    /// Both directions, then names: most dependencies point at something already loaded, so a name
+    /// is usually free; the rest - a column, a plug-in type in another solution - are looked up in
+    /// the environment in one go before any row shows, since a row does not change once listed.
+    /// </summary>
+    private async Task LoadDependenciesAsync(List<string> problems)
+    {
+        var dependents = await ReadDependenciesAsync(DependencyDirection.Dependent, problems);
+        var required = await ReadDependenciesAsync(DependencyDirection.Required, problems);
+        var all = dependents.Concat(required).ToList();
+
+        foreach (var dependency in all)
+        {
+            if (!_known.TryGetValue(dependency.ObjectId, out var match)) continue;
+            dependency.ResolvedName = DependencyRef.NameOf(match);
+            dependency.Item = match;
+        }
+
+        await NameOutsideDependenciesAsync(all.Where(d => d.Item is null).ToList());
+
+        foreach (var dependency in dependents) Dependents.Add(dependency);
+        foreach (var dependency in required) Required.Add(dependency);
+    }
+
+    private async Task<IReadOnlyList<DependencyRef>> ReadDependenciesAsync(DependencyDirection direction, List<string> problems)
     {
         try
         {
-            foreach (var dependency in await _client.GetDependenciesAsync(Item.ObjectId, Item.ComponentType, direction, CancellationToken.None))
-            {
-                // Most dependencies point at something already loaded, so a name is usually free.
-                if (_known.TryGetValue(dependency.ObjectId, out var match))
-                {
-                    dependency.ResolvedName = match.PrimaryLabel;
-                    dependency.Item = match;
-                }
-
-                target.Add(dependency);
-            }
+            return await _client.GetDependenciesAsync(Item.ObjectId, Item.ComponentType, direction, CancellationToken.None);
         }
         catch (Exception ex)
         {
             problems.Add($"{direction.ToString().ToLowerInvariant()} components: {ex.Message}");
+            return [];
+        }
+    }
+
+    /// <summary>Names, and something to open, for dependencies outside the loaded solution. Best effort: those not found keep their id.</summary>
+    private async Task NameOutsideDependenciesAsync(IReadOnlyList<DependencyRef> outside)
+    {
+        if (outside.Count == 0) return;
+
+        try
+        {
+            var found = (await _client.FindComponentsAsync(outside.Select(d => (d.ObjectId, d.ComponentType)), CancellationToken.None))
+                .GroupBy(c => c.ObjectId)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            foreach (var dependency in outside)
+            {
+                if (!found.TryGetValue(dependency.ObjectId, out var component)) continue;
+                dependency.ResolvedName = DependencyRef.NameOf(component);
+                dependency.Found = component;
+            }
+        }
+        catch (Exception ex)
+        {
+            Services.Log.Warn("Dependency names could not be read", ex);
         }
     }
 

@@ -1668,7 +1668,7 @@
                                 </Border>
 <Grid>
                                     <DataGrid x:Name="DependentsGrid" Style="{StaticResource NestedGrid}" ItemsSource="{Binding Dependents}" IsReadOnly="True"
-                                              SelectionMode="Single" ToolTip="Double-click or press Enter on a component in the loaded list to open its details">
+                                              SelectionMode="Single" ToolTip="Double-click or press Enter on a component to open its details">
                                         <DataGrid.InputBindings>
                                             <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenDependencyCommand}"
                                                           CommandParameter="{Binding SelectedItem, ElementName=DependentsGrid}" />
@@ -1724,7 +1724,7 @@
                                 <Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0">
 <Grid>
                                     <DataGrid x:Name="RequiredGrid" Style="{StaticResource NestedGrid}" ItemsSource="{Binding Required}" IsReadOnly="True"
-                                              SelectionMode="Single" ToolTip="Double-click or press Enter on a component in the loaded list to open its details">
+                                              SelectionMode="Single" ToolTip="Double-click or press Enter on a component to open its details">
                                         <DataGrid.InputBindings>
                                             <MouseBinding Gesture="LeftDoubleClick" Command="{Binding OpenDependencyCommand}"
                                                           CommandParameter="{Binding SelectedItem, ElementName=RequiredGrid}" />

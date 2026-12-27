@@ -251,6 +251,7 @@ public sealed class DependencyExplorerViewModel : ObservableObject, IDisposable
     private async Task<IReadOnlyList<DependencyTreeNode>> ChildrenAsync(DependencyTreeNode parent, Guid objectId, int componentType)
     {
         var references = await _client.GetDependenciesAsync(objectId, componentType, parent.Direction, CancellationToken.None);
+        var outsideNames = await OutsideNamesAsync(references.Where(r => !_known.ContainsKey(r.ObjectId)), CancellationToken.None);
         var ancestors = new HashSet<Guid> { _item.ObjectId };
         for (var p = parent; p is not null; p = p.Parent) if (p.Reference is { } r) ancestors.Add(r.ObjectId);
 
@@ -258,7 +259,7 @@ public sealed class DependencyExplorerViewModel : ObservableObject, IDisposable
             .Select(r =>
             {
                 var item = _known.TryGetValue(r.ObjectId, out var match) ? match : null;
-                var name = item?.PrimaryLabel ?? $"{r.ComponentTypeName} {r.ObjectId.ToString()[..8]}";
+                var name = item?.PrimaryLabel ?? outsideNames.GetValueOrDefault(r.ObjectId) ?? $"{r.ComponentTypeName} {r.ObjectId.ToString()[..8]}";
 
                 // A cycle is shown once, not expanded forever.
                 var load = ancestors.Contains(r.ObjectId)
@@ -274,6 +275,28 @@ public sealed class DependencyExplorerViewModel : ObservableObject, IDisposable
     }
 
     private DependencyGraph? _impactGraph;
+
+    private Task<IReadOnlyDictionary<Guid, string>> OutsideNamesAsync(IEnumerable<DependencyRef> references, CancellationToken ct) =>
+        OutsideNamesAsync(references.Select(r => (r.ObjectId, r.ComponentType)), ct);
+
+    /// <summary>
+    /// Names for components outside the loaded solution, found in the environment. Best effort: one
+    /// that cannot be found, or a lookup that fails, keeps its type and short id.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<Guid, string>> OutsideNamesAsync(IEnumerable<(Guid ObjectId, int ComponentType)> components, CancellationToken ct)
+    {
+        try
+        {
+            return (await _client.FindComponentsAsync(components, ct))
+                .GroupBy(c => c.ObjectId)
+                .ToDictionary(g => g.Key, g => DependencyRef.NameOf(g.First()));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Services.Log.Warn("Names outside the solution could not be read", ex);
+            return new Dictionary<Guid, string>();
+        }
+    }
 
     private async Task ImpactAsync()
     {
@@ -297,6 +320,15 @@ public sealed class DependencyExplorerViewModel : ObservableObject, IDisposable
                 ct: cts.Token);
 
             _impactGraph = graph;
+
+            // Named once the walk is done, in one lookup, rather than a request per component reached.
+            Status = "Naming what is outside this solution…";
+            var unnamed = graph.Nodes.Values.Where(n => n.Level > 0 && n.Item is null).ToList();
+            var names = await OutsideNamesAsync(unnamed.Select(n => (n.ObjectId, n.ComponentType)), cts.Token);
+            foreach (var node in unnamed)
+            {
+                if (names.TryGetValue(node.ObjectId, out var name)) node.Name = name;
+            }
 
             foreach (var node in graph.Nodes.Values.Where(n => n.Level > 0)
                          .OrderBy(n => n.InSolution)

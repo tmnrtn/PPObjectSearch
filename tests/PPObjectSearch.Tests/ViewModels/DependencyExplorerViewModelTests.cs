@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Text.Json;
 using PPObjectSearch.Models;
 using PPObjectSearch.Services;
+using PPObjectSearch.Tests.Dataverse;
 using PPObjectSearch.Tests.Infrastructure;
 using PPObjectSearch.ViewModels;
 
@@ -196,6 +197,43 @@ public class DependencyExplorerViewModelTests
         Assert.Contains($"up to {DependencyWalker.DefaultMaxDepth} levels", explorer.EmptyText);
         Assert.True(explorer.ImpactCommand.CanExecute(null));
         Assert.False(explorer.CancelCommand.CanExecute(null));
+    }
+
+    /// <summary>The view and the app, as the default solution's component summaries list them.</summary>
+    private static FakeHttpHandler Named(FakeHttpHandler handler) => handler
+        .WithDefaultSolution()
+        .OnJson(HttpMethod.Get, "msdyn_solutioncomponentsummaries?", $$"""
+            {"value":[
+              {"msdyn_objectid":"{{View}}","msdyn_componenttype":60,"msdyn_name":"active_accounts","msdyn_displayname":"Active Accounts","msdyn_primaryentityname":"account"},
+              {"msdyn_objectid":"{{App}}","msdyn_componenttype":60,"msdyn_name":"sales_hub","msdyn_displayname":"Sales Hub"}
+            ]}
+            """);
+
+    [Fact]
+    public async Task Components_outside_the_solution_are_named_from_the_environment_when_found()
+    {
+        var explorer = Explorer(Named(Graph()));
+
+        await Loaded(explorer.Roots[0]);
+
+        var outside = explorer.Roots[0].Children[0];
+        Assert.Equal("Active Accounts (account)", outside.Name);
+        Assert.True(outside.IsOutside);
+    }
+
+    [Fact]
+    public async Task The_impact_names_what_is_outside_the_solution_once_the_walk_is_done()
+    {
+        var handler = Named(Graph());
+        var explorer = Explorer(handler);
+
+        await explorer.ImpactCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Active Accounts (account)", "Sales Hub", "Main form"], explorer.Impact.Select(n => n.Name));
+        // One lookup for everything the walk reached outside the solution, not one per component.
+        Assert.Single(handler.Requests, r => r.Url.Contains("msdyn_solutioncomponentsummaries?") &&
+                                             r.Url.Contains(View.ToString()) && r.Url.Contains(App.ToString()));
+        Assert.Equal(string.Empty, explorer.Status);
     }
 
     [Fact]

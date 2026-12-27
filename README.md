@@ -1000,7 +1000,10 @@ users, teams and business units.
 **Explore graph** on a component's Dependencies tab opens its dependencies as a tree in both
 directions - *what depends on this* and *what this needs* - read a level at a time as each node is
 expanded. Each node shows its type, whether it is managed, and whether it is **outside the
-solution** being viewed, since those are the dependencies that surprise people at import.
+solution** being viewed, since those are the dependencies that surprise people at import. A
+component outside the solution is named from the environment - a column with its table, "Case Party
+Count (ect_caseparty)" - and keeps its type and short id only where it cannot be found. The details
+window's Dependencies tab names them the same way, and opens them on double-click too.
 
 **What breaks if I remove this?** (Removal impact tab) follows the dependents transitively, up to
 four levels or 300 components, and lists everything that would be affected - what lies outside the

@@ -19,7 +19,7 @@ public sealed class DependencyRef
     public required string ComponentTypeName { get; init; }
     public required DependencyDirection Direction { get; init; }
 
-    /// <summary>Name from the loaded solution, where the component is one we know about.</summary>
+    /// <summary>Its name: from the loaded solution, or else found in the environment. Null leaves the id showing.</summary>
     public string? ResolvedName { get; set; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(ResolvedName) ? ObjectId.ToString() : ResolvedName;
@@ -27,7 +27,23 @@ public sealed class DependencyRef
     /// <summary>The component in the loaded list, which opens on double-click; null when it is outside the solution.</summary>
     public SolutionComponentItem? Item { get; set; }
 
+    /// <summary>The component found in the environment when it is outside the loaded solution - it opens too.</summary>
+    public SolutionComponentItem? Found { get; set; }
+
+    /// <summary>What double-click opens: the loaded component, or the one found outside the solution.</summary>
+    public SolutionComponentItem? OpenTarget => Item ?? Found;
+
     public bool IsOutside => Item is null;
+
+    /// <summary>
+    /// How a component is named in a dependency list: its label, and for a column, form, view or
+    /// anything else that belongs to a table, the table too - "Case Party Count (ect_caseparty)".
+    /// </summary>
+    public static string NameOf(SolutionComponentItem item) =>
+        item.ComponentType != 1 && !string.IsNullOrWhiteSpace(item.PrimaryEntityName) &&
+        !string.Equals(item.PrimaryEntityName, "none", StringComparison.OrdinalIgnoreCase)
+            ? $"{item.PrimaryLabel} ({item.PrimaryEntityName})"
+            : item.PrimaryLabel;
 
     public string DirectionLabel => Direction == DependencyDirection.Dependent ? "Needs this" : "This needs";
 }
