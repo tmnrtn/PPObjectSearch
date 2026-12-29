@@ -1978,7 +1978,7 @@ public sealed class ObjectDetailsViewModel : ObservableObject, IDisposable, Ai.I
     }
 
     /// <summary>Names, and something to open, for dependencies outside the loaded solution. Best effort: those not found keep their id.</summary>
-    private async Task NameOutsideDependenciesAsync(IReadOnlyList<DependencyRef> outside)
+    private async Task NameOutsideDependenciesAsync(List<DependencyRef> outside)
     {
         if (outside.Count == 0) return;
 
